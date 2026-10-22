@@ -48,7 +48,7 @@ const lostItemButton = (screen: Screen) =>
   screen.getByRole('button', { name: 'Lost Try now' })
 
 const tryNowButton = (screen: Screen) =>
-  screen.getByRole('button', { name: 'Try now', exact: true })
+  screen.getByRole('button', { name: 'Try now' })
 
 // Well past the delay, since a busy runner fires timers late.
 const waitPastCloseDelay = () =>
@@ -97,7 +97,6 @@ describe('pressing the item', () => {
     )
     const reloadButton = screen.getByRole('button', {
       name: 'Reload',
-      exact: true,
     })
 
     // Click the item, then press Enter and Space on it
@@ -424,7 +423,6 @@ describe('retrying', () => {
     await userEvent.hover(lostItemButton(screen))
     const reloadButton = screen.getByRole('button', {
       name: 'Reload',
-      exact: true,
     })
 
     // Double-click Try now

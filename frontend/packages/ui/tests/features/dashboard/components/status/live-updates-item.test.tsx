@@ -83,7 +83,7 @@ test('the lost bubble shows a try under way once it has run a second', async () 
   const screen = await renderWithProviders(<LiveUpdatesItem />)
   const lost = screen.getByRole('button', { name: /^Lost live updates/ })
   const bubble = screen.getByRole('dialog')
-  const tryNow = screen.getByRole('button', { name: 'Try now', exact: true })
+  const tryNow = screen.getByRole('button', { name: 'Try now' })
   ;(lost.element() as HTMLElement).focus()
 
   // Waiting to try again
@@ -102,7 +102,7 @@ test('each try waits its own second before the lost bubble shows it', async () =
   const screen = await renderWithProviders(<LiveUpdatesItem />)
   const lost = screen.getByRole('button', { name: /^Lost live updates/ })
   const bubble = screen.getByRole('dialog')
-  const tryNow = screen.getByRole('button', { name: 'Try now', exact: true })
+  const tryNow = screen.getByRole('button', { name: 'Try now' })
   ;(lost.element() as HTMLElement).focus()
 
   // A try that fails half a second in
@@ -185,6 +185,6 @@ test('the stopped bubble holds a Reload button', async () => {
   const screen = await openStoppedBubble('server')
 
   await expect
-    .element(screen.getByRole('button', { name: 'Reload', exact: true }))
+    .element(screen.getByRole('button', { name: 'Reload' }))
     .toBeVisible()
 })

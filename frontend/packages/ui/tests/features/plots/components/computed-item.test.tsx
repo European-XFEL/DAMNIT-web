@@ -35,7 +35,7 @@ test('an outdated item names the runs with newer data beside a Reload button', a
       /^Computed .+ at .+Runs 2 and 5 have newer data\.Reload$/
     )
   await expect
-    .element(screen.getByRole('button', { name: 'Reload', exact: true }))
+    .element(screen.getByRole('button', { name: 'Reload' }))
     .toBeVisible()
 })
 

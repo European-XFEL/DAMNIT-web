@@ -65,7 +65,7 @@ type Screen = Awaited<ReturnType<typeof renderNav>>['screen']
 
 // The trap moves focus in a tick after the popover opens, so keys wait for it.
 async function openRailPlots(screen: Screen) {
-  await screen.getByRole('button', { name: 'Plots', exact: true }).click()
+  await screen.getByRole('button', { name: 'Plots' }).click()
   const popover = screen.getByRole('dialog', { name: 'Plots' })
   await expect
     .poll(() => popover.element().contains(document.activeElement))
@@ -95,7 +95,7 @@ describe('reading the nav', () => {
       .element(screen.getByRole('link', { name: /^Pulses vs. Run/ }))
       .not.toHaveAttribute('aria-current')
     await expect
-      .element(screen.getByRole('link', { name: 'All runs', exact: true }))
+      .element(screen.getByRole('link', { name: 'All runs' }))
       .not.toHaveAttribute('aria-current')
   })
 
@@ -106,7 +106,6 @@ describe('reading the nav', () => {
 
     const entry = screen.getByRole('link', {
       name: 'Trains vs. Run, summary plot, Runs 1-3',
-      exact: true,
     })
     await expect.element(entry).toBeVisible()
     await expect.element(entry).toMatchTextContent('Trains vs. Run')
@@ -136,17 +135,17 @@ describe('reading the nav', () => {
 
     // Neither header is a button
     await expect
-      .element(screen.getByRole('button', { name: 'Table', exact: true }))
+      .element(screen.getByRole('button', { name: 'Table' }))
       .not.toBeInTheDocument()
     await expect
-      .element(screen.getByRole('button', { name: 'Plots', exact: true }))
+      .element(screen.getByRole('button', { name: 'Plots' }))
       .not.toBeInTheDocument()
 
     // Clicking the Plots label keeps the table
-    await screen.getByText('Plots', { exact: true }).click()
+    await screen.getByText('Plots').click()
 
     await expect
-      .element(screen.getByRole('link', { name: 'All runs', exact: true }))
+      .element(screen.getByRole('link', { name: 'All runs' }))
       .toHaveAttribute('aria-current', 'page')
   })
 
@@ -158,17 +157,13 @@ describe('reading the nav', () => {
     // Expanded, the foot shows the full name, the button named by it alone
     await expect.element(screen.getByText('Ada Lovelace')).toBeVisible()
     await expect
-      .element(
-        screen.getByRole('button', { name: 'Ada Lovelace', exact: true })
-      )
+      .element(screen.getByRole('button', { name: 'Ada Lovelace' }))
       .toMatchTextContent('Ada Lovelace')
 
     // Folded to the rail, only the avatar is left, still named for the user
     store.dispatch(navCollapsed())
     await expect
-      .element(
-        screen.getByRole('button', { name: 'Ada Lovelace', exact: true })
-      )
+      .element(screen.getByRole('button', { name: 'Ada Lovelace' }))
       .toHaveTextContent('AL')
     await expect
       .element(screen.getByText('Ada Lovelace'))
@@ -181,7 +176,7 @@ describe('picking a view', () => {
     const store = setupStore()
     const { screen, router } = await renderNav(store, { url: CONTEXT_FILE })
 
-    const allRuns = screen.getByRole('link', { name: 'All runs', exact: true })
+    const allRuns = screen.getByRole('link', { name: 'All runs' })
     await allRuns.click()
 
     await expect.element(allRuns).toHaveAttribute('aria-current', 'page')
@@ -370,7 +365,7 @@ describe('folding the nav to a rail', () => {
   test('the rail lists the open plots and New plot in its popover', async () => {
     const { screen } = await renderRail([trains, pulses])
 
-    await screen.getByRole('button', { name: 'Plots', exact: true }).click()
+    await screen.getByRole('button', { name: 'Plots' }).click()
 
     await expect
       .element(screen.getByRole('link', { name: /^Trains vs. Run/ }))
@@ -385,7 +380,7 @@ describe('folding the nav to a rail', () => {
 
   test('picking a plot in the rail shows it and closes the popover', async () => {
     const { screen, router } = await renderRail([trains])
-    const plots = screen.getByRole('button', { name: 'Plots', exact: true })
+    const plots = screen.getByRole('button', { name: 'Plots' })
 
     await plots.click()
     await screen.getByRole('link', { name: /^Trains vs. Run/ }).click()
@@ -399,7 +394,7 @@ describe('folding the nav to a rail', () => {
 
   test('picking a plot or New plot in the rail hands focus back to Plots', async () => {
     const { screen } = await renderRail([trains])
-    const plots = screen.getByRole('button', { name: 'Plots', exact: true })
+    const plots = screen.getByRole('button', { name: 'Plots' })
 
     // Pick the plot from the keyboard
     await openRailPlots(screen)
@@ -443,7 +438,7 @@ describe('folding the nav to a rail', () => {
       .element(screen.getByRole('dialog', { name: 'Plots' }))
       .not.toBeInTheDocument()
     await expect
-      .element(screen.getByRole('button', { name: 'Plots', exact: true }))
+      .element(screen.getByRole('button', { name: 'Plots' }))
       .toHaveFocus()
   })
 
@@ -460,7 +455,7 @@ describe('folding the nav to a rail', () => {
 
   test('closing a plot in the rail keeps the popover open', async () => {
     const { screen } = await renderRail([trains, pulses])
-    const plots = screen.getByRole('button', { name: 'Plots', exact: true })
+    const plots = screen.getByRole('button', { name: 'Plots' })
 
     await plots.click()
     await closePlot(screen, 'Trains vs. Run')
@@ -496,7 +491,7 @@ describe('folding the nav to a rail', () => {
       }))
     )
 
-    await screen.getByRole('button', { name: 'Plots', exact: true }).click()
+    await screen.getByRole('button', { name: 'Plots' }).click()
 
     // New plot is in full view without scrolling
     const newPlot = screen.getByRole('button', { name: 'New plot' })
@@ -544,7 +539,7 @@ describe('opening the nav on a phone', () => {
     const { screen } = await renderNav(store)
 
     await expect
-      .element(screen.getByRole('link', { name: 'All runs', exact: true }))
+      .element(screen.getByRole('link', { name: 'All runs' }))
       .toBeVisible()
   })
 })
