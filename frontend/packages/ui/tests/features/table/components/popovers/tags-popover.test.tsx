@@ -61,7 +61,7 @@ async function openPopover() {
     wrapper: withProviders({ store, client }),
   })
 
-  await screen.getByRole('button', { name: 'Tags' }).click()
+  await screen.getByRole('button', { name: /^Tags/ }).click()
   // The popover moves focus onto its search box a tick after it opens.
   await expect.element(screen.getByPlaceholder('Search tags')).toHaveFocus()
 

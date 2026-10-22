@@ -41,7 +41,7 @@ test('the band offers no Open in new window beside a plot on show', async () => 
   })
 
   await expect
-    .element(screen.getByText('Trains vs. Run'))
+    .element(screen.getByText(/^Trains vs. Run/))
     .toHaveAttribute('aria-current', 'page')
   await expect
     .element(screen.getByRole('link', { name: 'Open in new window' }))

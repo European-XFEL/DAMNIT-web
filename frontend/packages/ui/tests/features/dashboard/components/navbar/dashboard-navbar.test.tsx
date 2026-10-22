@@ -89,7 +89,7 @@ describe('reading the nav', () => {
     const { screen } = await renderNav(store, { url: TRAINS })
 
     const entry = screen.getByRole('link', { name: /^Trains vs. Run/ })
-    await expect.element(entry).toHaveTextContent('Runs 1-3')
+    await expect.element(entry).toMatchTextContent('Runs 1-3')
     await expect.element(entry).toHaveAttribute('aria-current', 'page')
     await expect
       .element(screen.getByRole('link', { name: /^Pulses vs. Run/ }))
@@ -109,8 +109,8 @@ describe('reading the nav', () => {
       exact: true,
     })
     await expect.element(entry).toBeVisible()
-    await expect.element(entry).toHaveTextContent('Trains vs. Run')
-    await expect.element(entry).not.toHaveTextContent(/summary/i)
+    await expect.element(entry).toMatchTextContent('Trains vs. Run')
+    await expect.element(entry).not.toMatchTextContent(/summary/i)
   })
 
   test('the Plots section names itself empty until a plot is opened', async () => {
@@ -156,11 +156,12 @@ describe('reading the nav', () => {
     const { screen } = await renderNav(store, { user: ada })
 
     // Expanded, the foot shows the full name, the button named by it alone
+    await expect.element(screen.getByText('Ada Lovelace')).toBeVisible()
     await expect
       .element(
         screen.getByRole('button', { name: 'Ada Lovelace', exact: true })
       )
-      .toHaveTextContent('Ada Lovelace')
+      .toMatchTextContent('Ada Lovelace')
 
     // Folded to the rail, only the avatar is left, still named for the user
     store.dispatch(navCollapsed())

@@ -87,13 +87,13 @@ test('the lost bubble shows a try under way once it has run a second', async () 
   ;(lost.element() as HTMLElement).focus()
 
   // Waiting to try again
-  await expect.element(bubble).toHaveTextContent('Trying again within 30 s.')
+  await expect.element(bubble).toMatchTextContent('Trying again within 30 s.')
   await expect.element(tryNow).not.toHaveAttribute('aria-disabled')
 
   // A try runs a second
   liveUpdates({ status: 'reconnecting', since: Date.now(), trying: true })
   await vi.advanceTimersByTimeAsync(1000)
-  await expect.element(bubble).toHaveTextContent('Trying again now.')
+  await expect.element(bubble).toMatchTextContent('Trying again now.')
   await expect.element(tryNow).toHaveAttribute('aria-disabled', 'true')
 })
 
@@ -108,7 +108,7 @@ test('each try waits its own second before the lost bubble shows it', async () =
   // A try that fails half a second in
   liveUpdates({ status: 'reconnecting', since: Date.now(), trying: true })
   await vi.advanceTimersByTimeAsync(500)
-  await expect.element(bubble).toHaveTextContent('Trying again within 30 s.')
+  await expect.element(bubble).toMatchTextContent('Trying again within 30 s.')
   liveUpdates({ status: 'reconnecting', since: Date.now() })
   // Lets the failure render: React would batch it with the next try, which
   // in the app comes a wait or a press later.
@@ -117,12 +117,12 @@ test('each try waits its own second before the lost bubble shows it', async () =
   // The next try, just short of its own second
   liveUpdates({ status: 'reconnecting', since: Date.now(), trying: true })
   await vi.advanceTimersByTimeAsync(999)
-  await expect.element(bubble).toHaveTextContent('Trying again within 30 s.')
+  await expect.element(bubble).toMatchTextContent('Trying again within 30 s.')
   await expect.element(tryNow).not.toHaveAttribute('aria-disabled')
 
   // At its own second
   await vi.advanceTimersByTimeAsync(1)
-  await expect.element(bubble).toHaveTextContent('Trying again now.')
+  await expect.element(bubble).toMatchTextContent('Trying again now.')
 })
 
 test('every time in the live tooltip carries its date', async () => {
@@ -157,7 +157,7 @@ test('every time in the live tooltip carries its date', async () => {
   })
   await expect
     .element(screen.getByRole('dialog'))
-    .toHaveTextContent('Lost live updates 19 October 2026 at 23:58:10.')
+    .toMatchTextContent('Lost live updates 19 October 2026 at 23:58:10.')
 })
 
 test('the stopped bubble says when live updates stopped and that the login has ended', async () => {
@@ -165,7 +165,7 @@ test('the stopped bubble says when live updates stopped and that the login has e
 
   await expect
     .element(screen.getByRole('dialog'))
-    .toHaveTextContent(
+    .toMatchTextContent(
       'Live updates stopped 20 October 2026 at 03:00:14. Your login has ended.'
     )
 })
@@ -175,7 +175,7 @@ test('the stopped bubble blames the server for any end but the login', async () 
 
   await expect
     .element(screen.getByRole('dialog'))
-    .toHaveTextContent(
+    .toMatchTextContent(
       'Live updates stopped 20 October 2026 at 03:00:14. The server ended them.'
     )
 })

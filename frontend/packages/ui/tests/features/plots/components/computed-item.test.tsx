@@ -31,7 +31,7 @@ test('an outdated item names the runs with newer data beside a Reload button', a
   const bubble = screen.getByRole('dialog')
   await expect
     .element(bubble)
-    .toHaveTextContent(
+    .toMatchTextContent(
       /^Computed .+ at .+Runs 2 and 5 have newer data\.Reload$/
     )
   await expect

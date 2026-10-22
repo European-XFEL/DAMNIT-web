@@ -123,18 +123,24 @@ describe('opening the bubble', () => {
   })
 
   test('an item with words only opens its bubble a moment after hover', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const screen = await renderWithPointerOff(liveItem)
+    const item = screen.getByRole('img', { name: 'Live' })
     const bubble = screen.getByRole('tooltip')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 
-    await userEvent.hover(screen.getByRole('img', { name: 'Live' }))
+    // A hover moves a fake clock past the delay's start, so the pointer's
+    // arrival is dispatched; the hover test above covers the real pointer.
+    item.element().dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
 
-    // Just before the delay
+    // Just before the delay. The bubble itself mounts on a later timer, so
+    // the item's link to its words shows when it opens.
     await vi.advanceTimersByTimeAsync(BUBBLE_DELAY - 1)
-    expect(bubble.query()).toBeNull()
+    expect(item.element()).not.toHaveAttribute('aria-describedby')
 
-    // At the delay
+    // At the delay. Read once: a retry moves the fake clock on, so it would
+    // pass with the delay far too long.
     await vi.advanceTimersByTimeAsync(1)
+    expect(item.element()).toHaveAttribute('aria-describedby')
     await expect.element(bubble).toHaveTextContent('Live updates.')
   })
 
@@ -380,9 +386,13 @@ describe('retrying', () => {
   })
 
   test('a busy item says it is unavailable a second in, until the work ends', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    const screen = await renderLostItem({ busy: true })
+    const screen = await renderLostItem()
     const item = lostItemButton(screen)
+
+    // The work starts on a fake clock once the pointer is off: an action on
+    // an element moves a fake clock while it runs.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await screen.rerender(lostItem({ busy: true }))
 
     // Just before the delay
     await vi.advanceTimersByTimeAsync(LOADER_DELAY - 1)

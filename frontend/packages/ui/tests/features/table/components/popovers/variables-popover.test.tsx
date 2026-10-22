@@ -64,7 +64,7 @@ async function openPopover({ outside }: { outside?: ReactNode } = {}) {
     { wrapper: withProviders({ store, client }) }
   )
 
-  await screen.getByRole('button', { name: 'Variables' }).click()
+  await screen.getByRole('button', { name: /^Variables/ }).click()
   // The popover moves focus onto its search box a tick after it opens, so a
   // keystroke sent before that lands on whatever had focus before.
   await expect
@@ -155,7 +155,7 @@ const lines = (screen: Screen) =>
 describe('opening and closing the popover', () => {
   test('the button says whether its popover is open', async () => {
     const screen = await openPopover()
-    const button = screen.getByRole('button', { name: 'Variables' })
+    const button = screen.getByRole('button', { name: /^Variables/ })
 
     // Open
     await expect.element(button).toHaveAttribute('aria-expanded', 'true')
@@ -180,7 +180,7 @@ describe('opening and closing the popover', () => {
     await userEvent.keyboard('{Escape}')
 
     await expect
-      .element(screen.getByRole('button', { name: 'Variables' }))
+      .element(screen.getByRole('button', { name: /^Variables/ }))
       .toHaveFocus()
   })
 
@@ -448,7 +448,8 @@ describe('stepping through the matches', () => {
       vi.useRealTimers()
     })
 
-    await screen.getByPlaceholder('Search variables').fill('type')
+    // Typed into the focused box: a fill moves a fake clock while it runs
+    await userEvent.keyboard('type')
     await userEvent.keyboard('{Enter}')
 
     // Read at once, well inside the debounce, which a poll would wait out
@@ -705,8 +706,9 @@ describe('moving columns during a search', () => {
       vi.useRealTimers()
     })
 
-    // Type, then lift a column before the search has settled
-    await screen.getByPlaceholder('Search variables').fill('t')
+    // Type, then lift a column before the search has settled. The keys go to
+    // the focused box: a fill moves a fake clock while it runs.
+    await userEvent.keyboard('t')
     // Nothing on screen shows a held search, so count it on the fake clock
     expect(vi.getTimerCount()).toBe(1)
     handle(screen, 'Trains').element().focus()
@@ -730,7 +732,9 @@ describe('clearing the search', () => {
   test('the search ends at once, marks and footer link too', async () => {
     const screen = await openPopover()
     await search(screen, 't')
-    await expect.element(screen.getByRole('status')).toHaveTextContent('1 of 3')
+    await expect
+      .element(screen.getByRole('status'))
+      .toHaveTextContent('1 of 3 matches')
     expect(markedLetters()).toEqual(['T', 'T', 't'])
 
     await screen.getByRole('button', { name: 'Clear search' }).click()
