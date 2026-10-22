@@ -155,7 +155,13 @@ const Plot = ({ traces, meta }: PlotProps) => {
   const defaultConfig = {
     displaylogo: false,
     scrollZoom: true,
-    modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoscale'],
+    // A fixed list, so a Plotly release cannot add a button, as 4 did with one
+    // that uploads the plot to Plotly's cloud.
+    modeBarButtons: [
+      ['toImage'],
+      ['zoom2d', 'pan2d'],
+      ['zoomIn2d', 'zoomOut2d', 'resetScale2d'],
+    ],
   }
 
   if (!isAllowedPlotType(meta.type)) {
