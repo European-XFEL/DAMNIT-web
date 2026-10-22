@@ -54,7 +54,6 @@
     "@types/node": "catalog:types",
     "@types/react": "catalog:types",
     "@types/react-dom": "catalog:types",
-    "@types/react-plotly.js": "catalog:types",
     "@vitejs/plugin-react": "catalog:tooling",
     "eslint": "catalog:linting",
     "postcss": "catalog:tooling",

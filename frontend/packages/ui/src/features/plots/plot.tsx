@@ -1,6 +1,14 @@
 import { useCallback, useRef, type CSSProperties } from 'react'
 import plotly from 'plotly.js/dist/plotly'
 import Plotly from 'react-plotly.js'
+import type {
+  Config,
+  Data,
+  Datum,
+  Layout,
+  ScatterData,
+  Template,
+} from 'plotly.js'
 import { DEFAULT_THEME } from '@mantine/core'
 import cx from 'clsx'
 
@@ -29,11 +37,11 @@ const PLOT_TEMPLATE = {
       title: { font: { size: FONT_SIZES.sm }, standoff: 20 },
     },
   },
-}
+} satisfies Template
 
 type Plot = {
-  data: Plotly.Data[]
-  layout?: Partial<Plotly.Layout>
+  data: Data[]
+  layout?: Layout
   // In px. A plot with none keeps the 16:9 frame.
   ownHeight?: number
 }
@@ -52,12 +60,15 @@ const xyTraces = (traces: PlotTrace[]) =>
   )
 
 const scatterPlot = ({ traces }: PlotData): Plot => ({
-  data: xyTraces(traces).map((trace) => ({ ...trace, mode: 'markers' })),
+  data: xyTraces(traces).map((trace): ScatterData => ({
+    ...trace,
+    mode: 'markers',
+  })),
 })
 
 // With no mode, Plotly draws a line, and adds markers under 20 points.
 const linePlot = ({ traces }: PlotData): Plot => ({
-  data: xyTraces(traces).map((trace) => {
+  data: xyTraces(traces).map((trace): ScatterData => {
     const loneSizes = loneValueMarkerSizes(trace.y)
     return loneSizes
       ? { ...trace, mode: 'lines+markers', marker: { size: loneSizes } }
@@ -84,13 +95,15 @@ const heatmapPlot = ({ traces, meta }: PlotData): Plot => {
       {
         x: x.value,
         y: y.value,
-        z: z.value,
+        // Plotly draws rows of typed arrays, but its types take only plain
+        // rows or one flat typed array.
+        z: z.value as Datum[][],
         type: 'heatmap',
         colorscale: 'Viridis',
         zmin,
         zmax,
       },
-    ] as Plotly.Data[],
+    ],
     layout: {
       xaxis: { title: { text: x.name, standoff: 20 } },
       yaxis: { title: { text: y.name }, autorange: 'reversed' },
@@ -149,9 +162,10 @@ const Plot = ({ traces, meta }: PlotProps) => {
 
   const defaultLayout = {
     template: PLOT_TEMPLATE,
+    autosize: true,
     xaxis: { title: { text: meta.x?.name } },
     yaxis: { title: { text: meta.y?.name } },
-  }
+  } satisfies Layout
   const defaultConfig = {
     displaylogo: false,
     scrollZoom: true,
@@ -162,7 +176,7 @@ const Plot = ({ traces, meta }: PlotProps) => {
       ['zoom2d', 'pan2d'],
       ['zoomIn2d', 'zoomOut2d', 'resetScale2d'],
     ],
-  }
+  } satisfies Config
 
   if (!isAllowedPlotType(meta.type)) {
     return null
@@ -192,8 +206,8 @@ const Plot = ({ traces, meta }: PlotProps) => {
     >
       <Plotly
         data={plotData}
-        layout={{ ...defaultLayout, ...plotLayout, autosize: true }}
-        config={defaultConfig as Plotly.Config}
+        layout={{ ...defaultLayout, ...plotLayout }}
+        config={defaultConfig}
         style={{ width: '100%', height: '100%' }}
         data-testid="js-plotly-plot"
       />
