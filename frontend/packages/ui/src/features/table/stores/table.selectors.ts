@@ -28,8 +28,8 @@ export const selectSelectedColumns = (state: RootState) =>
 export const selectSelectedCells = (state: RootState) =>
   state.table.view.selectedCells
 
-export const selectActiveVariable = (state: RootState) =>
-  state.table.view.activeVariable
+export const selectOpenVariable = (state: RootState) =>
+  state.table.view.openVariable
 
 // ----------------------------------------------------------------------------
 // Tags

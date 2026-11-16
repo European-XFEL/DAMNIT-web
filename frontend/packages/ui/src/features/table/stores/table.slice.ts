@@ -26,7 +26,7 @@ type ColumnFlash = ChangedColumns & { at: number }
 // What only means anything mid-session, which TanStack's state slices
 // deliberately exclude.
 type ViewState = {
-  activeVariable: string | null
+  openVariable: string | null
   selectedColumns: string[]
   selectedCells: SelectedCells | null
   lastFlash: ColumnFlash | null
@@ -40,8 +40,9 @@ type TableState = TanstackState & {
 }
 
 const initialView: ViewState = {
-  // Which variable the aside is drilled into; null shows every one of them.
-  activeVariable: null,
+  // The variable the aside is on: a cell of the selected run, or the
+  // variable's own details when no run is selected.
+  openVariable: null,
   // The grid's column and cell selection, kept here rather than in the grid so
   // it survives the table unmounting. Held by variable and runKey.
   selectedColumns: [],
@@ -91,6 +92,13 @@ function selectRow(state: TableState, key: string) {
   }
 }
 
+function deselectRun(state: TableState) {
+  if (!isEmpty(state.rowSelection)) {
+    state.rowSelection = {}
+  }
+  state.view.openVariable = null
+}
+
 const slice = createSlice({
   name: 'table',
   initialState,
@@ -99,20 +107,24 @@ const slice = createSlice({
   reducers: {
     runSelected: (state, action: PayloadAction<RunId>) => {
       selectRow(state, runKey(action.payload))
-      state.view.activeVariable = null
+      state.view.openVariable = null
     },
     runDeselected: (state) => {
-      if (!isEmpty(state.rowSelection)) {
-        state.rowSelection = {}
-      }
-      state.view.activeVariable = null
+      deselectRun(state)
     },
     cellActivated: (
       state,
       action: PayloadAction<RunId & { variable: string }>
     ) => {
       selectRow(state, runKey(action.payload))
-      state.view.activeVariable = action.payload.variable
+      state.view.openVariable = action.payload.variable
+    },
+    variableOpened: (state, action: PayloadAction<string>) => {
+      deselectRun(state)
+      state.view.openVariable = action.payload
+    },
+    selectionCleared: (state) => {
+      deselectRun(state)
     },
     gridSelectionChanged: (
       state,
@@ -241,7 +253,9 @@ export const {
   gridSelectionChanged,
   runDeselected,
   runSelected,
+  selectionCleared,
   setColumnVisibility,
   setTagChecked,
   setViewScroll,
+  variableOpened,
 } = slice.actions
