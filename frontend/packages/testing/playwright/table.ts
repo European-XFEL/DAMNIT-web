@@ -199,6 +199,12 @@ export async function rightClickHeader(
   await page.mouse.click(x, y, { button: 'right' })
 }
 
+export async function clickHeader(page: Page, { col }: { col: number }) {
+  const box = await gridBox(page)
+  const { x, y } = headerPoint(box, { col })
+  await page.mouse.click(x, y)
+}
+
 // Click the group box above a column, on a grouped proposal. Like hoverCell
 // this drives real pointer coordinates: the group row is painted on the canvas
 // and has no mirrored element to click.

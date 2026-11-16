@@ -7,7 +7,11 @@ import {
   submitPlot,
   waitForPlotView,
 } from '@damnit-frontend/testing/playwright/plots'
-import { openDashboard } from '@damnit-frontend/testing/playwright/table'
+import {
+  contextMenu,
+  openDashboard,
+  rightClickHeader,
+} from '@damnit-frontend/testing/playwright/table'
 import {
   accessibleProposals,
   type Example,
@@ -34,6 +38,14 @@ export function columnOf(example: Example, name: string): number {
 
 export function titleOf(example: Example, name: string): string {
   return example.meta.variables[name].title
+}
+
+export async function openColumnDetails(
+  page: Page,
+  { example, name }: { example: Example; name: string }
+) {
+  await rightClickHeader(page, { col: columnOf(example, name) })
+  await contextMenu(page).getByText('Column details').click()
 }
 
 export function lastVariableOf(example: Example): string {
