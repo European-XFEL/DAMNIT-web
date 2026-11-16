@@ -50,6 +50,7 @@ import { useRehoverAtCursor } from '#src/features/table/hooks/use-rehover-at-cur
 import { useScrollToView } from '#src/features/table/hooks/use-scroll-to-view'
 import { useColumnResize } from '#src/features/table/hooks/use-column-resize'
 import { useColumnFlash } from '#src/features/table/hooks/use-column-flash'
+import { useDetailsVariable } from '#src/features/table/hooks/use-details-variable'
 import { useSelectedRun } from '#src/features/table/hooks/use-selected-run'
 import type {
   CellId,
@@ -69,6 +70,7 @@ import {
   selectSelectedColumns,
 } from '#src/features/table/stores/table.selectors'
 import {
+  variableOpened,
   gridSelectionChanged,
   runSelected,
   selectionCleared,
@@ -273,6 +275,7 @@ function GlideGrid(
   const selectedCells = useAppSelector(selectSelectedCells)
   const rowSelection = useAppSelector(selectRowSelection)
   const selectedRun = useSelectedRun()
+  const detailsVariable = useDetailsVariable()
 
   const toCellId = ([col, row]: Item): CellId | undefined => {
     const run = runs[row]
@@ -596,6 +599,27 @@ function GlideGrid(
       position: toClientPoint(event),
     })
   }
+
+  // With a variable open in the aside, a plain click on another header
+  // moves it there, as a cell click moves the open run.
+  const handleHeaderClicked = (col: number, event: HeaderClickedEventArgs) => {
+    const column = tableColumns[col]
+    if (
+      detailsVariable == null ||
+      col < 0 ||
+      !column ||
+      event.button !== 0 ||
+      event.isEdge ||
+      event.shiftKey ||
+      event.ctrlKey ||
+      event.metaKey
+    ) {
+      return
+    }
+
+    dispatch(variableOpened(column.id))
+  }
+
   const handleHeaderContextMenu = (
     col: number,
     event: HeaderClickedEventArgs
@@ -705,6 +729,7 @@ function GlideGrid(
       onCellActivated={handleCellActivated}
       rangeSelect="multi-cell"
       onCellContextMenu={handleCellContextMenu}
+      onHeaderClicked={handleHeaderClicked}
       onHeaderContextMenu={handleHeaderContextMenu}
       onItemHovered={handleGridItemHovered}
       onMouseMove={handleGridMouseMove}
