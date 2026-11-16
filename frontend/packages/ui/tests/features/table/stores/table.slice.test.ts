@@ -21,7 +21,7 @@ describe('runSelected', () => {
       runSelected({ proposal: '900485', run: 5 })
     )
     expect(state.rowSelection).toEqual({ '900485:5': true })
-    expect(state.view.activeVariable).toBeNull()
+    expect(state.view.openVariable).toBeNull()
   })
 
   // The proposal disambiguates a run number that collides across proposals, so
@@ -44,7 +44,7 @@ describe('runSelected', () => {
       cellActivated({ proposal: '900485', run: 5, variable: 'motor' })
     )
     state = reducer(state, runSelected({ proposal: '900485', run: 5 }))
-    expect(state.view.activeVariable).toBeNull()
+    expect(state.view.openVariable).toBeNull()
   })
 
   // Referential stability is the contract: glide is handed a selection rebuilt
@@ -67,7 +67,7 @@ describe('runDeselected', () => {
     )
     state = reducer(state, runDeselected())
     expect(state.rowSelection).toEqual({})
-    expect(state.view.activeVariable).toBeNull()
+    expect(state.view.openVariable).toBeNull()
   })
 })
 
@@ -78,7 +78,7 @@ describe('cellActivated', () => {
       cellActivated({ proposal: '900485', run: 5, variable: 'motor' })
     )
     expect(state.rowSelection).toEqual({ '900485:5': true })
-    expect(state.view.activeVariable).toBe('motor')
+    expect(state.view.openVariable).toBe('motor')
   })
 })
 
