@@ -2,72 +2,121 @@ import { useState, type KeyboardEvent, type RefObject } from 'react'
 import { CloseButton, Tabs, rem } from '@mantine/core'
 import { IconX } from '@tabler/icons-react'
 
+import type { RunId, Variable } from '#src/data/table/table-data.types'
+import { getVariableTitle } from '#src/data/table/table-data.transforms'
+import { useDetailsVariable } from '#src/features/table/hooks/use-details-variable'
 import { useSelectedRun } from '#src/features/table/hooks/use-selected-run'
 import { selectOpenVariable } from '#src/features/table/stores/table.selectors'
-import { runDeselected } from '#src/features/table/stores/table.slice'
+import { selectionCleared } from '#src/features/table/stores/table.slice'
 import { useAppDispatch, useAppSelector } from '#src/app/store/hooks'
 import { useAsideFocus } from '#src/features/dashboard/hooks/use-aside-focus'
 
 import classes from './dashboard-aside.module.css'
 import RunDetails from './run-details'
+import VariableDetails from './variable-details'
 
 type DashboardAsideProps = {
   viewRef: RefObject<HTMLDivElement>
   onTable: boolean
 }
 
-// No open state of its own: the aside shows whatever run the table has
-// selected, so it opens and closes with that selection.
+const TABS_CLASS_NAMES = {
+  root: classes.tabs,
+  list: classes.head,
+  tab: classes.tab,
+  panel: classes.panel,
+}
+
+function getTab({
+  run,
+  openVariable,
+  detailsVariable,
+}: {
+  run: RunId | undefined
+  openVariable: string | null
+  detailsVariable: Variable | undefined
+}) {
+  if (detailsVariable) {
+    const title = getVariableTitle(detailsVariable)
+    return {
+      name: 'Column',
+      value: 'column',
+      label: title,
+      closeLabel: `Close column ${title}`,
+      body: <VariableDetails variable={detailsVariable} />,
+    }
+  }
+
+  if (run) {
+    return {
+      name: 'Run',
+      value: 'run',
+      label: `Run ${run.run}`,
+      closeLabel: `Close run ${run.run}`,
+      body: <RunDetails run={run} variable={openVariable} />,
+    }
+  }
+
+  return null
+}
+
+// No open state of its own: the aside shows the run or the column the table
+// has open, so it opens and closes with them. The slice never opens both.
 function DashboardAside({ viewRef, onTable }: DashboardAsideProps) {
   const dispatch = useAppDispatch()
   const selectedRun = useSelectedRun()
-  const activeVariable = useAppSelector(selectOpenVariable)
-  const opened = selectedRun != null
+  const openVariable = useAppSelector(selectOpenVariable)
+  const detailsVariable = useDetailsVariable()
+  const opened = selectedRun != null || detailsVariable != null
   const { asideRef, closeRef } = useAsideFocus({ viewRef, opened, onTable })
 
   // Closing clears the selection before the panel has slid away, so it keeps
-  // drawing the run and variable it last showed.
+  // drawing what it last showed.
   const [shown, setShown] = useState({
     run: selectedRun,
-    variable: activeVariable,
+    openVariable,
+    detailsVariable,
   })
   if (
     opened &&
-    (selectedRun !== shown.run || activeVariable !== shown.variable)
+    (selectedRun !== shown.run ||
+      openVariable !== shown.openVariable ||
+      detailsVariable !== shown.detailsVariable)
   ) {
-    setShown({ run: selectedRun, variable: activeVariable })
+    setShown({ run: selectedRun, openVariable, detailsVariable })
   }
 
-  // Escape closes the run from the panel as it does from the grid.
+  const close = () => {
+    dispatch(selectionCleared())
+  }
+
+  // Escape closes the panel from inside it as it does from the grid.
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === 'Escape' && !event.defaultPrevented) {
-      dispatch(runDeselected())
+      close()
     }
   }
+
+  const tab = getTab(shown)
 
   return (
     <aside
       ref={asideRef}
-      aria-label="Run"
+      aria-label={tab?.name}
       className={classes.aside}
       data-opened={opened || undefined}
       data-off-table={!onTable || undefined}
       onKeyDown={handleKeyDown}
     >
-      {shown.run != null && (
+      {tab != null && (
         <Tabs
-          value="run"
+          value={tab.value}
           radius="lg"
           color="indigo"
-          classNames={{
-            root: classes.tabs,
-            list: classes.head,
-            tab: classes.tab,
-            panel: classes.panel,
-          }}
+          classNames={TABS_CLASS_NAMES}
         >
           <Tabs.List>
-            <Tabs.Tab value="run">{`Run ${shown.run.run}`}</Tabs.Tab>
+            <Tabs.Tab value={tab.value}>{tab.label}</Tabs.Tab>
             <CloseButton
               ref={closeRef}
               size="sm"
@@ -79,12 +128,12 @@ function DashboardAside({ viewRef, onTable }: DashboardAsideProps) {
               }
               ml="auto"
               className={classes.close}
-              aria-label={`Close run ${shown.run.run}`}
-              onClick={() => dispatch(runDeselected())}
+              aria-label={tab.closeLabel}
+              onClick={close}
             />
           </Tabs.List>
-          <Tabs.Panel value="run" pt="xs">
-            <RunDetails run={shown.run} variable={shown.variable} />
+          <Tabs.Panel value={tab.value} pt="xs">
+            {tab.body}
           </Tabs.Panel>
         </Tabs>
       )}
