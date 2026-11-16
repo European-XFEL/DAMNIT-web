@@ -109,9 +109,6 @@ const slice = createSlice({
       selectRow(state, runKey(action.payload))
       state.view.openVariable = null
     },
-    runDeselected: (state) => {
-      deselectRun(state)
-    },
     cellActivated: (
       state,
       action: PayloadAction<RunId & { variable: string }>
@@ -251,7 +248,6 @@ export const {
   columnsFitted,
   columnWidthsReset,
   gridSelectionChanged,
-  runDeselected,
   runSelected,
   selectionCleared,
   setColumnVisibility,

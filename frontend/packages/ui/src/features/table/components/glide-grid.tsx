@@ -70,8 +70,8 @@ import {
 } from '#src/features/table/stores/table.selectors'
 import {
   gridSelectionChanged,
-  runDeselected,
   runSelected,
+  selectionCleared,
 } from '#src/features/table/stores/table.slice'
 
 // Matches the row height of desktop DAMNIT, the spreadsheet where these users
@@ -473,7 +473,7 @@ function GlideGrid(
     })
     if (nextRun == null) {
       if (selectedRun) {
-        dispatch(runDeselected())
+        dispatch(selectionCleared())
       }
     } else if (selectedRun == null || runKey(nextRun) !== runKey(selectedRun)) {
       dispatch(runSelected(nextRun))
@@ -700,7 +700,7 @@ function GlideGrid(
       gridSelection={gridSelection}
       onGridSelectionChange={handleGridSelectionChange}
       // Escape or a click on nothing, which unselecting a column is not.
-      onSelectionCleared={() => dispatch(runDeselected())}
+      onSelectionCleared={() => dispatch(selectionCleared())}
       onCellClicked={handleCellClicked}
       onCellActivated={handleCellActivated}
       rangeSelect="multi-cell"

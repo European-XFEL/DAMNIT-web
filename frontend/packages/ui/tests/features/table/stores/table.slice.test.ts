@@ -8,7 +8,6 @@ import reducer, {
   columnResized,
   columnsFitted,
   columnWidthsReset,
-  runDeselected,
   runSelected,
   selectionCleared,
   setColumnVisibility,
@@ -58,18 +57,6 @@ describe('runSelected', () => {
     )
     const second = reducer(first, runSelected({ proposal: '900485', run: 5 }))
     expect(second.rowSelection).toBe(first.rowSelection)
-  })
-})
-
-describe('runDeselected', () => {
-  test('empties the row selection and shows every variable', () => {
-    let state = reducer(
-      undefined,
-      cellActivated({ proposal: '900485', run: 5, variable: 'motor' })
-    )
-    state = reducer(state, runDeselected())
-    expect(state.rowSelection).toEqual({})
-    expect(state.view.openVariable).toBeNull()
   })
 })
 
