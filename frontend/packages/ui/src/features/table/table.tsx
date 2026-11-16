@@ -1,7 +1,9 @@
 import { useCallback, useRef } from 'react'
-import { Stack } from '@mantine/core'
+import { Stack, rem } from '@mantine/core'
+import { IconInfoCircle } from '@tabler/icons-react'
 
 import { VARIABLES } from '#src/constants'
+import PlotKindIcon from '#src/components/icons/plot-kind-icon'
 import { ViewStatus } from '#src/components/statuses/view-status'
 import { useAppDispatch, useAppSelector } from '#src/app/store/hooks'
 import { hasValue, runKey } from '#src/data/table/table-data.transforms'
@@ -11,7 +13,9 @@ import { cellTooltip } from '#src/features/table/utils/cell-tooltip'
 import { summaryAxes } from '#src/features/table/utils/summary-axes'
 import { TableToolbar } from '#src/features/table/components/table-toolbar'
 import { RunCountItem } from '#src/features/table/components/run-count-item'
-import ContextMenu from '#src/features/table/components/context-menu'
+import ContextMenu, {
+  type ContextMenuEntry,
+} from '#src/features/table/components/context-menu'
 import GlideGrid from '#src/features/table/components/glide-grid'
 import {
   useTableTooltip,
@@ -24,11 +28,12 @@ import type {
   CellId,
   CellMenuArgs,
   HeaderMenuArgs,
-  Point,
   RunGridRef,
+  TableColumn,
 } from '#src/features/table/types/table.types'
 import {
   cellActivated,
+  variableOpened,
   runSelected,
 } from '#src/features/table/stores/table.slice'
 
@@ -93,26 +98,28 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
     )
   }
 
-  // Every context menu is a single plot entry placed at the pointer, so the
-  // menus differ only in the plot that entry draws.
-  const showPlotMenu = (
-    position: Point,
-    { plot, subtitle }: { plot: PlotSpec; subtitle: string }
-  ) => {
-    setContextMenu({
-      position,
-      contents: [
-        {
-          key: 'plot',
-          kind: plot.source,
-          title: `Plot: ${plot.source}`,
-          subtitle,
-          onClick: () => onPlot(plot),
-          windowLink: plotWindowLink?.(plot),
-        },
-      ],
-    })
-  }
+  const plotEntry = (plot: PlotSpec, subtitle: string): ContextMenuEntry => ({
+    key: 'plot',
+    icon: <PlotKindIcon kind={plot.source} size={16} />,
+    title: `Plot: ${plot.source}`,
+    subtitle,
+    onClick: () => onPlot(plot),
+    windowLink: plotWindowLink?.(plot),
+  })
+
+  const detailsEntry = (column: TableColumn): ContextMenuEntry => ({
+    key: 'details',
+    icon: (
+      <IconInfoCircle
+        style={{ width: rem(16), height: rem(16) }}
+        stroke={1.5}
+        aria-hidden
+      />
+    ),
+    title: 'Column details',
+    subtitle: column.title,
+    onClick: () => dispatch(variableOpened(column.id)),
+  })
 
   const handleCellContextMenu = ({
     run,
@@ -128,31 +135,35 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
       return
     }
 
-    const subtitle = column.title
     const runNumbers = selectedRuns.map((selected) => String(selected.run))
-
-    showPlotMenu(position, {
-      plot: { source: 'preview', variables: [variable], runs: runNumbers },
-      subtitle,
-    })
+    const plot = plotEntry(
+      { source: 'preview', variables: [variable], runs: runNumbers },
+      column.title
+    )
+    setContextMenu({ position, contents: [plot] })
   }
   const handleHeaderContextMenu = ({
     variable,
     selectedVariables,
     position,
   }: HeaderMenuArgs) => {
-    const axes = summaryAxes({ variable, selectedVariables, columnsById })
-    if (!axes) {
+    const column = columnsById.get(variable)
+    if (!column) {
       return
     }
 
-    const { x, y } = axes
-    const subtitle = `${y.title} vs. ${x.title}`
+    const axes = summaryAxes({ variable, selectedVariables, columnsById })
+    const summaryPlot =
+      axes &&
+      plotEntry(
+        { source: 'summary', variables: [axes.x.id, axes.y.id] },
+        `${axes.y.title} vs. ${axes.x.title}`
+      )
+    const contents = [summaryPlot, detailsEntry(column)].filter(
+      (entry) => entry !== undefined
+    )
 
-    showPlotMenu(position, {
-      plot: { source: 'summary', variables: [x.id, y.id] },
-      subtitle,
-    })
+    setContextMenu({ position, contents })
   }
 
   return (

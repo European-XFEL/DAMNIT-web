@@ -1,36 +1,33 @@
+import type { ReactNode } from 'react'
 import { Group, Stack, Text } from '@mantine/core'
-import {
-  ContextMenuItem as MantineContextMenuItem,
-  type ContextMenuItemOptions as MantineContextMenuItemOptions,
-} from 'mantine-contextmenu'
-
-import PlotKindIcon from '#src/components/icons/plot-kind-icon'
-import { type PlotSource } from '#src/types'
+import { ContextMenuItem as MantineContextMenuItem } from 'mantine-contextmenu'
 
 import classes from './context-menu-item.module.css'
 
 export type ContextMenuItemOptions = {
-  kind: PlotSource
+  key: string
+  icon: ReactNode
   title: string
   subtitle: string
-} & MantineContextMenuItemOptions
+  onClick: () => void
+}
+
+type ContextMenuItemProps = Omit<ContextMenuItemOptions, 'key'>
 
 // The icon sits in the title rather than the library's icon slot, which nudges
 // it 2 px up to centre on a single line.
-const ContextMenuItem = ({
-  kind,
+function ContextMenuItem({
+  icon,
   title,
   subtitle,
-  ...props
-}: ContextMenuItemOptions) => {
+  onClick,
+}: ContextMenuItemProps) {
   return (
     <MantineContextMenuItem
       className={classes.item}
       title={
         <Group gap="var(--icon-gap-xs)" wrap="nowrap" align="flex-start">
-          <span className={classes.icon}>
-            <PlotKindIcon kind={kind} size={16} />
-          </span>
+          <span className={classes.icon}>{icon}</span>
           <Stack gap={0}>
             <Text size="xs">{title}</Text>
             {subtitle && (
@@ -41,11 +38,9 @@ const ContextMenuItem = ({
           </Stack>
         </Group>
       }
-      onHide={() => {
-        /* override default onHide */
-        return
-      }}
-      {...props}
+      onClick={onClick}
+      // The click goes on to the library's overlay, which closes the menu.
+      onHide={() => {}}
     />
   )
 }

@@ -20,8 +20,10 @@ import {
 import {
   activateCell,
   closeAside,
+  contextMenu,
   openPopover,
   highlightedRow,
+  rightClickHeader,
   rowCheckbox,
   selectRun,
   selectedColumnHeaders,
@@ -298,6 +300,21 @@ test('escape clears the selected run', async ({ page, example }) => {
 
   await expect(selectedRunTab(page)).toHaveCount(0)
   await expect(highlightedRow(page, { row: 0 })).not.toBeAttached()
+})
+
+test('escape on a header menu closes the menu and keeps the run', async ({
+  page,
+  example,
+}) => {
+  await openProposal(page, example)
+  await selectRun(page, { row: 0 })
+  await rightClickHeader(page, { col: columnOf(example, 'xgm_intensity') })
+  await expect(contextMenu(page)).toBeVisible()
+
+  await page.keyboard.press('Escape')
+
+  await expect(contextMenu(page)).toBeHidden()
+  await expect(selectedRunTab(page)).toHaveText('Run 1')
 })
 
 test('escape clears the selected run while a column is selected', async ({

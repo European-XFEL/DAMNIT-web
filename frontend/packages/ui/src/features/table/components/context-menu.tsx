@@ -1,4 +1,5 @@
 import { Stack } from '@mantine/core'
+import { useDidUpdate, useFocusReturn, useWindowEvent } from '@mantine/hooks'
 import { ContextMenuPortal as MantineContextMenu } from 'mantine-contextmenu'
 
 import type { Point } from '#src/features/table/types/table.types'
@@ -9,9 +10,11 @@ import ContextMenuItem, {
 } from './context-menu-item'
 import NewWindowButton from './new-window-button'
 
+export type ContextMenuEntry = ContextMenuItemOptions & { windowLink?: string }
+
 export type ContextMenuProps = {
   position: Point
-  contents: (ContextMenuItemOptions & { windowLink?: string })[]
+  contents: ContextMenuEntry[]
   isOpen?: boolean
   onOutsideClick?: () => void
 }
@@ -24,6 +27,32 @@ const ContextMenu = ({
     return
   },
 }: ContextMenuProps) => {
+  const returnFocus = useFocusReturn({
+    opened: isOpen,
+    shouldReturnFocus: false,
+  })
+
+  // The library moves no focus, so a picked entry unmounts with focus and drops
+  // it on body; hand it back to the grid, where Escape still works.
+  useDidUpdate(() => {
+    if (!isOpen && document.activeElement === document.body) {
+      returnFocus()
+    }
+  }, [isOpen])
+
+  // The grid binds Escape too, to clear the selection, and stops it there, so
+  // the menu takes it first in the capture phase.
+  useWindowEvent(
+    'keydown',
+    (event) => {
+      if (isOpen && event.key === 'Escape') {
+        event.stopPropagation()
+        onOutsideClick()
+      }
+    },
+    { capture: true }
+  )
+
   return (
     isOpen && (
       <MantineContextMenu
@@ -39,7 +68,7 @@ const ContextMenu = ({
                 // Beside the item, not in it: the library draws each item as
                 // a button, which cannot hold another control.
                 <div key={key} className={classes.row}>
-                  <ContextMenuItem key={key} {...props} />
+                  <ContextMenuItem {...props} />
                   <NewWindowButton
                     to={windowLink}
                     className={classes.newWindow}

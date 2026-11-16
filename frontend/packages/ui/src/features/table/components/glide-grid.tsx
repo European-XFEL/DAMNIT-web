@@ -547,6 +547,7 @@ function GlideGrid(
     event: CellClickedEventArgs
   ) => {
     event.preventDefault()
+    tableRef.current?.focus()
 
     // As in the header menu, the run selection is left alone: right-clicking
     // opens a menu, it does not close the aside.
@@ -598,6 +599,9 @@ function GlideGrid(
     event: HeaderClickedEventArgs
   ) => {
     event.preventDefault()
+    // Glide focuses itself on a left click only, and the menu hands focus back
+    // to whatever had it, so a right-click takes it here as a click would.
+    tableRef.current?.focus()
 
     // The row-marker header arrives as -1. Glide guards the group bar against
     // it but not this one, and it has nothing to select or plot.

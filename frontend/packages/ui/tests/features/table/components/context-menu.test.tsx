@@ -19,7 +19,7 @@ function renderMenu(onOutsideClick: () => void) {
       contents={[
         {
           key: 'plot',
-          kind: 'summary',
+          icon: null,
           title: 'Plot: summary',
           subtitle: 'Pulses vs. Run',
           onClick: () => {},
@@ -31,6 +31,15 @@ function renderMenu(onOutsideClick: () => void) {
     { store: setupStore() }
   )
 }
+
+test('picking an entry closes the menu once', async () => {
+  const onOutsideClick = vi.fn()
+  const { screen } = await renderMenu(onOutsideClick)
+
+  await screen.getByRole('button', { name: /Plot: summary/ }).click()
+
+  expect(onOutsideClick).toHaveBeenCalledOnce()
+})
 
 // Where the click goes is `openPopup`'s, tested in `tests/utils/popup.test.ts`.
 test('the new-window button opens its plot in a popup and closes the menu', async () => {
