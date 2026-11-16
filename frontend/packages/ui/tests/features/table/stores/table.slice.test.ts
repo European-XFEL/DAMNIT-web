@@ -10,8 +10,10 @@ import reducer, {
   columnWidthsReset,
   runDeselected,
   runSelected,
+  selectionCleared,
   setColumnVisibility,
   setTagChecked,
+  variableOpened,
 } from '#src/features/table/stores/table.slice'
 
 describe('runSelected', () => {
@@ -79,6 +81,47 @@ describe('cellActivated', () => {
     )
     expect(state.rowSelection).toEqual({ '900485:5': true })
     expect(state.view.openVariable).toBe('motor')
+  })
+})
+
+describe('variableOpened', () => {
+  test('replaces the open run and the cell drilled into', () => {
+    let state = reducer(
+      undefined,
+      cellActivated({ proposal: '900485', run: 5, variable: 'motor' })
+    )
+    state = reducer(state, variableOpened('xgm_intensity'))
+    expect(state.view.openVariable).toBe('xgm_intensity')
+    expect(state.rowSelection).toEqual({})
+  })
+
+  test('gives way to a run opened after it', () => {
+    let state = reducer(undefined, variableOpened('xgm_intensity'))
+    state = reducer(state, runSelected({ proposal: '900485', run: 5 }))
+    expect(state.view.openVariable).toBeNull()
+    expect(state.rowSelection).toEqual({ '900485:5': true })
+  })
+
+  test('gives way to a cell opened after it', () => {
+    let state = reducer(undefined, variableOpened('xgm_intensity'))
+    state = reducer(
+      state,
+      cellActivated({ proposal: '900485', run: 5, variable: 'motor' })
+    )
+    expect(state.view.openVariable).toBe('motor')
+    expect(state.rowSelection).toEqual({ '900485:5': true })
+  })
+})
+
+describe('selectionCleared', () => {
+  test('closes the cell the aside shows', () => {
+    let state = reducer(
+      undefined,
+      cellActivated({ proposal: '900485', run: 5, variable: 'motor' })
+    )
+    state = reducer(state, selectionCleared())
+    expect(state.rowSelection).toEqual({})
+    expect(state.view.openVariable).toBeNull()
   })
 })
 
