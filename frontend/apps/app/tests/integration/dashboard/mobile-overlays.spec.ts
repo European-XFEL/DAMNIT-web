@@ -151,11 +151,7 @@ test('a variable open at phone size hides the table behind it', async ({
   await expect(grid).toBeHidden()
 
   // Close the variable
-  await page
-    .getByRole('button', {
-      name: `Close variable ${titleOf(example, 'n_trains')}`,
-    })
-    .click()
+  await closeAside(page)
   await expect(grid).toBeVisible()
 })
 

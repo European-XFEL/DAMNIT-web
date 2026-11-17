@@ -343,11 +343,10 @@ export function highlightedRow(
   )
 }
 
-// The aside's X, named after the run it closes.
 export function asideCloseButton(page: Page): Locator {
   return page
     .getByRole('complementary')
-    .getByRole('button', { name: /^Close run \d+$/ })
+    .getByRole('button', { name: /^Close (run|variable) / })
 }
 
 export function closeAside(page: Page) {
