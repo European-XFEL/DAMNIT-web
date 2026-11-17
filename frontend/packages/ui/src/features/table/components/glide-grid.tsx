@@ -625,6 +625,7 @@ function GlideGrid(
     event: HeaderClickedEventArgs
   ) => {
     event.preventDefault()
+
     // Glide focuses itself on a left click only, and the menu hands focus back
     // to whatever had it, so a right-click takes it here as a click would.
     tableRef.current?.focus()
