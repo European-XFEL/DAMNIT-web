@@ -186,22 +186,32 @@ export function contextMenu(page: Page): Locator {
   return page.locator('.mantine-contextmenu')
 }
 
+type FindHeaderPointOptions = { col: number }
+
+// A header is clicked by real pointer coordinates, as rightClickCell does: the
+// title row is painted on the canvas and has no mirrored element.
+async function findHeaderPoint(
+  page: Page,
+  { col }: FindHeaderPointOptions
+): Promise<Point> {
+  const box = await gridBox(page)
+  return headerPoint(box, { col })
+}
+
 type RightClickHeaderOptions = { col: number }
 
-// Right-click a column title by real pointer coordinates, mirroring
-// rightClickCell.
 export async function rightClickHeader(
   page: Page,
   { col }: RightClickHeaderOptions
 ) {
-  const box = await gridBox(page)
-  const { x, y } = headerPoint(box, { col })
+  const { x, y } = await findHeaderPoint(page, { col })
   await page.mouse.click(x, y, { button: 'right' })
 }
 
-export async function clickHeader(page: Page, { col }: { col: number }) {
-  const box = await gridBox(page)
-  const { x, y } = headerPoint(box, { col })
+type ClickHeaderOptions = { col: number }
+
+export async function clickHeader(page: Page, { col }: ClickHeaderOptions) {
+  const { x, y } = await findHeaderPoint(page, { col })
   await page.mouse.click(x, y)
 }
 
