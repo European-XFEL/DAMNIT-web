@@ -38,10 +38,10 @@ function getTab({ run, openVariable, detailsVariable }: GetTabOptions) {
   if (detailsVariable) {
     const title = getVariableTitle(detailsVariable)
     return {
-      name: 'Column',
+      name: 'Variable',
       value: 'column',
       label: title,
-      closeLabel: `Close column ${title}`,
+      closeLabel: `Close variable ${title}`,
       body: <VariableDetails variable={detailsVariable} />,
     }
   }

@@ -13,8 +13,8 @@ import {
   titleOf,
 } from '#tests/integration/support/example'
 
-function columnPanel(page: Page) {
-  return page.getByRole('complementary', { name: 'Column' })
+function variablePanel(page: Page) {
+  return page.getByRole('complementary', { name: 'Variable' })
 }
 
 test('Variable details shows the description with its line breaks', async ({
@@ -25,7 +25,7 @@ test('Variable details shows the description with its line breaks', async ({
 
   await openVariableDetails(page, { example, name: 'xgm_intensity' })
 
-  const panel = columnPanel(page)
+  const panel = variablePanel(page)
   await expect(
     panel.getByRole('tab', { name: titleOf(example, 'xgm_intensity') })
   ).toBeVisible()
@@ -44,11 +44,11 @@ test('Escape closes Variable details opened from the header menu', async ({
 }) => {
   await openProposal(page, example)
   await openVariableDetails(page, { example, name: 'xgm_intensity' })
-  await expect(columnPanel(page)).toBeVisible()
+  await expect(variablePanel(page)).toBeVisible()
 
   await page.keyboard.press('Escape')
 
-  await expect(columnPanel(page)).toBeHidden()
+  await expect(variablePanel(page)).toBeHidden()
 })
 
 test('a plain click on another header moves the open variable there', async ({
@@ -57,11 +57,11 @@ test('a plain click on another header moves the open variable there', async ({
 }) => {
   await openProposal(page, example)
   await openVariableDetails(page, { example, name: 'xgm_intensity' })
-  await expect(columnPanel(page)).toBeVisible()
+  await expect(variablePanel(page)).toBeVisible()
 
   await clickHeader(page, { col: columnOf(example, 'n_pulses') })
 
-  const panel = columnPanel(page)
+  const panel = variablePanel(page)
   await expect(
     panel.getByRole('tab', { name: titleOf(example, 'n_pulses') })
   ).toBeVisible()
@@ -79,7 +79,7 @@ test('Variable details replaces the open run, and a row marker brings a run back
   // Open the variable over the run
   await openVariableDetails(page, { example, name: 'n_trains' })
   await expect(
-    columnPanel(page).getByRole('tab', {
+    variablePanel(page).getByRole('tab', {
       name: titleOf(example, 'n_trains'),
     })
   ).toBeVisible()
