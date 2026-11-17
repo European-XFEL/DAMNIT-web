@@ -40,12 +40,14 @@ export function titleOf(example: Example, name: string): string {
   return example.meta.variables[name].title
 }
 
-export async function openColumnDetails(
+type OpenVariableDetailsOptions = { example: Example; name: string }
+
+export async function openVariableDetails(
   page: Page,
-  { example, name }: { example: Example; name: string }
+  { example, name }: OpenVariableDetailsOptions
 ) {
   await rightClickHeader(page, { col: columnOf(example, name) })
-  await contextMenu(page).getByText('Column details').click()
+  await contextMenu(page).getByText('Variable details').click()
 }
 
 export function lastVariableOf(example: Example): string {

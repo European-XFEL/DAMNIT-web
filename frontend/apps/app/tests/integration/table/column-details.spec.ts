@@ -8,7 +8,7 @@ import {
 } from '@damnit-frontend/testing/playwright/table'
 import {
   columnOf,
-  openColumnDetails,
+  openVariableDetails,
   openProposal,
   titleOf,
 } from '#tests/integration/support/example'
@@ -17,13 +17,13 @@ function columnPanel(page: Page) {
   return page.getByRole('complementary', { name: 'Column' })
 }
 
-test('Column details shows the description with its line breaks', async ({
+test('Variable details shows the description with its line breaks', async ({
   page,
   example,
 }) => {
   await openProposal(page, example)
 
-  await openColumnDetails(page, { example, name: 'xgm_intensity' })
+  await openVariableDetails(page, { example, name: 'xgm_intensity' })
 
   const panel = columnPanel(page)
   await expect(
@@ -38,12 +38,12 @@ test('Column details shows the description with its line breaks', async ({
   )
 })
 
-test('Escape closes Column details opened from the header menu', async ({
+test('Escape closes Variable details opened from the header menu', async ({
   page,
   example,
 }) => {
   await openProposal(page, example)
-  await openColumnDetails(page, { example, name: 'xgm_intensity' })
+  await openVariableDetails(page, { example, name: 'xgm_intensity' })
   await expect(columnPanel(page)).toBeVisible()
 
   await page.keyboard.press('Escape')
@@ -56,7 +56,7 @@ test('a plain click on another header moves the open variable there', async ({
   example,
 }) => {
   await openProposal(page, example)
-  await openColumnDetails(page, { example, name: 'xgm_intensity' })
+  await openVariableDetails(page, { example, name: 'xgm_intensity' })
   await expect(columnPanel(page)).toBeVisible()
 
   await clickHeader(page, { col: columnOf(example, 'n_pulses') })
@@ -68,7 +68,7 @@ test('a plain click on another header moves the open variable there', async ({
   await expect(panel.getByText('No description')).toBeVisible()
 })
 
-test('Column details replaces the open run, and a row marker brings a run back', async ({
+test('Variable details replaces the open run, and a row marker brings a run back', async ({
   page,
   example,
 }) => {
@@ -77,10 +77,10 @@ test('Column details replaces the open run, and a row marker brings a run back',
   await expect(selectedRunTab(page)).toHaveText('Run 1')
 
   // Open the variable over the run
-  await openColumnDetails(page, { example, name: 'xgm_intensity' })
+  await openVariableDetails(page, { example, name: 'n_trains' })
   await expect(
     columnPanel(page).getByRole('tab', {
-      name: titleOf(example, 'xgm_intensity'),
+      name: titleOf(example, 'n_trains'),
     })
   ).toBeVisible()
   await expect(selectedRunTab(page)).toHaveCount(0)

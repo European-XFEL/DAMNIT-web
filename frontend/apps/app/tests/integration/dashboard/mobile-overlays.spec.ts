@@ -17,8 +17,8 @@ import {
   selectRun,
 } from '@damnit-frontend/testing/playwright/table'
 import {
-  openColumnDetails,
   openProposal,
+  openVariableDetails,
   plotVariable,
   titleOf,
 } from '#tests/integration/support/example'
@@ -144,7 +144,7 @@ test('a variable open at phone size hides the table behind it', async ({
   const grid = gridCanvas(page)
 
   // Open the variable
-  await openColumnDetails(page, { example, name: 'n_trains' })
+  await openVariableDetails(page, { example, name: 'n_trains' })
   await expect(
     page.getByRole('complementary', { name: 'Column' })
   ).toBeVisible()
