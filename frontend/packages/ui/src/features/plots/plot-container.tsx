@@ -9,6 +9,8 @@ import ComputedItem from '#src/features/plots/components/computed-item'
 import FailedPlotAlert from '#src/features/plots/components/failed-plot-alert'
 import RunLimitItem from '#src/features/plots/components/run-limit-item'
 import SingleRunItem from '#src/features/plots/components/single-run-item'
+import { useGrowPopup } from '#src/features/plots/hooks/use-grow-popup'
+import type { Size } from '#src/utils/popup'
 import UnableToDisplayAlert from '#src/components/feedback/unable-to-display-alert'
 import type { PlotSpec } from '#src/types'
 
@@ -22,9 +24,10 @@ import { plotRunIds } from './utils'
 
 type PlotContainerProps = {
   plot: PlotSpec
+  popupFrame: Size
 }
 
-function PlotContainer({ plot }: PlotContainerProps) {
+function PlotContainer({ plot, popupFrame }: PlotContainerProps) {
   const proposal = useAppSelector((state) => state.metadata.proposal.value)
   const { runs: allRuns } = useTableMeta()
 
@@ -62,8 +65,10 @@ function PlotContainer({ plot }: PlotContainerProps) {
     enabled: !isSummary,
   })
 
-  const { traces, meta } = summaryData ?? previewData
+  const data = summaryData ?? previewData
+  const { traces, meta } = data
   const computedAt = summaryComputedAt ?? previewComputedAt
+  const waiting = useGrowPopup(data, popupFrame)
 
   // A retry keeps the failed alert up until its data draws or fails again, so
   // the view does not flicker and Try again keeps its focus.
@@ -89,7 +94,7 @@ function PlotContainer({ plot }: PlotContainerProps) {
       ))}
       {!traces.length && showsFailed ? (
         <FailedPlotAlert retrying={retrying} onRetry={retryFailedChunks} />
-      ) : !traces.length && status === 'loading' ? (
+      ) : (!traces.length && status === 'loading') || waiting ? (
         <Skeleton className={cx(classes.frame, classes.wide)} radius="xl" />
       ) : !traces.length ? (
         <UnableToDisplayAlert title="Unable to display the plot">

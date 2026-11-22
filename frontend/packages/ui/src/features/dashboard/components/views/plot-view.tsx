@@ -6,7 +6,10 @@ import { isEmpty } from 'lodash-es'
 import { useAppDispatch, useAppSelector } from '#src/app/store/hooks'
 import { useTableMeta } from '#src/data/table/use-table-meta'
 import UnableToDisplayAlert from '#src/components/feedback/unable-to-display-alert'
-import { PLOT_VIEW_PADDING } from '#src/features/dashboard/dashboard.constants'
+import {
+  PLOT_VIEW_PADDING,
+  PLOT_WINDOW_FRAME,
+} from '#src/features/dashboard/dashboard.constants'
 import {
   findLinkError,
   parsePlotAddress,
@@ -65,7 +68,11 @@ function PlotView() {
         style={{ overflowY: 'auto' }}
       >
         {plot !== undefined ? (
-          <PlotContainer key={plotAddress(plot)} plot={plot} />
+          <PlotContainer
+            key={plotAddress(plot)}
+            plot={plot}
+            popupFrame={PLOT_WINDOW_FRAME}
+          />
         ) : (
           <UnableToDisplayAlert title="Unable to display the plot">
             <Text size="sm">{error}</Text>
