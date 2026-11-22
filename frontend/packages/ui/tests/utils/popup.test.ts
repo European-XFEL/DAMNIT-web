@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 
-import { nameDashboardWindow, openPopup } from '#src/utils/popup'
+import { nameDashboardWindow, openPopup, popupMayGrow } from '#src/utils/popup'
 
 const PLOT_HREF =
   'http://localhost/proposal/6996/plots/summary?x=run&y=n_pulses&window'
@@ -115,4 +115,46 @@ test.each([
   nameDashboardWindow()
 
   expect(window.name).toMatch(after)
+})
+
+// The opening size, and the size the app grew it to for a 1700 x 600 figure.
+const APP_SIZES = [
+  { width: 960, height: 640 },
+  { width: 1740, height: 696 },
+]
+
+test('a popup at its opening size may grow, though Chromium opens it 1 px short', () => {
+  vi.stubGlobal('window', {
+    name: POPUP_NAME,
+    innerWidth: 960,
+    innerHeight: 639,
+  })
+
+  expect(popupMayGrow(APP_SIZES)).toBe(true)
+})
+
+test('a popup at the size the app grew it to may grow again', () => {
+  vi.stubGlobal('window', {
+    name: POPUP_NAME,
+    innerWidth: 1740,
+    innerHeight: 696,
+  })
+
+  expect(popupMayGrow(APP_SIZES)).toBe(true)
+})
+
+test('a popup resized by hand keeps its size', () => {
+  vi.stubGlobal('window', {
+    name: POPUP_NAME,
+    innerWidth: 1000,
+    innerHeight: 700,
+  })
+
+  expect(popupMayGrow(APP_SIZES)).toBe(false)
+})
+
+test('a tab at the opening size never resizes', () => {
+  vi.stubGlobal('window', { name: '', innerWidth: 960, innerHeight: 640 })
+
+  expect(popupMayGrow(APP_SIZES)).toBe(false)
 })
