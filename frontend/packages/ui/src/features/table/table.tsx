@@ -135,11 +135,11 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
     }
 
     const runs = selectedRuns.map((selected) => runToken(selected, proposal))
-    const plot = plotEntry(
+    const entry = plotEntry(
       { source: 'preview', variables: [variable], runs },
       column.title
     )
-    setContextMenu({ position, contents: [plot] })
+    setContextMenu({ position, contents: [entry] })
   }
   const handleHeaderContextMenu = ({
     variable,
