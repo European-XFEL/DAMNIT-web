@@ -146,10 +146,6 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
     selectedVariables,
     position,
   }: HeaderMenuArgs) => {
-    if (!columnsById.has(variable)) {
-      return
-    }
-
     const axes = summaryAxes({ variable, selectedVariables, columnsById })
     const summaryPlot =
       axes &&
