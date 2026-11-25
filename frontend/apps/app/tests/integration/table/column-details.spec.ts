@@ -17,7 +17,7 @@ function variablePanel(page: Page) {
   return page.getByRole('complementary', { name: 'Variable' })
 }
 
-test('Variable details shows the description with its line breaks', async ({
+test('Variable details shows the name, the tags and the description with its line breaks', async ({
   page,
   example,
 }) => {
