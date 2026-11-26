@@ -77,6 +77,13 @@ the merges since the last tag, and a missing line is added then.
 
        git log --first-parent <last tag>..origin/main
 
+   Then move up to `[Unreleased]` each line a merge put under a released
+   version. A branch that added its line before the last release and
+   merged after it puts the line under that release, with no conflict.
+   In this diff, such a line is a `+` line under a version's heading:
+
+       git diff <last tag> origin/main -- CHANGELOG.md
+
 2. Read the next number off the section:
    - Only Fixed or Security lines, or no visible change: the patch
      number moves (`0.3.0` to `0.3.1`).
