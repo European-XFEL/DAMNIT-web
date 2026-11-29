@@ -143,7 +143,9 @@ Nothing is written to a spool, so removing the setting removes them.
 canonical shots are the union of those records and every `DRACO-Trigger` event
 with an authoritative `shot_number` that no LabFrog record carries and that the
 matcher left unattached. Such a shot is built from its trigger (plus unattached
-events of the same local date, number and `shot_id`); its LabFrog columns are
+events of the same local date, number and `shot_id`; the date is the shot
+authority's, from the time it issued the number, wherever the event carries
+it, so a PC clock past midnight does not split a shot); its LabFrog columns are
 empty, and no synthetic LabFrog source event is cited for it. The union is not
 built when the builder preserves a LabFrog **NeXus** projection
 (`--labfrog-nexus`), whose `/entry/shots` axis and shot-indexed

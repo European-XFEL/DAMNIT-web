@@ -4828,14 +4828,53 @@ def _labfrog_source_event(
     return event
 
 
+def _authority_time(event: dict[str, Any], shot_number: int) -> Any:
+    """When the shot authority issued ``shot_number``, as the event carries it.
+
+    A trigger holds it in ``metadata.shot_authority.received_utc``; a watchdog
+    file holds the trigger it was attributed to in ``metadata.zmq_data``. None
+    when the event carries neither, or names another shot.
+    """
+    metadata = event.get("metadata") or {}
+    authority = metadata.get("shot_authority")
+    if isinstance(authority, dict) and authority.get("received_utc"):
+        return authority["received_utc"]
+    for entry in metadata.get("zmq_data") or []:
+        payload = entry.get("payload") if isinstance(entry, dict) else None
+        message = (
+            (payload or {}).get("processed_message")
+            if isinstance(payload, dict)
+            else None
+        )
+        if not isinstance(message, dict):
+            continue
+        authority = message.get("shot_authority")
+        if (
+            isinstance(authority, dict)
+            and authority.get("received_utc")
+            and _as_optional_int(message.get("shot_number")) == shot_number
+        ):
+            return authority["received_utc"]
+    return None
+
+
 def _identity_group_key(
     event: dict[str, Any], *, campaign_timezone: str
 ) -> tuple[str, int, str] | None:
-    """(local date, shot number, shot_id): how LabFrog-less shots are grouped."""
+    """(local date, shot number, shot_id): how LabFrog-less shots are grouped.
+
+    The date is the shot authority's, from the time it issued the number,
+    wherever the event carries that time; the event's own timestamp is read
+    only when it does not. A PC's clock decides nothing here: an instrument
+    file stamped after midnight, of a shot fired before it, stays on that
+    shot (emulator campaign 20261126T143114, M2: 43 shots split in two).
+    """
     shot_number = _event_shot_number(event)
     if shot_number is None:
         return None
-    timestamp = parse_datetime(event.get("timestamp"))
+    timestamp = parse_datetime(
+        _authority_time(event, shot_number) or event.get("timestamp")
+    )
     shot_date = (
         timestamp.astimezone(resolve_timezone(campaign_timezone)).date().isoformat()
         if timestamp
