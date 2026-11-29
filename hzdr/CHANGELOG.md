@@ -6,6 +6,9 @@ behaviour; the merge PR has the details.
 
 ## 2026-11-29
 
+Released as **hzdr-v0.3.3**: root, frontend and damnit-api read 0.3.3. It carries
+the midnight fix below and NXhzdr_target v0.11 (2026-11-27).
+
 ### A shot no longer splits in two at midnight
 
 A shot built from its events (no LabFrog record: the `unassigned` bucket, and
