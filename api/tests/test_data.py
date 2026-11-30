@@ -228,7 +228,9 @@ DAMNIT_CLASS_PATH = "damnit_api.runs.preview.Damnit"
 
 def mock_damnit_class(mocker, *, data, type_hint):
     mocker.patch("damnit_api.runs.preview.get_damnit_path", return_value="/mock/path")
-    mocker.patch("damnit_api.runs.preview.read_raw_size", return_value=data.nbytes)
+    mocker.patch(
+        "damnit_api.runs.preview.read_raw_size", return_value=getattr(data, "nbytes", 0)
+    )
     mock_variable = mocker.Mock(
         preview_data=mocker.Mock(return_value=None),
         type_hint=mocker.Mock(return_value=type_hint),
@@ -288,12 +290,17 @@ def test_get_preview_data_downsamples_a_large_bool_array_as_numbers(mocker):
     assert len(actual["data"]) == 10_000
 
 
-def test_get_preview_data_image(mocker):
+@pytest.mark.parametrize(
+    ("wrap", "type_hint"),
+    [(np.asarray, DataType.Image), (xr.DataArray, None)],
+    ids=["an image-typed array", "an untyped DataArray"],
+)
+def test_get_preview_data_renders_a_uint8_color_array_as_a_png(mocker, wrap, type_hint):
     name = "some_image"
     dtype = DamnitType.IMAGE  # a colour array is rendered to a PNG string
-    data = np.random.randint(0, 256, (2, 3, 4), dtype=np.uint8)
+    data = wrap(np.random.randint(0, 256, (2, 3, 4), dtype=np.uint8))
 
-    mock_damnit_class(mocker, data=data, type_hint=DataType.Image)
+    mock_damnit_class(mocker, data=data, type_hint=type_hint)
     actual = get_preview_data(proposal=1234, run_id=(None, 1), variable=name)
 
     assert actual["name"] == name
@@ -312,6 +319,21 @@ def test_get_preview_data_refuses_a_dataset_without_reading_it(mocker):
     assert actual["data"] is None
     # Reading the whole value is the cost, and the result looks the same with it
     damnit.return_value.__getitem__.return_value.read.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "data",
+    ["not an image", np.arange(10, dtype=np.uint8), np.random.rand(2, 3, 3)],
+    ids=["a string", "a 1-D array", "a float RGB-shaped array"],
+)
+def test_get_preview_data_shows_an_image_typed_value_that_is_not_rgb_as_unsupported(
+    mocker, data
+):
+    mock_damnit_class(mocker, data=data, type_hint=DataType.Image)
+    actual = get_preview_data(proposal=1234, run_id=(None, 1), variable="some_image")
+
+    assert actual["dtype"] == DamnitType.NONE.value
+    assert actual["data"] is None
 
 
 # -----------------------------------------------------------------------------
