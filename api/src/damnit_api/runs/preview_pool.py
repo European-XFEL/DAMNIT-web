@@ -23,11 +23,7 @@ def _init_worker(parent_settings: Settings) -> None:
     attribute reaches them.
     """
     settings_module.settings = parent_settings
-    _logging.configure(
-        level=parent_settings.log_level,
-        debug=parent_settings.debug,
-        add_call_site_parameters=True,
-    )
+    _logging.configure()
 
 
 def _read_in_log_context(read, log_context, proposal, run_id, variable):

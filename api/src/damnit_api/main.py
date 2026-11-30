@@ -62,11 +62,7 @@ def create_app():
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        _logging.configure(
-            level=settings.log_level,
-            debug=settings.debug,
-            add_call_site_parameters=True,
-        )
+        _logging.configure()
 
         logger.info("Starting application lifespan")
 
@@ -168,11 +164,7 @@ if __name__ == "__main__":
     from . import _logging
     from .shared.settings import settings
 
-    _logging.configure(
-        level=settings.log_level,
-        debug=settings.debug,
-        add_call_site_parameters=True,
-    )
+    _logging.configure()
 
     logger.debug("Settings", **settings.model_dump())
 
