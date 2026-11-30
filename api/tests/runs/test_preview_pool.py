@@ -1,0 +1,108 @@
+"""The app reads each preview in a pool of worker processes.
+
+A worker imports its stand-in read by name, so each stand-in is a function at
+the top of this module.
+"""
+
+import asyncio
+import os
+import time
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.asyncio
+
+PROPOSAL = 999001
+
+RUNS_QUERY = f"""
+    query {{
+      runs(database: {{proposal: "{PROPOSAL}"}}, per_page: 10) {{ run }}
+    }}
+"""
+
+EXTRACTED_DATA_QUERY = f"""
+    query ($variable: String!) {{
+      extracted_data(
+        database: {{proposal: "{PROPOSAL}"}}, run: 1, variable: $variable
+      )
+    }}
+"""
+
+
+def wait_for_release(proposal, run_id, variable):
+    """Stand in for a slow read of the folder named by `variable`: mark the
+    start, then wait until the test releases it."""
+    folder = Path(variable)
+    (folder / "started").touch()
+    deadline = time.monotonic() + 10
+    while not (folder / "release").exists():
+        if time.monotonic() > deadline:
+            msg = f"nobody released {folder}"
+            raise TimeoutError(msg)
+        time.sleep(0.01)
+
+    return {"variable": "released"}
+
+
+def exit_on_crash(proposal, run_id, variable):
+    """Stand in for a read whose worker dies, such as one killed for memory."""
+    if variable == "crash":
+        os._exit(1)
+
+    return {"variable": variable}
+
+
+async def post_preview(client, variable):
+    response = await client.post(
+        "/graphql",
+        json={"query": EXTRACTED_DATA_QUERY, "variables": {"variable": variable}},
+    )
+    assert response.status_code == 200
+    return response.json()
+
+
+async def wait_for_file(path):
+    async with asyncio.timeout(10):
+        # A worker process writes the file, so no `asyncio.Event` can tell us
+        while not path.exists():  # noqa: ASYNC110
+            await asyncio.sleep(0.01)
+
+
+async def test_a_query_answers_while_a_preview_reads_in_a_worker(
+    local_client, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(
+        "damnit_api.runs.preview_pool.get_preview_data", wait_for_release
+    )
+
+    preview = asyncio.create_task(post_preview(local_client, str(tmp_path)))
+    await wait_for_file(tmp_path / "started")
+    response = await local_client.post("/graphql", json={"query": RUNS_QUERY})
+
+    assert not preview.done()
+    assert response.json()["data"]["runs"] == [
+        {"run": 1},
+        {"run": 2},
+        {"run": 3},
+        {"run": 5},
+    ]
+
+    # Let the preview finish
+    (tmp_path / "release").touch()
+    payload = await preview
+
+    assert payload["data"]["extracted_data"] == {"variable": "released"}
+
+
+async def test_a_worker_that_dies_fails_its_preview_and_the_next_preview_answers(
+    local_client, monkeypatch
+):
+    monkeypatch.setattr("damnit_api.runs.preview_pool.get_preview_data", exit_on_crash)
+
+    crashed = await post_preview(local_client, "crash")
+    answered = await post_preview(local_client, "trace")
+
+    assert crashed["data"]["extracted_data"] is None
+    assert len(crashed["errors"]) == 1
+    assert answered["data"]["extracted_data"] == {"variable": "trace"}

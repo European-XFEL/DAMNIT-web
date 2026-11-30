@@ -7,11 +7,9 @@ from strawberry.types.nodes import SelectedField
 from .. import get_logger
 from ..auth.permissions import PROPOSAL_PERMISSIONS
 from ..metadata.services import _get_proposal_meta, _update_proposal_meta
-from ..runs.preview import get_preview_data
 from ..runs.sqlite import (
     async_active_proposal,
     async_table,
-    get_lock,
     get_session,
     order_by_active,
 )
@@ -295,11 +293,10 @@ class Query:
                 raise ValueError(msg)
 
         await _ensure_damnit_path(info, database.proposal)
-        async with get_lock(database.proposal):
-            # TODO: Convert to Strawberry type
-            # and make it analogous to Cell; e.g. `data`
-            return get_preview_data(  # FIX: # pyright: ignore[reportReturnType]
-                proposal=database.proposal,
-                run_id=run_id,
-                variable=variable,
-            )
+        # TODO: Convert to Strawberry type
+        # and make it analogous to Cell; e.g. `data`
+        return await info.context.preview_pool.read(  # FIX: # pyright: ignore[reportReturnType]
+            proposal=database.proposal,
+            run_id=run_id,
+            variable=variable,
+        )

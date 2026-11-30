@@ -54,6 +54,7 @@ async def unauthenticated_handler(
 
 def create_app():
     from . import _db, _logging, _mymdc, auth, contextfile, metadata
+    from .runs import preview_pool
     from .shared import gql
     from .shared.settings import settings
 
@@ -81,7 +82,12 @@ def create_app():
         app.router.include_router(metadata.router)
         app.router.include_router(contextfile.router)
         app.router.include_router(gql.get_gql_app(), prefix="/graphql")
-        yield
+
+        app.state.preview_pool = preview_pool.PreviewPool(preview_pool.new_process_pool)
+        try:
+            yield
+        finally:
+            app.state.preview_pool.shutdown()
 
     swagger_oauth = (
         None

@@ -5,6 +5,8 @@ Each folder under `tests/mock/proposals/` is one mock proposal, built by
 the real `runs.sqlite` and extracted data through the `runs` package.
 """
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from ..conftest import NO_RUNS_DIR
@@ -238,8 +240,17 @@ async def test_a_plotly_figure_preview_comes_back_with_no_data(local_client):
     assert preview["data"] is None
 
 
+@pytest.fixture
+def previews_in_a_thread(monkeypatch):
+    """Read previews in a thread of this process, so a patch here reaches them."""
+    monkeypatch.setattr(
+        "damnit_api.runs.preview_pool.new_process_pool",
+        lambda: ThreadPoolExecutor(1),
+    )
+
+
 async def test_an_array_over_the_size_limit_comes_back_with_no_data(
-    local_client, monkeypatch
+    previews_in_a_thread, local_client, monkeypatch
 ):
     monkeypatch.setattr("damnit_api.runs.preview.PREVIEW_LIMIT_BYTES", 2000)
 

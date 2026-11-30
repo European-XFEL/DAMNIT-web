@@ -48,6 +48,7 @@ def get_preview_data(proposal, run_id, variable):  # noqa: C901
 
         raw_size = read_raw_size(var_data)
         if raw_size > PREVIEW_LIMIT_BYTES:
+            # Sync on purpose: this runs in a preview worker, with no event loop.
             logger.warning(
                 "Preview refused: array too large",
                 proposal=proposal,

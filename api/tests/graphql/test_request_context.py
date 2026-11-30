@@ -30,7 +30,12 @@ class CountingWork:
 
 @pytest.fixture
 def context(mocker):
-    return Context(mymdc=mocker.Mock(), oauth_user=mocker.Mock(), session=mocker.Mock())
+    return Context(
+        mymdc=mocker.Mock(),
+        oauth_user=mocker.Mock(),
+        session=mocker.Mock(),
+        preview_pool=mocker.Mock(),
+    )
 
 
 @pytest.fixture
