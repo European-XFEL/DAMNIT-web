@@ -60,6 +60,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Proposal details after a MyMdC change.
 - State left over from the previous proposal.
 - Fewer "database is locked" errors in DAMNIT while DAMNIT-web reads.
+- Previews of long traces and large heatmaps that froze the app for everyone.
 
 ### Deployment
 
