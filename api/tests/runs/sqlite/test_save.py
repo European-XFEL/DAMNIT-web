@@ -1,0 +1,153 @@
+"""A typed value saves into a copy of a mock proposal's `runs.sqlite`."""
+
+import asyncio
+import shutil
+import sqlite3
+from contextlib import closing
+
+import pytest
+from damnit.backend.db import DamnitDB, ReducedData
+from damnit_web.damnit.writer import Conflict
+from structlog.testing import capture_logs
+
+from damnit_api.runs.sqlite.save import save_value
+from damnit_api.runs.sqlite.session import get_lock
+from damnit_api.shared.errors import DataUnavailableError, NotFoundError
+from damnit_api.shared.settings import settings
+
+from ...conftest import ALL_VALUE_TYPES_DIR
+
+pytestmark = pytest.mark.asyncio
+
+PROPOSAL = 999001
+RUN_1 = (PROPOSAL, 1)
+
+
+@pytest.fixture
+def damnit_dir(tmp_path, monkeypatch):
+    """A copy of the mock proposal served in local mode, its run 1 commented."""
+    damnit_dir = tmp_path / "damnit"
+    shutil.copytree(ALL_VALUE_TYPES_DIR, damnit_dir)
+    with DamnitDB.from_dir(damnit_dir) as db:
+        db.set_variable(
+            PROPOSAL, 1, "comment", ReducedData("Beam lost"), provenance="manual-input"
+        )
+
+    monkeypatch.setattr(settings, "damnit_path", damnit_dir)
+    return damnit_dir
+
+
+def read_row(damnit_dir, run_id, name):
+    with closing(sqlite3.connect(damnit_dir / "runs.sqlite")) as conn:
+        return conn.execute(
+            "SELECT value, provenance FROM run_variables"
+            " WHERE proposal=? AND run=? AND name=?",
+            (*run_id, name),
+        ).fetchone()
+
+
+async def test_a_save_writes_the_value_as_manual_input(damnit_dir):
+    result = await save_value(
+        str(PROPOSAL), RUN_1, "comment", "Beam back", previous="Beam lost"
+    )
+
+    assert result is None
+    assert read_row(damnit_dir, RUN_1, "comment") == ("Beam back", "manual-input")
+
+
+async def test_a_save_from_a_stale_value_writes_nothing_and_returns_the_stored_one(
+    damnit_dir,
+):
+    result = await save_value(
+        str(PROPOSAL), RUN_1, "comment", "Beam back", previous="Beam on"
+    )
+
+    assert result == Conflict(1, "comment", "Beam lost")
+    assert read_row(damnit_dir, RUN_1, "comment") == ("Beam lost", "manual-input")
+
+
+async def test_a_save_that_finds_the_database_locked_lands_on_a_retry(
+    damnit_dir, monkeypatch
+):
+    monkeypatch.setattr("damnit_api.runs.sqlite.save.LOCKED_PAUSE", 0)
+
+    async def locked_out_once(logs):
+        retry = "Database locked, saving again"
+        # capture_logs sets no event to wait on, so this polls under a timeout.
+        while not any(log["event"] == retry for log in logs):  # ruff: ignore[async-busy-wait]
+            await asyncio.sleep(0.05)
+
+    with (
+        capture_logs() as logs,
+        closing(sqlite3.connect(damnit_dir / "runs.sqlite")) as writer,
+    ):
+        writer.execute("BEGIN IMMEDIATE")
+        save = asyncio.create_task(
+            save_value(
+                str(PROPOSAL), RUN_1, "comment", "Beam back", previous="Beam lost"
+            )
+        )
+        await asyncio.wait_for(locked_out_once(logs), timeout=10)
+        writer.rollback()
+
+    assert await save is None
+    assert read_row(damnit_dir, RUN_1, "comment") == ("Beam back", "manual-input")
+
+
+async def test_a_save_locked_out_on_every_attempt_writes_nothing_and_says_so(
+    damnit_dir, monkeypatch
+):
+    monkeypatch.setattr("damnit_api.runs.sqlite.save.LOCKED_ATTEMPTS", 2)
+    monkeypatch.setattr("damnit_api.runs.sqlite.save.LOCKED_PAUSE", 0)
+    monkeypatch.setattr("damnit_api.runs.sqlite.save.BUSY_TIMEOUT", 0)
+
+    with closing(sqlite3.connect(damnit_dir / "runs.sqlite")) as writer:
+        writer.execute("BEGIN IMMEDIATE")
+        with pytest.raises(DataUnavailableError, match="stayed busy"):
+            await save_value(
+                str(PROPOSAL), RUN_1, "comment", "Beam back", previous="Beam lost"
+            )
+        writer.rollback()
+
+    assert read_row(damnit_dir, RUN_1, "comment") == ("Beam lost", "manual-input")
+
+
+async def test_a_cancelled_save_holds_the_proposal_lock_until_its_write_ends(
+    damnit_dir,
+):
+    lock = get_lock(str(PROPOSAL))
+
+    async def locked():
+        # asyncio.Lock sets no event when taken, so this polls under a timeout.
+        while not lock.locked():  # ruff: ignore[async-busy-wait]
+            await asyncio.sleep(0)
+
+    with closing(sqlite3.connect(damnit_dir / "runs.sqlite")) as writer:
+        writer.execute("BEGIN IMMEDIATE")
+        save = asyncio.create_task(
+            save_value(
+                str(PROPOSAL), RUN_1, "comment", "Beam back", previous="Beam lost"
+            )
+        )
+        await asyncio.wait_for(locked(), timeout=10)
+        save.cancel()
+        # Under BUSY_TIMEOUT, so the write still waits on the held database.
+        ended, _ = await asyncio.wait({save}, timeout=0.2)
+
+        assert not ended
+        assert lock.locked()
+
+        writer.rollback()
+
+    with pytest.raises(asyncio.CancelledError):
+        await save
+    assert not lock.locked()
+
+
+async def test_a_save_for_a_run_the_database_lacks_is_refused(damnit_dir):
+    with pytest.raises(NotFoundError, match="No run 4 of proposal 999001"):
+        await save_value(
+            str(PROPOSAL), (PROPOSAL, 4), "comment", "Dark run", previous=None
+        )
+
+    assert read_row(damnit_dir, (PROPOSAL, 4), "comment") is None
