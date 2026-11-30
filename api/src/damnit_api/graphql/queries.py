@@ -295,7 +295,7 @@ class Query:
         await _ensure_damnit_path(info, database.proposal)
         # TODO: Convert to Strawberry type
         # and make it analogous to Cell; e.g. `data`
-        return await info.context.preview_pool.read(  # FIX: # pyright: ignore[reportReturnType]
+        return await info.context.preview_pool.read(
             proposal=database.proposal,
             run_id=run_id,
             variable=variable,
