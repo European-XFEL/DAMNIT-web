@@ -3,6 +3,9 @@ import { replace, type RouteObject } from 'react-router'
 
 import CenteredLoader from '#src/components/feedback/centered-loader'
 import NotFoundView from '#src/features/dashboard/components/views/not-found-view'
+import ViewLoader, {
+  PlotLoader,
+} from '#src/features/dashboard/components/views/view-loader'
 import type { View } from '#src/features/dashboard/types/dashboard.types'
 
 // What each view route carries in its `handle`, so code anywhere under the
@@ -14,15 +17,17 @@ function viewRoute({
   path,
   view,
   load,
+  fallback = ViewLoader,
 }: {
   path: string
   view: ViewHandle['view']
   load: () => Promise<{ default: ComponentType }>
+  fallback?: ComponentType
 }): RouteObject {
   return {
     path,
     lazy: { Component: async () => (await load()).default },
-    HydrateFallback: CenteredLoader,
+    HydrateFallback: fallback,
     handle: { view } satisfies ViewHandle,
   }
 }
@@ -52,6 +57,7 @@ export const dashboardViewRoutes: RouteObject[] = [
   viewRoute({
     path: 'plots/:kind',
     view: 'plot',
+    fallback: PlotLoader,
     load: () => import('#src/features/dashboard/components/views/plot-view'),
   }),
   { path: '*', Component: NotFoundView },
