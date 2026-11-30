@@ -65,6 +65,7 @@ async def post_preview(client, variable):
         json={"query": EXTRACTED_DATA_QUERY, "variables": {"variable": variable}},
     )
     assert response.status_code == 200
+
     return response.json()
 
 
