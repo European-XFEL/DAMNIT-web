@@ -194,7 +194,7 @@ catalogs:
 
 patchedDependencies:
   '@glideapps/glide-data-grid@6.0.3':
-    hash: 1b966a40ceb925b0fe51b6b5cf817335d0df91ceb2ce25926c3d50d31b2bf235
+    hash: 7e54ec5d50393a7b44644b7181ac75d1caa6e762a2f1b489c6132eae56b7269d
     path: patches/@glideapps__glide-data-grid@6.0.3.patch
   '@mantine/core@7.17.5':
     hash: c98067e90eb197eaf959df6b7c0e31c2f9dfc902e2314650993b932bda62f0bc
@@ -227,7 +227,7 @@ importers:
         version: link:../../packages/ui
       '@glideapps/glide-data-grid':
         specifier: catalog:components
-        version: 6.0.3(patch_hash=1b966a40ceb925b0fe51b6b5cf817335d0df91ceb2ce25926c3d50d31b2bf235)(lodash@4.18.1)(marked@14.0.0)(react-dom@18.3.1(react@18.3.1))(react-responsive-carousel@3.2.23)(react@18.3.1)
+        version: 6.0.3(patch_hash=7e54ec5d50393a7b44644b7181ac75d1caa6e762a2f1b489c6132eae56b7269d)(lodash@4.18.1)(marked@14.0.0)(react-dom@18.3.1(react@18.3.1))(react-responsive-carousel@3.2.23)(react@18.3.1)
       '@hello-pangea/dnd':
         specifier: catalog:components
         version: 18.0.1(@types/react@18.3.31)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -360,7 +360,7 @@ importers:
         version: link:../../packages/ui
       '@glideapps/glide-data-grid':
         specifier: catalog:components
-        version: 6.0.3(patch_hash=1b966a40ceb925b0fe51b6b5cf817335d0df91ceb2ce25926c3d50d31b2bf235)(lodash@4.18.1)(marked@14.0.0)(react-dom@18.3.1(react@18.3.1))(react-responsive-carousel@3.2.23)(react@18.3.1)
+        version: 6.0.3(patch_hash=7e54ec5d50393a7b44644b7181ac75d1caa6e762a2f1b489c6132eae56b7269d)(lodash@4.18.1)(marked@14.0.0)(react-dom@18.3.1(react@18.3.1))(react-responsive-carousel@3.2.23)(react@18.3.1)
       '@hello-pangea/dnd':
         specifier: catalog:components
         version: 18.0.1(@types/react@18.3.31)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -646,7 +646,7 @@ importers:
         version: link:../config
       '@glideapps/glide-data-grid':
         specifier: catalog:components
-        version: 6.0.3(patch_hash=1b966a40ceb925b0fe51b6b5cf817335d0df91ceb2ce25926c3d50d31b2bf235)(lodash@4.18.1)(marked@14.0.0)(react-dom@18.3.1(react@18.3.1))(react-responsive-carousel@3.2.23)(react@18.3.1)
+        version: 6.0.3(patch_hash=7e54ec5d50393a7b44644b7181ac75d1caa6e762a2f1b489c6132eae56b7269d)(lodash@4.18.1)(marked@14.0.0)(react-dom@18.3.1(react@18.3.1))(react-responsive-carousel@3.2.23)(react@18.3.1)
       '@hello-pangea/dnd':
         specifier: catalog:components
         version: 18.0.1(@types/react@18.3.31)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -4198,7 +4198,7 @@ snapshots:
 
   '@fontsource-variable/source-sans-3@5.3.0': {}
 
-  '@glideapps/glide-data-grid@6.0.3(patch_hash=1b966a40ceb925b0fe51b6b5cf817335d0df91ceb2ce25926c3d50d31b2bf235)(lodash@4.18.1)(marked@14.0.0)(react-dom@18.3.1(react@18.3.1))(react-responsive-carousel@3.2.23)(react@18.3.1)':
+  '@glideapps/glide-data-grid@6.0.3(patch_hash=7e54ec5d50393a7b44644b7181ac75d1caa6e762a2f1b489c6132eae56b7269d)(lodash@4.18.1)(marked@14.0.0)(react-dom@18.3.1(react@18.3.1))(react-responsive-carousel@3.2.23)(react@18.3.1)':
     dependencies:
       '@linaria/react': 4.5.4(react@18.3.1)
       canvas-hypertxt: 1.0.3

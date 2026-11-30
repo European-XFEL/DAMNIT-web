@@ -105,6 +105,21 @@ index 05c6d7e0123358e6e18f02e91d7e2e884a3806b0..05efc9407161e91e2fb986240a0888d5
                  }
              }
              else if (args.kind === "header" && col >= lockColumns) {
+diff --git a/dist/cjs/internal/data-grid-overlay-editor/data-grid-overlay-editor.js b/dist/cjs/internal/data-grid-overlay-editor/data-grid-overlay-editor.js
+index 0e698e3de90fb95954d8c3018a00811a7d612893..fadc233fea6ebc2812eb5ee39b96e392a82dd62f 100644
+--- a/dist/cjs/internal/data-grid-overlay-editor/data-grid-overlay-editor.js
++++ b/dist/cjs/internal/data-grid-overlay-editor/data-grid-overlay-editor.js
+@@ -91,6 +91,10 @@ const DataGridOverlayEditor = p => {
+             customMotion.current = [event.shiftKey ? -1 : 1, 0];
+             save = true;
+         }
++        // Only a key that ends the edit may finish it. A letter's timeout that
++        // runs after Enter would read Enter's motion and drop the typed text.
++        if (customMotion.current === undefined)
++            return;
+         window.setTimeout(() => {
+             if (!finished.current && customMotion.current !== undefined) {
+                 onFinishEditing(save ? tempValue : undefined, customMotion.current);
 diff --git a/dist/esm/internal/data-grid/data-grid.js b/dist/esm/internal/data-grid/data-grid.js
 index c32e94b805eeb5291d0c3aa3b44b8dc43e9f99b4..11f7dfeeb7bfbe314a82a9afb9229ae3949456f4 100644
 --- a/dist/esm/internal/data-grid/data-grid.js
@@ -212,3 +227,18 @@ index 734f50fd6705f0d0c36760ca88c3661ab18944d1..d5dc920ff3d9d1747d6d64bc2a4db3bd
                  }
              }
              else if (args.kind === "header" && col >= lockColumns) {
+diff --git a/dist/esm/internal/data-grid-overlay-editor/data-grid-overlay-editor.js b/dist/esm/internal/data-grid-overlay-editor/data-grid-overlay-editor.js
+index 259b5fb8c7bf12a1a7e6d551429fce051fac2591..74c63981d3232a136c731b5d5d63140a24b17259 100644
+--- a/dist/esm/internal/data-grid-overlay-editor/data-grid-overlay-editor.js
++++ b/dist/esm/internal/data-grid-overlay-editor/data-grid-overlay-editor.js
+@@ -63,6 +63,10 @@ const DataGridOverlayEditor = p => {
+             customMotion.current = [event.shiftKey ? -1 : 1, 0];
+             save = true;
+         }
++        // Only a key that ends the edit may finish it. A letter's timeout that
++        // runs after Enter would read Enter's motion and drop the typed text.
++        if (customMotion.current === undefined)
++            return;
+         window.setTimeout(() => {
+             if (!finished.current && customMotion.current !== undefined) {
+                 onFinishEditing(save ? tempValue : undefined, customMotion.current);

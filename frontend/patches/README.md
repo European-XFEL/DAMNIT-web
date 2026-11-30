@@ -81,6 +81,21 @@ columns keep their position. Covered by
 
 Still present on upstream `main`, and not yet reported there.
 
+### Enter right after a keystroke drops the edit
+
+The overlay editor's `onKeyDown` in `internal/data-grid-overlay-editor`
+schedules a zero-delay timeout for every key. Only Escape, Enter and Tab set the
+shared `customMotion` ref, and the timeout finishes the edit whenever that ref
+is set, saving only when its own key was Enter or Tab. So when Enter arrives
+before the last letter's timeout has run, as on a busy page, the letter's
+timeout runs first, reads Enter's motion and finishes with nothing to save: the
+editor closes, the selection moves down, and the typed text is gone. The patch
+schedules the timeout only once a key has set the motion.
+
+Still present on upstream `main` (checked 2026-11-30), and not yet reported
+there. Covered by `apps/app/tests/integration/table/edit-comment.spec.ts`,
+which types and presses Enter at Playwright's speed.
+
 ## `@mantine/core`
 
 The builds sit at the package root, so the patch edits `cjs/` and `esm/`.
