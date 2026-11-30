@@ -5,6 +5,7 @@ import numpy as np
 import xarray as xr
 from damnit.api import Damnit, DataType
 from PIL import Image
+from tsdownsample import M4Downsampler
 
 from .. import get_logger
 from ..shared.const import DamnitType
@@ -69,7 +70,7 @@ def get_preview_data(proposal, run_id, variable):  # noqa: C901
                 drop=True  # FIX: # pyright: ignore[reportCallIssue]
             )
 
-    # Masks come back as bool arrays, from read() as well, and interp needs numbers
+    # Masks come back as bool arrays, from read() as well, and plot as 0 and 1
     if isinstance(data, np.ndarray | xr.DataArray) and data.dtype == bool:
         data = data.astype(np.uint8)
 
@@ -221,49 +222,86 @@ def fill_coords(array):
     return array
 
 
-def downsample(
-    data_array,
-    *,
-    max_bins_1d: int = 10_000,
-    max_bins_2d: int = 1_000,
-    min_ratio_2d: float = 0.05,
-):
+def downsample(data_array, *, max_points_1d: int = 10_000, max_points_2d: int = 1_000):
+    """Shrink each axis longer than its cap, after sorting the axes.
+
+    A 1-D array keeps the points M4 picks for a line, each with its own
+    coordinate. A 2-D array takes the mean of whole-number blocks on each axis
+    over its cap, and drops the rows or columns left over at the end.
+    """
+    data_array = sort_axes(data_array)
+
     match data_array.ndim:
         case 1:
-            bins = [min(max_bins_1d, data_array.size)]
-
-            # Skip downsampling if the size is small
-            if bins[0] == data_array.size:
+            if data_array.size <= max_points_1d:
                 return data_array
+
+            coord = data_array[data_array.dims[0]].values
+            values = data_array.values
+            # M4 bins x from its first to its last value, which a NaN or inf breaks
+            has_x = is_numeric(coord) and np.isfinite(coord).all()
+            series = (coord, values) if has_x else (values,)
+            picks = M4Downsampler().downsample(
+                *map(as_m4_input, series), n_out=max_points_1d
+            )
+            return data_array[np.unique(picks)]
         case 2:
-            Ny, Nx = data_array.shape  # noqa: N806
-
-            # Skip downsampling if the sizes are small
-            if max(Ny, Nx) <= max_bins_2d:
+            windows = {
+                dim: int(np.ceil(size / max_points_2d))
+                for dim, size in data_array.sizes.items()
+                if size > max_points_2d
+            }
+            if not windows:
                 return data_array
 
-            # Skip downsampling if the ratio is small
-            ratio = min(Ny, Nx) / max(Ny, Nx)
-            if ratio < min_ratio_2d:
-                return data_array
-
-            denom = max(Nx, Ny)
-            factor = max_bins_2d / denom
-            bins = [max(1, int(Ny * factor)), max(1, int(Nx * factor))]
+            # A mean of labels fails, so a block takes its first label instead.
+            coord_func = {
+                name: first_label
+                for name, coord in data_array.coords.items()
+                if not is_numeric(coord)
+            }
+            coarse = data_array.coarsen(windows, boundary="trim", coord_func=coord_func)
+            return coarse.mean()
         case _:
             message = "Downsampling is only supported for 1D or 2D arrays"
             raise RuntimeError(message)
 
-    coords = {
-        d: np.linspace(
-            np.nanmin(data_array.coords[d]),
-            np.nanmax(data_array.coords[d]),
-            num=b,
-        )
-        for d, b in zip(data_array.dims, bins, strict=True)
-    }
 
-    return data_array.interp(**coords, method="linear")
+def first_label(values, axis):
+    """Return the first label of each block, whose axes `coarsen` passes in `axis`."""
+    index = tuple(0 if i in axis else slice(None) for i in range(values.ndim))
+    return values[index]
+
+
+def as_m4_input(values):
+    """Return `values` contiguous and of a type that tsdownsample takes.
+
+    It refuses some types, such as an int8 x or a big-endian y, so all but dates
+    become float64.
+    """
+    if values.dtype.kind in "mM":
+        return np.ascontiguousarray(values)
+    return np.ascontiguousarray(values, dtype=np.float64)
+
+
+def sort_axes(data_array):
+    """Sort each numeric axis that is not increasing, as Plotly draws in order.
+
+    Text labels keep the order they came in, which an alphabetical sort would
+    lose. Sorting copies the array, so only the axes that need it are sorted.
+    """
+    unsorted = [
+        dim
+        for dim in data_array.dims
+        if is_numeric(data_array[dim])
+        and not data_array.indexes[dim].is_monotonic_increasing
+    ]
+    return data_array.sortby(unsorted) if unsorted else data_array
+
+
+def is_numeric(values):
+    """Return whether `values` are numbers, dates or durations, which have a mean."""
+    return values.dtype.kind in "iufmM"
 
 
 def with_attributes(array):
