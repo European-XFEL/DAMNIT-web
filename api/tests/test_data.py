@@ -9,6 +9,7 @@ from numpy.testing import assert_array_equal
 
 from damnit_api.runs.preview import (
     NOT_SUPPORTED_MESSAGE,
+    downsample,
     get_damnit_type,
     get_preview_data,
     standardize,
@@ -172,6 +173,170 @@ def test_to_dataarray_2d_dataarray_with_coords():
 def test_to_data_array_unsupported(data):
     with pytest.raises(ValueError, match=NOT_SUPPORTED_MESSAGE):
         to_dataarray(data.value)
+
+
+# -----------------------------------------------------------------------------
+# downsample
+
+
+def test_downsample_keeps_a_narrow_spike_and_dip_of_a_long_trace():
+    data = np.random.default_rng(0).normal(0, 0.1, 12_000)
+    data[3] = 5.0
+    data[9] = -2.0
+
+    actual = downsample(to_dataarray(data))
+
+    assert actual.size <= 10_000
+    assert actual.max() == pytest.approx(5.0)
+    assert actual.min() == pytest.approx(-2.0)
+
+
+def test_downsample_keeps_each_point_of_a_flat_trace_once():
+    # M4 picks a flat bin's first point as its lowest and highest too
+    actual = downsample(to_dataarray(np.zeros(12_000)))
+
+    assert actual.size <= 10_000
+    assert actual.indexes["index"].is_unique
+
+
+def test_downsample_keeps_the_spike_of_a_long_trace_labeled_with_text():
+    data = np.zeros(12_000)
+    data[3] = 5.0
+    labels = [f"pulse {i:05d}" for i in range(12_000)]
+
+    actual = downsample(xr.DataArray(data, dims=["pulse"], coords={"pulse": labels}))
+
+    assert actual.size <= 10_000
+    assert actual.sel(pulse="pulse 00003") == pytest.approx(5.0)
+
+
+def test_downsample_keeps_a_gap_of_a_long_trace_that_spans_a_bin():
+    # A narrower gap goes, as the preview is too coarse to draw it
+    data = np.ones(12_000)
+    data[6_000:6_020] = np.nan
+
+    actual = downsample(to_dataarray(data))
+
+    assert np.isnan(actual).any()
+
+
+def test_downsample_keeps_the_spike_of_a_long_trace_with_a_missing_coordinate():
+    data = np.zeros(12_000)
+    data[3] = 5.0
+    positions = np.arange(12_000, dtype=float)
+    positions[50] = np.nan
+
+    actual = downsample(
+        xr.DataArray(data, dims=["position"], coords={"position": positions})
+    )
+
+    assert actual.max() == pytest.approx(5.0)
+
+
+def test_downsample_keeps_the_spike_of_a_long_big_endian_trace():
+    # HDF5 keeps the byte order a file was written in
+    data = np.zeros(12_000, dtype=">i4")
+    data[3] = 5
+    positions = np.arange(12_000, dtype=">f8")
+
+    actual = downsample(
+        xr.DataArray(data, dims=["position"], coords={"position": positions})
+    )
+
+    assert actual.max() == 5
+
+
+def test_downsample_sorts_a_trace_whose_points_came_out_of_order():
+    data = xr.DataArray(
+        [30.0, 10.0, 20.0], dims=["trains"], coords={"trains": [3, 1, 2]}
+    )
+
+    actual = downsample(data)
+
+    assert_array_equal(actual.coords["trains"], [1, 2, 3])
+    assert_array_equal(actual, [10.0, 20.0, 30.0])
+
+
+def test_downsample_keeps_the_order_of_a_trace_labeled_with_text():
+    data = xr.DataArray(
+        [1.0, 2.0, 3.0], dims=["level"], coords={"level": ["low", "medium", "high"]}
+    )
+
+    actual = downsample(data)
+
+    assert_array_equal(actual.coords["level"], ["low", "medium", "high"])
+
+
+def test_downsample_averages_whole_blocks_of_the_long_axis_of_a_narrow_array():
+    data = xr.DataArray(
+        np.arange(1_201 * 20).reshape(1_201, 20),
+        dims=["y", "x"],
+        coords={"y": np.arange(1_201) * 0.5 + 100, "x": np.arange(20)},
+    )
+
+    actual = downsample(data)
+
+    # Blocks of 2 rows, so the last row is left over and dropped
+    assert actual.shape == (600, 20)
+    assert_array_equal(actual.coords["y"][:2], [100.25, 101.25])
+    assert_array_equal(actual[0, :3], [10.0, 11.0, 12.0])
+
+
+def test_downsample_averages_a_heatmap_after_sorting_its_rows():
+    rows = np.concatenate([np.arange(600, 1_200), np.arange(600)])
+    data = xr.DataArray(
+        rows[:, np.newaxis] * np.ones(20),
+        dims=["y", "x"],
+        coords={"y": rows, "x": np.arange(20)},
+    )
+
+    actual = downsample(data)
+
+    assert_array_equal(actual.coords["y"][:3], [0.5, 2.5, 4.5])
+    assert_array_equal(actual[:3, 0], [0.5, 2.5, 4.5])
+
+
+def test_downsample_labels_a_block_of_text_rows_with_its_first_label():
+    labels = [f"train {i:04d}" for i in reversed(range(1_200))]
+    data = xr.DataArray(
+        np.ones((1_200, 20)),
+        dims=["train", "x"],
+        coords={"train": labels, "x": np.arange(20)},
+    )
+
+    actual = downsample(data)
+
+    assert_array_equal(actual.coords["train"][:2], ["train 1199", "train 1197"])
+
+
+def test_downsample_averages_a_block_over_its_finite_values_only():
+    data = xr.DataArray(
+        [
+            [np.nan, np.nan, 1.0, 5.0],
+            [np.nan, np.nan, 3.0, np.nan],
+            [2.0, 4.0, 6.0, 8.0],
+            [2.0, 4.0, 6.0, 8.0],
+        ],
+        dims=["y", "x"],
+    )
+
+    actual = downsample(to_dataarray(data), max_points_2d=2)
+
+    assert_array_equal(actual, [[np.nan, 3.0], [3.0, 7.0]])
+
+
+def test_downsample_keeps_the_gaps_between_the_modules_of_a_detector_image():
+    # Shaped like an assembled AGIPD frame, with NaN where no module sits
+    image = np.ones((1_352, 1_196))
+    image[512:520, :] = np.nan
+    image[:, 600:610] = np.nan
+
+    actual = downsample(to_dataarray(image))
+
+    assert actual.shape == (676, 598)
+    assert np.isnan(actual[256:260, :]).all()
+    assert np.isnan(actual[:, 300:305]).all()
+    assert np.isnan(actual).sum() == 4 * 598 + 5 * 676 - 4 * 5
 
 
 # -----------------------------------------------------------------------------
