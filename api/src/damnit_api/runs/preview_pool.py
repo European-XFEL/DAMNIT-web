@@ -16,7 +16,7 @@ PREVIEW_WORKERS = 4
 logger = get_logger()
 
 
-def init_preview_worker(parent_settings: Settings) -> None:
+def _init_worker(parent_settings: Settings) -> None:
     """Give a worker process the settings and logging of the API that started it.
 
     Every caller imports `settings` at call time, so replacing the module's
@@ -41,7 +41,7 @@ def new_process_pool() -> Executor:
     return ProcessPoolExecutor(
         PREVIEW_WORKERS,
         mp_context=multiprocessing.get_context("forkserver"),
-        initializer=init_preview_worker,
+        initializer=_init_worker,
         initargs=(settings_module.settings,),
     )
 
