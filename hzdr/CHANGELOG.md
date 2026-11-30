@@ -4,6 +4,16 @@ Notable changes to the HZDR fork of DAMNIT-web. Newest first. Upstream
 (European-XFEL/DAMNIT-web) changes are summarised only where they reach HZDR
 behaviour; the merge PR has the details.
 
+## 2026-11-30
+
+### `next-on-server.sh --step deploy` checks the frontend when nothing is stale
+- The deploy step returned as soon as no unit ran older code than its
+  checkout, before the frontend check. After a pull whose units had already
+  been restarted by hand (fwkt-webapps, 2026-11-30, the hzdr-v0.3.3 version
+  bump in `frontend/`), it built nothing and the header kept showing *Out of
+  step with the API*. It now checks, builds and publishes the frontend in that
+  case too.
+
 ## 2026-11-29
 
 Released as **hzdr-v0.3.3**: root, frontend and damnit-api read 0.3.3. It carries
