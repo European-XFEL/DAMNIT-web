@@ -485,7 +485,10 @@ Data/metadata: shot/campaign metadata — SQLite/HDF5/NeXus/openPMD concepts. Li
 
 Test/refactor safety: for messy cleanup or larger refactors, add characterization tests first, preserve behavior unless explicitly changing it, and make small patches.
 
-CI/deployment: GitLab CI, GitHub Actions, uv, Docker, nginx. Mind private GitLab dependencies, keep secrets out of files, and support Windows/Linux differences.
+CI/deployment: GitLab CI, GitHub Actions, uv, Docker, nginx. This repo lives only on GitHub
+(`ktippey-hzdr/DAMNIT-web-hzdr`, `upstream` = European-XFEL): open PRs against the fork's
+`main` (`gh pr create` where `gh` is installed, else push and hand over the compare link) and
+merge with merge commits so SHAs pinned in NDS and the combo stay reachable. Mind private GitLab dependencies, keep secrets out of files, and support Windows/Linux differences.
 
 ## Schema constraints and current versions
 
@@ -725,3 +728,9 @@ Values: `none`, `number`, `string`, `boolean`, `timestamp`, `complex`, `array`, 
 ### API package version
 
 `damnit-api` current: **`0.3.3`** (see `api/pyproject.toml`). `GET /config/version` reports it, the checkout's commit and `frontend_commit` (the last commit that changed `frontend/`) at start-up. A frontend built with `VITE_DAMNIT_COMMIT` (set by `next-on-server.sh` to that same frontend commit) warns in its header when the two differ, so an API-only pull needs no frontend rebuild. Bump the version when the public schema changes.
+
+## Keeping this file current
+
+When a change makes anything in this file wrong (a path, command, branch,
+authority or status), fix it in the same commit or merge request. Delete notes
+that no longer hold instead of adding corrections beside them.
