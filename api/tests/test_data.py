@@ -456,6 +456,19 @@ def test_get_preview_data_downsamples_a_large_bool_array_as_numbers(mocker):
     assert set(actual["data"]) == {0, 1}
 
 
+def test_get_preview_data_takes_the_color_range_of_a_heatmap_from_its_finite_values(
+    mocker,
+):
+    data = np.arange(10_000, dtype=float).reshape(100, 100)
+    data[:2] = np.inf
+
+    mock_damnit_class(mocker, data=data, type_hint=None)
+    actual = get_preview_data(proposal=1234, run_id=(None, 1), variable="hot_pixels")
+
+    # The 1st and 99th percentiles of the 9,800 finite values, 200 to 9,999
+    assert actual["attrs"]["colormap_range"] == [298.0, 9901.0]
+
+
 @pytest.mark.parametrize(
     ("wrap", "type_hint"),
     [(np.asarray, DataType.Image), (xr.DataArray, None)],
