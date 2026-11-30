@@ -12,7 +12,7 @@ function TableView() {
   const isMobile = useIsMobile()
 
   // A view's plots sit one step up from it. A phone gets no plot window, as
-  // in the header.
+  // in the plot's toolbar.
   return (
     <Table
       onPlot={(plot) => navigate(`../plots/${plotAddress(plot)}`)}

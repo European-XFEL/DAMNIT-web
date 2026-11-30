@@ -15,6 +15,9 @@ import {
 import PlotContainer from '#src/features/plots/plot-container'
 import { addPlot } from '#src/features/plots/plots.slice'
 import { plotName } from '#src/features/plots/utils'
+import type { PlotSpec } from '#src/types'
+
+import PlotToolbar from './plot-toolbar'
 
 // Draws the plot its address names and lists it in the nav, or says which
 // part of the link is wrong, with no nav entry.
@@ -46,8 +49,27 @@ function PlotView() {
     }
   }, [plot, name, dispatch])
 
+  // The row shows in every state, so the plot never moves down when it lands.
+  return (
+    <>
+      <PlotToolbar />
+      <PlotBody plot={plot} error={error} />
+    </>
+  )
+}
+
+type PlotBodyProps = {
+  plot: PlotSpec | undefined
+  error: string | undefined
+}
+
+function PlotBody({ plot, error }: PlotBodyProps) {
   if (error === undefined && plot === undefined) {
-    return <CenteredLoader />
+    return (
+      <Box flex={1} mih={0}>
+        <CenteredLoader />
+      </Box>
+    )
   }
 
   return (
