@@ -606,7 +606,6 @@ function GlideGrid(
     const column = tableColumns[col]
     if (
       detailsVariable == null ||
-      col < 0 ||
       !column ||
       event.button !== 0 ||
       event.isEdge ||
