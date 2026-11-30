@@ -135,7 +135,9 @@ step_deploy() {
             ok "$unit runs its checkout's code ($(git -C "$dir" rev-parse --short HEAD))"
         fi
     done
-    [ ${#stale[@]} -gt 0 ] || return
+    # Nothing to restart still leaves the frontend to check: a pull that
+    # changed frontend/ after the units were restarted by hand needs a build.
+    [ ${#stale[@]} -gt 0 ] || { step_frontend; return; }
     for entry in "${stale[@]}"; do
         IFS='|' read -r unit rel args <<<"$entry"
         dir="$ROOT/$rel"
