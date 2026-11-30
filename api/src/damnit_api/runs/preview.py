@@ -121,6 +121,12 @@ def get_png(data):
 
 def get_array(data):
     array = to_dataarray(data)
+    if np.issubdtype(array.dtype, np.floating):
+        # The plot gets an infinity as null anyway, and one would take a block's
+        # mean and the color range's top. An integer array holds none.
+        finite = np.isfinite(array.values)
+        if not finite.all():
+            array = array.where(finite)
     array = downsample(array)
 
     return with_attributes(array)
