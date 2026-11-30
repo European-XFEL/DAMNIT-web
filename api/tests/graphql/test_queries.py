@@ -644,13 +644,13 @@ def two_proposal_files(two_proposal_db, tmp_path):
     return two_proposal_db
 
 
-@pytest.fixture
-def preview_context():
+@pytest_asyncio.fixture
+async def preview_context():
     """A context whose preview pool reads in a thread of this process, where the
     `find_proposal` mock of `two_proposal_db` reaches."""
     pool = PreviewPool(lambda: ThreadPoolExecutor(1))
     yield SimpleNamespace(preview_pool=pool)
-    pool.shutdown()
+    await pool.shutdown()
 
 
 EXTRACTED_DATA_QUERY = """

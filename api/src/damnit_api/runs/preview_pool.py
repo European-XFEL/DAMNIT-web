@@ -84,5 +84,5 @@ class PreviewPool:
                 await logger.awarning("Preview pool broke, started a new one")
             raise
 
-    def shutdown(self) -> None:
-        self._executor.shutdown(cancel_futures=True)
+    async def shutdown(self) -> None:
+        await asyncio.to_thread(self._executor.shutdown, cancel_futures=True)

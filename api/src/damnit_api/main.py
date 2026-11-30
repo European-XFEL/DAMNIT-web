@@ -87,7 +87,7 @@ def create_app():
         try:
             yield
         finally:
-            app.state.preview_pool.shutdown()
+            await app.state.preview_pool.shutdown()
 
     swagger_oauth = (
         None
