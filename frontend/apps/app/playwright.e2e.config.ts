@@ -10,10 +10,12 @@ const API_PORT = 6177
 const APP_BASE_URL = `http://127.0.0.1:${APP_PORT}/app/`
 const API_URL = `http://127.0.0.1:${API_PORT}`
 
+// Every spec reads cells from the columns in view, so the viewport holds every
+// column of the mock proposal, the pinned Comment column included.
 const use = {
   ...devices['Desktop Chrome'],
   baseURL: APP_BASE_URL,
-  viewport: WIDE_VIEWPORT,
+  viewport: { ...WIDE_VIEWPORT, width: WIDE_VIEWPORT.width + 200 },
 }
 
 export default defineConfig({
