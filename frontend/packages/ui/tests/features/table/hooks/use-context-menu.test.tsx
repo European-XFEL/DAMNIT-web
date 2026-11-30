@@ -24,13 +24,13 @@ describe('useContextMenu', () => {
     expect(result.current[0].isOpen).toBe(true)
   })
 
-  test('an outside click closes the menu again', async () => {
+  test('onClose closes the menu again', async () => {
     const { result, act } = await renderHook(() => useContextMenu())
     await act(() => {
       result.current[1](openProps)
     })
     await act(() => {
-      result.current[0].onOutsideClick?.()
+      result.current[0].onClose?.()
     })
     expect(result.current[0].isOpen).toBe(false)
   })

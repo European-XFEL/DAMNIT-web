@@ -13,7 +13,7 @@ export const useContextMenu = (): [
   }
   const [props, setProps] = useState<ContextMenuProps>(closedProps)
 
-  const handleOutsideClick = () => {
+  const handleClose = () => {
     setProps(closedProps)
   }
 
@@ -22,5 +22,5 @@ export const useContextMenu = (): [
     setProps(updated)
   }
 
-  return [{ ...props, onOutsideClick: handleOutsideClick }, updateProps]
+  return [{ ...props, onClose: handleClose }, updateProps]
 }
