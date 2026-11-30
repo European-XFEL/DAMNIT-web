@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import pytest
+import structlog
 
 pytestmark = pytest.mark.asyncio
 
@@ -51,6 +52,11 @@ def exit_on_crash(proposal, run_id, variable):
         os._exit(1)
 
     return {"variable": variable}
+
+
+def log_context(proposal, run_id, variable):
+    """Stand in for a read, and return the log context the worker reads under."""
+    return structlog.contextvars.get_contextvars()
 
 
 async def post_preview(client, variable):
@@ -106,3 +112,13 @@ async def test_a_worker_that_dies_fails_its_preview_and_the_next_preview_answers
     assert crashed["data"]["extracted_data"] is None
     assert len(crashed["errors"]) == 1
     assert answered["data"]["extracted_data"] == {"variable": "trace"}
+
+
+async def test_a_worker_logs_with_the_request_id_of_its_preview(
+    local_client, monkeypatch
+):
+    monkeypatch.setattr("damnit_api.runs.preview_pool.get_preview_data", log_context)
+
+    payload = await post_preview(local_client, "trace")
+
+    assert payload["data"]["extracted_data"]["request_id"]

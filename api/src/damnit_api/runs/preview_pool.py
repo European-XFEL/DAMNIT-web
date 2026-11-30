@@ -4,6 +4,8 @@ from collections.abc import Callable
 from concurrent.futures import Executor, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 
+import structlog
+
 from .. import _logging, get_logger
 from ..shared import settings as settings_module
 from ..shared.settings import Settings
@@ -26,6 +28,12 @@ def init_preview_worker(parent_settings: Settings) -> None:
         debug=parent_settings.debug,
         add_call_site_parameters=True,
     )
+
+
+def _read_in_log_context(read, log_context, proposal, run_id, variable):
+    """Run `read` under the request's log context, which a worker does not inherit."""
+    with structlog.contextvars.bound_contextvars(**log_context):
+        return read(proposal, run_id, variable)
 
 
 def new_process_pool() -> Executor:
@@ -60,7 +68,13 @@ class PreviewPool:
         loop = asyncio.get_running_loop()
         try:
             return await loop.run_in_executor(
-                executor, get_preview_data, proposal, run_id, variable
+                executor,
+                _read_in_log_context,
+                get_preview_data,
+                structlog.contextvars.get_contextvars(),
+                proposal,
+                run_id,
+                variable,
             )
         except BrokenProcessPool:
             if self._executor is executor:
