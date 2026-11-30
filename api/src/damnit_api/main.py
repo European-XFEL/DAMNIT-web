@@ -54,6 +54,7 @@ async def unauthenticated_handler(
 
 def create_app():
     from . import _db, _logging, _mymdc, auth, contextfile, metadata
+    from .databases import gui
     from .runs import preview_pool
     from .shared import gql
     from .shared.settings import settings
@@ -71,6 +72,9 @@ def create_app():
             for bs in bootstraps:
                 tg.create_task(bs(settings))
 
+        gui_db = gui.create_engine(settings.gui_db_path)
+        await gui.migrate(gui_db)
+
         if settings.is_local:
             app.router.include_router(auth.noauth_router)
         else:
@@ -81,9 +85,10 @@ def create_app():
 
         app.state.preview_pool = preview_pool.PreviewPool(preview_pool.new_process_pool)
         try:
-            yield
+            yield {"gui_db": gui_db}
         finally:
             await app.state.preview_pool.shutdown()
+            await gui_db.dispose()
 
     swagger_oauth = (
         None

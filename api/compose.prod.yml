@@ -14,6 +14,7 @@ services:
       - .env
     environment:
       - DW_API_DB_PATH=/db/dw_api.sqlite
+      - DW_API_GUI_DB_PATH=/db/gui.sqlite
       - DW_API_UVICORN__HOST=0.0.0.0
       - DW_API_UVICORN__PORT=8443
       - DW_API_UVICORN__SSL_CERTFILE=/certs/cert.bundle

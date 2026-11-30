@@ -1,0 +1,142 @@
+import asyncio
+import importlib
+import multiprocessing
+import shutil
+import sqlite3
+from contextlib import closing
+
+import pytest
+
+from damnit_api.databases import gui
+from damnit_api.databases.gui.migrate import MIGRATIONS, ForeignKeyError
+
+# The package's `migrate` function shadows the submodule of that name.
+migrate_module = importlib.import_module("damnit_api.databases.gui.migrate")
+
+REBUILD_TABLE_VIEW = """
+from alembic import op
+
+revision = "0002"
+down_revision = "0001"
+
+
+def upgrade():
+    with op.batch_alter_table("table_view", recreate="always"):
+        pass
+"""
+
+DELETE_USERS = """
+from alembic import op
+
+revision = "0002"
+down_revision = "0001"
+
+
+def upgrade():
+    op.execute("DELETE FROM user")
+    op.execute("CREATE TABLE marker (id INTEGER)")
+"""
+
+
+async def _migrate_file(path):
+    engine = gui.create_engine(path)
+    try:
+        await gui.migrate(engine)
+    finally:
+        await engine.dispose()
+
+
+def _migrate_after(barrier, path):
+    barrier.wait()
+    asyncio.run(_migrate_file(path))
+
+
+def _rows(path, sql):
+    with closing(sqlite3.connect(path)) as connection:
+        return connection.execute(sql).fetchall()
+
+
+def _write_view_with_change(path):
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("INSERT INTO user VALUES ('jdoe', 'Jane Doe')")
+        connection.execute(
+            "INSERT INTO table_view (id, proposal_number, name, created_by, shared,"
+            " is_default, layout, layout_version)"
+            " VALUES ('abcdefgh', 6996, 'All runs', 'jdoe', 1, 1, '{}', 1)"
+        )
+        connection.execute(
+            "INSERT INTO table_view_change (view_id, changed_by, change, before)"
+            " VALUES ('abcdefgh', 'jdoe', '{\"columnSizing\": {\"run\": 80}}',"
+            ' \'{"columnSizing": {"run": null}}\')'
+        )
+
+
+@pytest.fixture
+def migrations(tmp_path, monkeypatch):
+    """A copy of the migrations, so a test can add a throwaway one."""
+    folder = tmp_path / "migrations"
+    shutil.copytree(MIGRATIONS, folder)
+    monkeypatch.setattr(migrate_module, "MIGRATIONS", folder)
+    return folder
+
+
+def test_two_processes_on_a_fresh_file_apply_each_migration_once(tmp_path):
+    path = tmp_path / "gui.sqlite"
+    context = multiprocessing.get_context("spawn")
+    barrier = context.Barrier(2)
+    processes = [
+        context.Process(target=_migrate_after, args=(barrier, path)) for _ in range(2)
+    ]
+
+    for process in processes:
+        process.start()
+    for process in processes:
+        process.join(timeout=60)
+
+    assert [process.exitcode for process in processes] == [0, 0]
+    assert _rows(path, "SELECT version_num FROM alembic_version") == [("0001",)]
+
+
+@pytest.mark.asyncio
+async def test_a_rebuild_of_table_view_keeps_every_change_row(tmp_path, migrations):
+    path = tmp_path / "gui.sqlite"
+    await _migrate_file(path)
+    _write_view_with_change(path)
+
+    (migrations / "versions" / "0002_rebuild.py").write_text(REBUILD_TABLE_VIEW)
+    await _migrate_file(path)
+
+    assert _rows(path, "SELECT view_id, changed_by FROM table_view_change") == [
+        ("abcdefgh", "jdoe")
+    ]
+    with pytest.raises(sqlite3.IntegrityError, match="layout_is_json"):
+        _rows(path, "UPDATE table_view SET layout = 'not json'")
+
+
+@pytest.mark.asyncio
+async def test_a_migration_that_breaks_a_foreign_key_is_rolled_back(
+    tmp_path, migrations
+):
+    path = tmp_path / "gui.sqlite"
+    await _migrate_file(path)
+    _write_view_with_change(path)
+
+    (migrations / "versions" / "0002_delete_users.py").write_text(DELETE_USERS)
+    with pytest.raises(ForeignKeyError):
+        await _migrate_file(path)
+
+    assert _rows(path, "SELECT version_num FROM alembic_version") == [("0001",)]
+    assert _rows(path, "SELECT username FROM user") == [("jdoe",)]
+    assert _rows(path, "SELECT name FROM sqlite_master WHERE name = 'marker'") == []
+
+
+@pytest.mark.asyncio
+async def test_foreign_keys_are_on_after_a_migration(tmp_path):
+    engine = gui.create_engine(tmp_path / "gui.sqlite")
+    await gui.migrate(engine)
+
+    async with engine.connect() as connection:
+        result = await connection.exec_driver_sql("PRAGMA foreign_keys")
+
+        assert result.scalar() == 1
+    await engine.dispose()

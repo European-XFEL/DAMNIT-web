@@ -74,6 +74,14 @@ def _force_mock_mymdc(monkeypatch):
     )
 
 
+@pytest.fixture(autouse=True)
+def _fresh_gui_db(tmp_path, monkeypatch):
+    """Keep every app started by a test out of the repo's `databases/gui.sqlite`."""
+    from damnit_api.shared.settings import settings
+
+    monkeypatch.setattr(settings, "gui_db_path", tmp_path / "gui.sqlite")
+
+
 @pytest.fixture
 def _fresh_app_db(tmp_path, monkeypatch):
     """Point the app at a fresh, empty application database.

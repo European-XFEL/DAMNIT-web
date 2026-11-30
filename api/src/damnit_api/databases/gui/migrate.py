@@ -1,0 +1,53 @@
+"""The migrations of `gui.sqlite`, run with Alembic."""
+
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Connection
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+MIGRATIONS = Path(__file__).parent / "migrations"
+
+
+class ForeignKeyError(RuntimeError):
+    pass
+
+
+async def migrate(engine: AsyncEngine) -> None:
+    """Bring the file up to the newest migration, creating it if needed."""
+    async with engine.connect() as connection:
+        await connection.run_sync(_upgrade)
+
+
+def _upgrade(connection: Connection) -> None:
+    # SQLite ignores this PRAGMA inside a transaction. With foreign keys on, a
+    # table rebuild would delete every change row through ON DELETE CASCADE.
+    connection.exec_driver_sql("PRAGMA foreign_keys = OFF")
+    # Takes the write lock before reading the version, so a second process
+    # waits here and then finds every migration applied.
+    connection.exec_driver_sql("BEGIN IMMEDIATE")
+    try:
+        _run_alembic(connection)
+        _check_foreign_keys(connection)
+    except BaseException:
+        connection.rollback()
+        raise
+    else:
+        connection.commit()
+    finally:
+        connection.exec_driver_sql("PRAGMA foreign_keys = ON")
+
+
+def _run_alembic(connection: Connection) -> None:
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS))
+    config.attributes["connection"] = connection
+    command.upgrade(config, "head")
+
+
+def _check_foreign_keys(connection: Connection) -> None:
+    violations = connection.exec_driver_sql("PRAGMA foreign_key_check").all()
+    if violations:
+        msg = f"migration broke foreign keys: {violations}"
+        raise ForeignKeyError(msg)
