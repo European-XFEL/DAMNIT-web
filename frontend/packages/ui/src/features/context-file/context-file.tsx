@@ -6,6 +6,7 @@ import type { FetchBaseQueryError } from '@reduxjs/toolkit/query'
 
 import CenteredLoader from '#src/components/feedback/centered-loader'
 import StatusItem from '#src/components/statuses/status-item'
+import ViewToolbar from '#src/components/toolbars/view-toolbar'
 import { ViewStatus } from '#src/components/statuses/view-status'
 import { useAppSelector } from '#src/app/store/hooks'
 import { formatClockTime, formatLongDate, formatTimeAgo } from '#src/utils/time'
@@ -42,35 +43,38 @@ function ContextFile() {
   }, [lastModifiedData, data?.lastModified, refetch])
 
   return (
-    // Monaco fills its parent, so without the min-height it grows past the
-    // view and under the status bar.
-    <Box flex={1} mih={0}>
-      {isLoading ? (
-        <CenteredLoader />
-      ) : error ? (
-        <Alert
-          m={20}
-          variant="light"
-          color="red"
-          title="Unable to load the context file"
-          icon={
-            <IconAlertTriangle
-              style={{ width: rem(20), height: rem(20) }}
-              stroke={1.5}
-            />
-          }
-        >
-          <Text size="sm">{describeLoadError(error)}</Text>
-        </Alert>
-      ) : (
-        <ContextFileEditor content={data?.fileContent} />
-      )}
-      {data?.lastModified != null && (
-        <ViewStatus>
-          <ModifiedItem time={data.lastModified * 1000} />
-        </ViewStatus>
-      )}
-    </Box>
+    <>
+      <ViewToolbar />
+      {/* Monaco fills its parent, so without the min-height it grows past the
+          view and under the status bar. */}
+      <Box flex={1} mih={0}>
+        {isLoading ? (
+          <CenteredLoader />
+        ) : error ? (
+          <Alert
+            m={20}
+            variant="light"
+            color="red"
+            title="Unable to load the context file"
+            icon={
+              <IconAlertTriangle
+                style={{ width: rem(20), height: rem(20) }}
+                stroke={1.5}
+              />
+            }
+          >
+            <Text size="sm">{describeLoadError(error)}</Text>
+          </Alert>
+        ) : (
+          <ContextFileEditor content={data?.fileContent} />
+        )}
+        {data?.lastModified != null && (
+          <ViewStatus>
+            <ModifiedItem time={data.lastModified * 1000} />
+          </ViewStatus>
+        )}
+      </Box>
+    </>
   )
 }
 
