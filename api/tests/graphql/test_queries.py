@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from types import SimpleNamespace
 
 import h5py
@@ -13,6 +14,7 @@ from damnit_api.runs.sqlite import (
     DAMNIT_PATH,
     DatabaseSessionManager,
     async_variables,
+    get_damnit_path,
     get_session,
 )
 from damnit_api.runs.types import DamnitRun
@@ -465,6 +467,9 @@ async def test_runs_query_with_an_empty_ids_list_returns_no_runs(
 # Reading guest proposals' runs
 
 
+GUEST_PROPOSAL = 888888
+
+
 @pytest_asyncio.fixture
 async def two_proposal_db(mocker, tmp_path, request):
     """A file holding two proposals that share a run number, wired via
@@ -476,7 +481,6 @@ async def two_proposal_db(mocker, tmp_path, request):
     """
     proposal = "999999"
     active_value = getattr(request, "param", proposal)
-    guest = 888888
     proposal_root = tmp_path / "proposal"
     (proposal_root / DAMNIT_PATH).mkdir(parents=True)
     DamnitDB.from_dir(proposal_root / DAMNIT_PATH, create=True).close()
@@ -495,7 +499,7 @@ async def two_proposal_db(mocker, tmp_path, request):
             (int(proposal), 1, "alpha", "a1", 2000.0),
             (int(proposal), 2, "alpha", "a2", 1500.0),
             # Guest run collides on run number 1 with its own value.
-            (guest, 1, "alpha", "guest_a1", 1200.0),
+            (GUEST_PROPOSAL, 1, "alpha", "guest_a1", 1200.0),
         ]
         await conn.execute(
             text(
@@ -517,7 +521,7 @@ async def two_proposal_db(mocker, tmp_path, request):
             [
                 {"proposal": int(proposal), "run": 1},
                 {"proposal": int(proposal), "run": 2},
-                {"proposal": guest, "run": 1},
+                {"proposal": GUEST_PROPOSAL, "run": 1},
             ],
         )
         await conn.execute(
@@ -629,13 +633,13 @@ async def test_runs_query_with_ids_tells_apart_a_guest_run_with_the_same_number(
 
 
 @pytest.fixture
-def two_proposal_files(two_proposal_db, tmp_path):
+def two_proposal_files(two_proposal_db):
     """`two_proposal_db` with an HDF5 file for each run 1, as DAMNIT writes
     them: the active run's `alpha` has 3 points and the guest run's 5.
     """
-    damnit_dir = tmp_path / "proposal" / DAMNIT_PATH
+    damnit_dir = Path(get_damnit_path(two_proposal_db))
     (damnit_dir / "extracted_data").mkdir()
-    for proposal, points in [(two_proposal_db, 3), ("888888", 5)]:
+    for proposal, points in [(two_proposal_db, 3), (GUEST_PROPOSAL, 5)]:
         path = damnit_dir / "extracted_data" / f"p{proposal}_r1.h5"
         with h5py.File(path, "w") as f:
             f.create_dataset("alpha/data", data=np.arange(points, dtype=float))
