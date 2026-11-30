@@ -8,7 +8,7 @@
 
 /* A mark sits about half its label's size from it, and says the level below the
    label's unless the item carries a colour. */
-.menuItemSection[data-position='left'] {
+.leftSection[data-position='left'] {
   margin-inline-end: var(--icon-gap-xs);
   color: var(--menu-item-color, var(--mantine-color-gray-7));
 }

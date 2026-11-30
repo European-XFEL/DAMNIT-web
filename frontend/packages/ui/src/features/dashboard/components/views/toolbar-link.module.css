@@ -4,9 +4,3 @@
   margin-left: auto;
   padding-inline: var(--floating-row-inset);
 }
-
-/* A leading mark is secondary; the label carries the level. */
-.icon[data-position='left'] {
-  margin-inline-end: var(--icon-gap-xs);
-  color: var(--mantine-color-gray-7);
-}
