@@ -62,7 +62,7 @@ class PreviewPool:
         """Return `get_preview_data(proposal, run_id, variable)` from a worker.
 
         A worker that dies, such as one killed for memory, fails every read in
-        flight. The first of them starts a new pool for the reads after it.
+        flight. The first of them starts a new process pool for the reads after it.
         """
         executor = self._executor
         loop = asyncio.get_running_loop()
@@ -81,7 +81,7 @@ class PreviewPool:
                 executor.shutdown(wait=False, cancel_futures=True)
                 self._executor = self._new_executor()
                 # After the swap: the await lets a second failed read in.
-                await logger.awarning("Preview pool broke, started a new one")
+                await logger.awarning("Preview process pool broke, started a new one")
             raise
 
     async def shutdown(self) -> None:
