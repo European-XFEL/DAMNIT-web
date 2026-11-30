@@ -11,6 +11,7 @@ import {
   CompactSelection,
   DataEditorCore,
   getDefaultTheme,
+  GridCellKind,
   ImageWindowLoaderImpl,
   sprites,
   withAlpha,
@@ -19,6 +20,7 @@ import {
   type DataEditorRef,
   type DrawCellCallback,
   type DrawHeaderCallback,
+  type EditableGridCell,
   type GridMouseEventArgs,
   type GridSelection,
   type GroupHeaderClickedEventArgs,
@@ -35,6 +37,7 @@ import { useAppDispatch, useAppSelector } from '#src/app/store/hooks'
 import { runKey } from '#src/data/table/table-data.transforms'
 import { FONT_FAMILY_SANS, FONT_SIZE_DATA, FONT_SIZES } from '#src/styles/fonts'
 import {
+  commentCell,
   errorCell,
   getCell,
   GRID_RENDERERS,
@@ -108,6 +111,23 @@ function paintInnerLine(
   ctx.restore()
 }
 
+type PaintFieldOutlineOptions = { rect: Rectangle; color: string }
+
+// Inset from the cell's edges, where Glide draws the focus ring, and on half
+// pixels so the 1 px line lands on one row of pixels.
+function paintFieldOutline(
+  ctx: CanvasRenderingContext2D,
+  { rect, color }: PaintFieldOutlineOptions
+) {
+  ctx.save()
+  ctx.strokeStyle = color
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.roundRect(rect.x + 3.5, rect.y + 4.5, rect.width - 7, rect.height - 9, 4)
+  ctx.stroke()
+  ctx.restore()
+}
+
 // Glide gives a click relative to its cell; the menu wants the viewport point.
 function toClientPoint(event: CellClickedEventArgs | HeaderClickedEventArgs) {
   return {
@@ -129,6 +149,8 @@ function GlideGrid(
     onCellHovered,
     onCellMouseMove,
     onCellActivated,
+    editable,
+    onCommentEdited,
     onCellContextMenu,
     onHeaderContextMenu,
   }: RunGridProps,
@@ -251,13 +273,24 @@ function GlideGrid(
       }
 
       const key = runKey(identity)
-      const cell = cellsByKey.get(key)?.get(variable)
-      if (!cell) {
+      const runCells = cellsByKey.get(key)
+      // The run's page has not loaded, so even its comment is not known yet.
+      if (!runCells) {
         return textCell('')
       }
 
-      if (cell.error) {
+      const cell = runCells.get(variable)
+      if (cell?.error) {
         return errorCell(cell.error)
+      }
+
+      // A run nobody commented on has no comment cell, and still takes one.
+      if (variable === VARIABLES.comment) {
+        return commentCell(cell?.summary.value, { editable })
+      }
+
+      if (!cell) {
+        return textCell('')
       }
 
       return getCell({
@@ -266,7 +299,7 @@ function GlideGrid(
         options: { lastUpdated: lastUpdatedByKey.get(key) },
       })
     },
-    [tableColumns, runs, cellsByKey, lastUpdatedByKey]
+    [tableColumns, runs, cellsByKey, lastUpdatedByKey, editable]
   )
 
   const selectedColumns = useAppSelector(selectSelectedColumns)
@@ -364,6 +397,8 @@ function GlideGrid(
   // gray.0, and a shade darker than any selected or flashed fill.
   const innerCellLine = withAlpha(theme.colors.gray[6], 0.055)
   const innerHeaderLine = withAlpha(theme.colors.gray[6], 0.12)
+  // gray.6 reaches the 3:1 that WCAG 1.4.11 asks of a control's boundary.
+  const fieldOutline = theme.colors.gray[6]
 
   // A cell's line is blended to an opaque color, since a one-cell repaint
   // does not clear that pixel first; Glide refills the whole header every time.
@@ -379,8 +414,12 @@ function GlideGrid(
         const fill = blend(cellFillColor, args.theme.bgCell)
         paintInnerLine(ctx, { rect, color: blend(innerCellLine, fill) })
       }
+
+      if (editable && tableColumns[col]?.id === VARIABLES.comment) {
+        paintFieldOutline(ctx, { rect, color: fieldOutline })
+      }
     },
-    [leftBorderOf, innerCellLine]
+    [leftBorderOf, innerCellLine, editable, tableColumns, fieldOutline]
   )
   const drawHeader = useCallback<DrawHeaderCallback>(
     (args, drawContent) => {
@@ -523,6 +562,25 @@ function GlideGrid(
     if (cell) {
       onCellActivated(cell)
     }
+  }
+
+  // Glide's editor changes only `data`, so `displayData` still holds the
+  // comment as the edit found it.
+  const handleCellEdited = (item: Item, value: EditableGridCell) => {
+    const cell = toCellId(item)
+    if (
+      cell?.variable !== VARIABLES.comment ||
+      value.kind !== GridCellKind.Text ||
+      value.data === value.displayData
+    ) {
+      return
+    }
+
+    onCommentEdited({
+      run: cell.run,
+      text: value.data,
+      previous: value.displayData,
+    })
   }
 
   // If the aside is open, a plain click activates the cell, so the aside shows
@@ -699,6 +757,7 @@ function GlideGrid(
       onSelectionCleared={() => dispatch(runDeselected())}
       onCellClicked={handleCellClicked}
       onCellActivated={handleCellActivated}
+      onCellEdited={handleCellEdited}
       rangeSelect="multi-cell"
       onCellContextMenu={handleCellContextMenu}
       onHeaderContextMenu={handleHeaderContextMenu}

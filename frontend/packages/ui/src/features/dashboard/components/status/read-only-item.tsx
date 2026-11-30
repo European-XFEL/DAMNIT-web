@@ -1,9 +1,18 @@
 import { rem, Text } from '@mantine/core'
 import { IconLock } from '@tabler/icons-react'
 
+import { useAppSelector } from '#src/app/store/hooks'
 import StatusItem from '#src/components/statuses/status-item'
+import { useEditable } from '#src/data/table/use-editable'
 
+// Its advice to edit comments in the GUI holds only where the web cannot.
 function ReadOnlyItem() {
+  const proposal = useAppSelector((state) => state.metadata.proposal.value)
+  const editable = useEditable(proposal)
+  if (editable) {
+    return null
+  }
+
   return (
     <StatusItem
       aria-label="Read-only"

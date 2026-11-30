@@ -37,6 +37,7 @@ export const EMPTY_VALUE = 'None'
 export const VARIABLES = {
   proposal: 'proposal',
   run: 'run',
+  comment: 'comment',
 }
 export const DTYPES = {
   image: 'image',

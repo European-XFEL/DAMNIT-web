@@ -60,6 +60,13 @@ export type CellId = {
 // pointer is across the cell's content.
 export type HoveredCell = CellId & { bounds: Rectangle } & HoveredIndexAtParams
 
+// `previous` is the comment as it was when the edit began.
+export type CommentEdit = {
+  run: RunId
+  text: string
+  previous: string
+}
+
 export type CellMenuArgs = CellId & {
   selectedRuns: RunId[]
   position: Point
@@ -93,6 +100,9 @@ export type RunGridProps = {
   onCellHovered: (cell: HoveredCell | undefined) => void
   onCellMouseMove: (cell: HoveredCell | undefined) => void
   onCellActivated: (cell: CellId) => void
+  // Whether a Comment cell opens an editor, which `onCommentEdited` saves.
+  editable: boolean
+  onCommentEdited: (edit: CommentEdit) => void
   onCellContextMenu: (args: CellMenuArgs) => void
   onHeaderContextMenu: (args: HeaderMenuArgs) => void
 }

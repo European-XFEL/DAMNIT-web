@@ -34,7 +34,7 @@ export const REAL_SCROLLBARS = {
 
 // The columns the table pins, in the order it pins them. Mirrors the store's
 // columnPinning.start seed.
-const PINNED_COLUMNS = ['proposal', 'run']
+const PINNED_COLUMNS = ['proposal', 'run', 'comment']
 
 // Every coordinate helper here maps a variable's position in meta order to the
 // column the grid draws. The app pins columns by pulling them to the front, so

@@ -75,6 +75,20 @@ export const textCell = (
   }
 }
 
+type CommentCellOptions = { editable: boolean }
+
+// The one cell Glide's own text editor opens on, and only where the proposal
+// takes edits.
+export const commentCell = (
+  value: CellValue,
+  { editable }: CommentCellOptions
+): TextCell => ({
+  ...textCell(value),
+  allowOverlay: editable,
+  readonly: !editable,
+  ...(editable && { cursor: 'text' }),
+})
+
 export const numberCell = (
   value: CellValue,
   params: Partial<BaseGridCell> = {}

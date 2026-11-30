@@ -1,11 +1,13 @@
 import { useCallback, useRef } from 'react'
-import { Stack } from '@mantine/core'
+import { getDefaultZIndex, Stack } from '@mantine/core'
 
 import { VARIABLES } from '#src/constants'
 import { ViewStatus } from '#src/components/statuses/view-status'
 import { useAppDispatch, useAppSelector } from '#src/app/store/hooks'
 import { hasValue, runKey } from '#src/data/table/table-data.transforms'
 import { useTableMeta } from '#src/data/table/use-table-meta'
+import { useEditable } from '#src/data/table/use-editable'
+import { useSaveComment } from '#src/data/table/use-save-comment'
 import type { PlotSpec } from '#src/types'
 import { cellTooltip } from '#src/features/table/utils/cell-tooltip'
 import { summaryAxes } from '#src/features/table/utils/summary-axes'
@@ -23,6 +25,7 @@ import { useContextMenu } from '#src/features/table/hooks/use-context-menu'
 import type {
   CellId,
   CellMenuArgs,
+  CommentEdit,
   HeaderMenuArgs,
   Point,
   RunGridRef,
@@ -51,6 +54,8 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
     loadErrors,
     retryNow,
   } = useTableRuns(proposal)
+  const editable = useEditable(proposal)
+  const saveComment = useSaveComment(proposal)
 
   const dispatch = useAppDispatch()
   const [contextMenu, setContextMenu] = useContextMenu()
@@ -86,13 +91,21 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
   } = useTableTooltip(resolveTooltip, { suppressed: contextMenu.isOpen })
 
   // The run number names the row rather than holding a value, so activating it
-  // opens the whole run.
+  // opens the whole run. Activating a comment opens its editor instead.
   const handleCellActivated = ({ run, variable }: CellId) => {
+    if (variable === VARIABLES.comment) {
+      return
+    }
+
     dispatch(
       variable === VARIABLES.run
         ? runSelected(run)
         : cellActivated({ ...run, variable })
     )
+  }
+
+  const handleCommentEdited = (edit: CommentEdit) => {
+    void saveComment(edit)
   }
 
   // Every context menu is a single plot entry placed at the pointer, so the
@@ -179,12 +192,24 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
               onCellHovered={onCellHovered}
               onCellMouseMove={onCellMouseMove}
               onCellActivated={handleCellActivated}
+              editable={editable}
+              onCommentEdited={handleCommentEdited}
               onCellContextMenu={handleCellContextMenu}
               onHeaderContextMenu={handleHeaderContextMenu}
             />
             {tooltip}
             <ContextMenu {...contextMenu} />
-            <div id="portal" />
+            {/* Glide places its cell editor at the cell's viewport point, so
+                the portal sits at the viewport's corner. */}
+            <div
+              id="portal"
+              style={{
+                position: 'fixed',
+                left: 0,
+                top: 0,
+                zIndex: getDefaultZIndex('popover'),
+              }}
+            />
           </>
           <ViewStatus>
             <RunCountItem

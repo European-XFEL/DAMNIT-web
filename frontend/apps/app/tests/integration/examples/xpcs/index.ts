@@ -324,6 +324,34 @@ export const SPARKLINE_CELL = {
   row: 0,
 }
 
+// The demo data has no comments, so this adds the Comment column the API lists
+// for every proposal, right after Run as the grid pins it. Only run 1 has one.
+export const COMMENTED_RUN = XPCS.meta.runs[0]
+export const COMMENT_TEXT = 'Beam lost after 200 trains'
+
+export const xpcsWithComments: Example = {
+  ...XPCS,
+  meta: {
+    ...XPCS.meta,
+    variables: {
+      run: XPCS.meta.variables.run,
+      comment: { name: 'comment', title: 'Comment', tags: [] },
+      ...XPCS.meta.variables,
+    },
+  },
+  data: XPCS.data.map((run) =>
+    run.variables.run.value === COMMENTED_RUN
+      ? {
+          ...run,
+          variables: {
+            ...run.variables,
+            comment: { dtype: 'string', value: COMMENT_TEXT },
+          },
+        }
+      : run
+  ),
+}
+
 // A count and a date wider than any title, the values the grid draws in mono.
 export const WIDE_NUMBER = 123456789012345
 const WIDE_DATE = Date.UTC(2024, 8, 15, 12)
