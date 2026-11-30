@@ -23,7 +23,7 @@ export function useAsideFocus({
   // Weak, so the element of a view that has since unmounted can be freed.
   const lastViewFocus = useRef<WeakRef<HTMLElement> | null>(null)
 
-  // Below `sm` the run hides the table, so focus in it moves to the close
+  // Below `sm` the aside hides the table, so focus in it moves to the close
   // button, including the focus Glide gives its canvas a frame after a click.
   const coversTable = opened && onTable && isMobile
   useEffect(() => {
