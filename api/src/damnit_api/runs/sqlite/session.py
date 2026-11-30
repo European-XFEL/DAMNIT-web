@@ -105,6 +105,14 @@ async def get_database_mtime(proposal) -> int | None:
     return stat.st_mtime_ns
 
 
+def get_lock(proposal) -> asyncio.Lock:
+    """The lock `get_session` and `get_connection` take on this database.
+
+    Hold it around a write that opens the database itself, such as DAMNIT's `DamnitDB`.
+    """
+    return DatabaseSessionManager(proposal)._lock
+
+
 # -----------------------------------------------------------------------------
 # Etc.
 
