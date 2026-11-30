@@ -28,7 +28,7 @@
 /* Nine titles in ten fit on one line in this width. An indented block sets
    --member-inset to its indent, so its values start level with the rest. */
 .title {
-  min-width: calc(126px - var(--member-inset, 0px));
+  min-width: calc(rem(126px) - var(--member-inset, 0px));
   overflow-wrap: anywhere;
 }
 
