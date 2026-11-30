@@ -39,8 +39,9 @@ def new_process_pool() -> Executor:
 
 
 class PreviewPool:
-    """Read previews off the event loop, so a slow read holds up nobody else.
+    """Read previews off the event loop, so other requests do not wait for them.
 
+    Every user's previews share the pool's queue, so a long one delays the rest.
     A worker reads `runs.sqlite` in a process of its own, so no read takes the
     proposal's database lock.
     """
