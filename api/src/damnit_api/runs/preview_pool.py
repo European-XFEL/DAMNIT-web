@@ -4,12 +4,14 @@ from collections.abc import Callable
 from concurrent.futures import Executor, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 
-from .. import _logging
+from .. import _logging, get_logger
 from ..shared import settings as settings_module
 from ..shared.settings import Settings
 from .preview import get_preview_data
 
 PREVIEW_WORKERS = 4
+
+logger = get_logger()
 
 
 def init_preview_worker(parent_settings: Settings) -> None:
@@ -63,6 +65,8 @@ class PreviewPool:
             if self._executor is executor:
                 executor.shutdown(wait=False, cancel_futures=True)
                 self._executor = self._new_executor()
+                # After the swap: the await lets a second failed read in.
+                await logger.awarning("Preview pool broke, started a new one")
             raise
 
     def shutdown(self) -> None:
