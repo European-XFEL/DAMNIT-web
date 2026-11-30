@@ -3,6 +3,7 @@
 import asyncio
 import sqlite3
 
+import numpy as np
 from damnit_web.damnit import writer
 
 from .. import get_logger
@@ -12,13 +13,22 @@ from ..shared.errors import (
     InvalidInputError,
     NotFoundError,
 )
+from .serialization import serialize
 from .session import DatabaseSessionManager, get_lock
+from .types import DamnitRun
 
 logger = get_logger()
 
 LOCKED_ATTEMPTS = 15
 LOCKED_PAUSE = 1  # s
 BUSY_TIMEOUT = 1  # s
+
+
+async def is_editable(proposal) -> bool:
+    """Whether this API can save into the proposal's `runs.sqlite`."""
+    path = DatabaseSessionManager(proposal).path
+    # In a thread, so a stalled GPFS stat blocks no other request.
+    return await asyncio.to_thread(writer.is_editable, path)
 
 
 async def save_comment(proposal, run_id, text, *, previous) -> writer.Conflict | None:
@@ -111,6 +121,7 @@ def _write(path, run_id, name, text, previous, convert):
             provenance="manual-input",
             busy_timeout=BUSY_TIMEOUT,
             convert=convert,
+            stored_as=_as_sent,
         )
     except writer.UnknownRunError as err:
         msg = f"No run {run} of proposal {proposal} in this database"
@@ -136,7 +147,30 @@ def _as_user_variable(db, name, text):
 
     variable = db.get_user_variables()[name]
     try:
-        return variable.get_type_class().parse(text)
+        value = variable.get_type_class().parse(text)
     except ValueError as err:
-        msg = f"{text!r} is not a {variable.variable_type}"
+        kind = variable.variable_type
+        article = "an" if kind[0] in "aeiou" else "a"
+        msg = f"{text!r} is not {article} {kind}"
         raise InvalidInputError(msg) from err
+
+    # SQLite stores a NaN as NULL, so a retry compares with the value it reads.
+    if isinstance(value, float) and np.isnan(value):
+        return None
+    # SQLite holds an integer in 64 bits, and raises OverflowError past them.
+    if isinstance(value, int) and not -(2**63) <= value < 2**63:
+        msg = f"{text!r} is too large for an integer"
+        raise InvalidInputError(msg)
+
+    return value
+
+
+def _as_sent(name, stored):
+    # The edit sends back the value it started from as the API sent it, such
+    # as an infinite number as its JavaScript text.
+    if stored is None:
+        return None
+
+    value, _ = serialize(stored, dtype=DamnitRun.get_dtype(name, {"value": stored}))
+
+    return value

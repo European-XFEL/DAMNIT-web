@@ -11,7 +11,7 @@ from damnit.backend.user_variables import UserEditableVariable
 from damnit_web.damnit.writer import Conflict
 from structlog.testing import capture_logs
 
-from damnit_api.runs.services import save_comment, save_variable
+from damnit_api.runs.services import is_editable, save_comment, save_variable
 from damnit_api.runs.session import get_lock
 from damnit_api.shared.errors import (
     DataUnavailableError,
@@ -145,11 +145,23 @@ async def test_a_cancelled_save_holds_the_proposal_lock_until_its_write_ends(
     assert not lock.locked()
 
 
-async def test_a_save_for_a_run_the_database_lacks_is_refused(damnit_dir):
-    with pytest.raises(NotFoundError, match="No run 4 of proposal 999001"):
-        await save_comment(str(PROPOSAL), (PROPOSAL, 4), "Dark run", previous=None)
+async def test_a_read_goes_on_while_a_save_waits_on_a_busy_file(damnit_dir):
+    async def save_waiting():
+        # Nothing outside shows a save waiting, so this polls its lock.
+        while not get_lock(str(PROPOSAL)).locked():  # ruff: ignore[async-busy-wait]
+            await asyncio.sleep(0.05)
 
-    assert read_row(damnit_dir, (PROPOSAL, 4), "comment") is None
+    with closing(sqlite3.connect(damnit_dir / "runs.sqlite")) as writer:
+        writer.execute("BEGIN IMMEDIATE")
+        save = asyncio.create_task(
+            save_comment(str(PROPOSAL), RUN_1, "Beam back", previous="Beam lost")
+        )
+        await asyncio.wait_for(save_waiting(), timeout=5)
+
+        assert await asyncio.wait_for(is_editable(str(PROPOSAL)), timeout=5) is True
+        writer.rollback()
+
+    assert await save is None
 
 
 async def test_a_user_variable_saves_its_text_as_its_type(damnit_dir):
@@ -159,6 +171,38 @@ async def test_a_user_variable_saves_its_text_as_its_type(damnit_dir):
 
     assert result is None
     assert read_row(damnit_dir, RUN_1, "sample_temp") == (21.5, "manual-input")
+
+
+async def test_an_infinite_value_saves_over_from_the_text_the_api_sent(damnit_dir):
+    await save_variable(str(PROPOSAL), RUN_1, "sample_temp", "inf", previous=None)
+
+    result = await save_variable(
+        str(PROPOSAL), RUN_1, "sample_temp", "21.5", previous="Infinity"
+    )
+
+    assert result is None
+    assert read_row(damnit_dir, RUN_1, "sample_temp") == (21.5, "manual-input")
+
+
+async def test_a_retry_of_a_nan_save_that_already_landed_reads_as_saved(damnit_dir):
+    await save_variable(str(PROPOSAL), RUN_1, "sample_temp", "21.5", previous=None)
+    await save_variable(str(PROPOSAL), RUN_1, "sample_temp", "nan", previous=21.5)
+
+    result = await save_variable(
+        str(PROPOSAL), RUN_1, "sample_temp", "nan", previous=21.5
+    )
+
+    assert result is None
+
+
+async def test_an_integer_past_64_bits_is_refused(damnit_dir):
+    with DamnitDB.from_dir(damnit_dir) as db:
+        db.add_user_variable(UserEditableVariable("n_shots", "Shots", "integer"))
+
+    with pytest.raises(InvalidInputError, match="is too large for an integer"):
+        await save_variable(
+            str(PROPOSAL), RUN_1, "n_shots", "99999999999999999999", previous=None
+        )
 
 
 async def test_a_computed_variable_is_refused(damnit_dir):
@@ -171,3 +215,34 @@ async def test_text_the_variable_type_cannot_parse_is_refused(damnit_dir):
         await save_variable(str(PROPOSAL), RUN_1, "sample_temp", "warm", previous=None)
 
     assert read_row(damnit_dir, RUN_1, "sample_temp") is None
+
+
+async def test_a_save_for_a_run_the_database_lacks_is_refused(damnit_dir):
+    with pytest.raises(NotFoundError, match="No run 4 of proposal 999001"):
+        await save_comment(str(PROPOSAL), (PROPOSAL, 4), "Dark run", previous=None)
+
+    assert read_row(damnit_dir, (PROPOSAL, 4), "comment") is None
+
+
+async def test_a_writable_database_in_the_pinned_format_is_editable(damnit_dir):
+    assert await is_editable(str(PROPOSAL)) is True
+
+
+async def test_a_read_only_database_file_is_not_editable(damnit_dir):
+    (damnit_dir / "runs.sqlite").chmod(0o444)
+
+    assert await is_editable(str(PROPOSAL)) is False
+
+
+async def test_a_database_a_newer_damnit_wrote_is_not_editable(damnit_dir):
+    with closing(sqlite3.connect(damnit_dir / "runs.sqlite")) as conn, conn:
+        conn.execute("UPDATE metameta SET value = 5 WHERE key = 'data_format_version'")
+
+    assert await is_editable(str(PROPOSAL)) is False
+
+
+async def test_a_database_an_older_damnit_wrote_is_not_editable(damnit_dir):
+    with closing(sqlite3.connect(damnit_dir / "runs.sqlite")) as conn, conn:
+        conn.execute("UPDATE metameta SET value = 3 WHERE key = 'data_format_version'")
+
+    assert await is_editable(str(PROPOSAL)) is False
