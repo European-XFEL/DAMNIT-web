@@ -4,6 +4,27 @@ Notable changes to the HZDR fork of DAMNIT-web. Newest first. Upstream
 (European-XFEL/DAMNIT-web) changes are summarised only where they reach HZDR
 behaviour; the merge PR has the details.
 
+## 2026-11-29
+
+Released as **hzdr-v0.3.3**: root, frontend and damnit-api read 0.3.3. It carries
+the midnight fix below and NXhzdr_target v0.11 (2026-11-27).
+
+### A shot no longer splits in two at midnight
+
+A shot built from its events (no LabFrog record: the `unassigned` bucket, and
+trigger-only shots) is grouped by date, shot number and `shot_id`. The date
+was each event's own timestamp, so the files of one shot whose PC clocks
+fell on both sides of midnight became two shots with the same number on two
+days. The date is now the shot authority's: the time it issued the number,
+which a trigger carries in `metadata.shot_authority.received_utc` and a
+watchdog file in the trigger it was attributed to (`metadata.zmq_data`). An
+event that carries neither is dated by its own timestamp, as before.
+
+Found by the constellation emulator (campaign `20261126T143114`, M2 on the
+reference set): a run that crossed midnight UTC with one PC 7 min ahead and
+another 90 s behind put 43 of 200 shots twice in the early build's
+`unassigned` table. The same inputs split identically on hzdr-v0.3.2.
+
 ## 2026-11-27
 
 ### NXhzdr_target v0.11: the DAPHNE4NFDI laser pump-probe schema

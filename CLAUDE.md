@@ -727,6 +727,7 @@ Values: `none`, `number`, `string`, `boolean`, `timestamp`, `complex`, `array`, 
 
 ### API package version
 
+<<<<<<< HEAD
 `damnit-api` current: **`0.3.2`** (see `api/pyproject.toml`). `GET /config/version` reports it, the checkout's commit and `frontend_commit` (the last commit that changed `frontend/`) at start-up. A frontend built with `VITE_DAMNIT_COMMIT` (set by `next-on-server.sh` to that same frontend commit) warns in its header when the two differ, so an API-only pull needs no frontend rebuild. Bump the version when the public schema changes.
 
 ## Keeping this file current
@@ -734,3 +735,6 @@ Values: `none`, `number`, `string`, `boolean`, `timestamp`, `complex`, `array`, 
 When a change makes anything in this file wrong (a path, command, branch,
 authority or status), fix it in the same commit or merge request. Delete notes
 that no longer hold instead of adding corrections beside them.
+=======
+`damnit-api` current: **`0.3.3`** (see `api/pyproject.toml`). `GET /config/version` reports it, the checkout's commit and `frontend_commit` (the last commit that changed `frontend/`) at start-up. A frontend built with `VITE_DAMNIT_COMMIT` (set by `next-on-server.sh` to that same frontend commit) warns in its header when the two differ, so an API-only pull needs no frontend rebuild. Bump the version when the public schema changes.
+>>>>>>> origin/main

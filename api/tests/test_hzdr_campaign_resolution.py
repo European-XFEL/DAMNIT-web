@@ -263,6 +263,125 @@ def test_watchdog_file_attaches_to_its_trigger_only_shot():
     }
 
 
+def _authority_stamped(event: dict[str, Any], received_utc: str) -> dict[str, Any]:
+    """The event as planet-watchdog sends it: the authority's time beside the PC's."""
+    if event["source"] == "DRACO-Trigger":
+        event["metadata"]["shot_authority"] = {"received_utc": received_utc}
+    else:
+        event["metadata"]["zmq_data"] = [
+            {
+                "payload": {
+                    "processed_message": {
+                        "shot_number": event["shot_number"]
+                        + 1,  # another shot in the window
+                        "shot_authority": {"received_utc": "2026-06-11T00:00:09Z"},
+                    }
+                }
+            },
+            {
+                "payload": {
+                    "processed_message": {
+                        "shot_number": event["shot_number"],
+                        "shot_authority": {"received_utc": received_utc},
+                    }
+                }
+            },
+        ]
+    return event
+
+
+def test_a_file_stamped_after_midnight_stays_on_its_shot_from_before_it():
+    # Emulator campaign 20261126T143114, M2: a PC clock 7 min ahead stamped
+    # files of shots fired before midnight with the next day; 43 shots split.
+    shots, _ = reconcile_canonical_shots(
+        [
+            _authority_stamped(
+                trigger(
+                    148,
+                    experiment_id=UNASSIGNED_EXPERIMENT_ID,
+                    timestamp="2026-06-10T23:52:00Z",
+                ),
+                "2026-06-10T23:52:00Z",
+            ),
+            _authority_stamped(
+                watchdog(
+                    148,
+                    experiment_id=UNASSIGNED_EXPERIMENT_ID,
+                    timestamp="2026-06-11T00:00:03Z",
+                    instrument_id="BAM",
+                ),
+                "2026-06-10T23:52:00Z",
+            ),
+        ],
+        experiment_id=UNASSIGNED_EXPERIMENT_ID,
+        source_key=UNASSIGNED_EXPERIMENT_ID,
+        campaign_timezone="UTC",
+    )
+    assert [shot["shot_key"] for shot in shots] == [
+        f"{UNASSIGNED_EXPERIMENT_ID}:20260610:000148"
+    ]
+    assert {event["source"] for event in shots[0]["events"]} == {
+        "DRACO-Trigger",
+        "DAQ-File-Watchdog",
+    }
+
+
+def test_a_trigger_after_midnight_keys_its_shot_by_the_authority_s_date():
+    # The on-shot PC's clock 90 s behind: its file is stamped before midnight.
+    shots, _ = reconcile_canonical_shots(
+        [
+            _authority_stamped(
+                trigger(
+                    191,
+                    experiment_id=UNASSIGNED_EXPERIMENT_ID,
+                    timestamp="2026-06-11T00:00:51Z",
+                ),
+                "2026-06-11T00:00:51Z",
+            ),
+            _authority_stamped(
+                watchdog(
+                    191,
+                    experiment_id=UNASSIGNED_EXPERIMENT_ID,
+                    timestamp="2026-06-10T23:59:56Z",
+                ),
+                "2026-06-11T00:00:51Z",
+            ),
+        ],
+        experiment_id=UNASSIGNED_EXPERIMENT_ID,
+        source_key=UNASSIGNED_EXPERIMENT_ID,
+        campaign_timezone="UTC",
+    )
+    assert [shot["shot_key"] for shot in shots] == [
+        f"{UNASSIGNED_EXPERIMENT_ID}:20260611:000191"
+    ]
+
+
+def test_without_the_authority_s_time_an_event_is_dated_by_its_own_timestamp():
+    shots, _ = reconcile_canonical_shots(
+        [
+            watchdog(
+                7,
+                experiment_id=UNASSIGNED_EXPERIMENT_ID,
+                timestamp="2026-06-10T23:59:59Z",
+                instrument_id="BAM",
+            ),
+            watchdog(
+                7,
+                experiment_id=UNASSIGNED_EXPERIMENT_ID,
+                timestamp="2026-06-11T00:00:01Z",
+                instrument_id="TPS",
+            ),
+        ],
+        experiment_id=UNASSIGNED_EXPERIMENT_ID,
+        source_key=UNASSIGNED_EXPERIMENT_ID,
+        campaign_timezone="UTC",
+    )
+    assert sorted(shot["shot_key"] for shot in shots) == [
+        f"{UNASSIGNED_EXPERIMENT_ID}:20260610:000007",
+        f"{UNASSIGNED_EXPERIMENT_ID}:20260611:000007",
+    ]
+
+
 def test_watchdog_attribution_candidates_become_review_choices():
     event = watchdog(99, timestamp="2026-06-10T15:00:03Z")
     event["metadata"]["attribution"] = {"status": "ambiguous", "candidates": [17]}

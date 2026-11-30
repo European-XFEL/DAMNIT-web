@@ -412,7 +412,7 @@ wheels = [
 
 [[package]]
 name = "damnit-api"
-version = "0.3.2"
+version = "0.3.3"
 source = { editable = "api" }
 dependencies = [
     { name = "aiofiles" },
@@ -583,7 +583,7 @@ test = [
 
 [[package]]
 name = "damnit-web"
-version = "0.3.2"
+version = "0.3.3"
 source = { virtual = "." }
 
 [package.dev-dependencies]
