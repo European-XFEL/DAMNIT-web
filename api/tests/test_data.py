@@ -29,105 +29,74 @@ class ExtractedData:
     type_hint: DataType | None = None
 
 
-scalars = [
-    pytest.param(ExtractedData(value="foo", dtype=DamnitType.STRING), id="a string"),
-    pytest.param(ExtractedData(value=1234, dtype=DamnitType.NUMBER), id="an int"),
-    pytest.param(ExtractedData(value=False, dtype=DamnitType.BOOLEAN), id="a bool"),
-]
-images = [
-    pytest.param(
-        ExtractedData(
-            value=np.random.randint(0, 256, (2, 3, 4), dtype=np.uint8),
-            type_hint=DataType.Image,
-            dtype=DamnitType.IMAGE,
+scalars = {
+    "a string": ExtractedData(value="foo", dtype=DamnitType.STRING),
+    "an int": ExtractedData(value=1234, dtype=DamnitType.NUMBER),
+    "a bool": ExtractedData(value=False, dtype=DamnitType.BOOLEAN),
+}
+images = {
+    "an image-typed array": ExtractedData(
+        value=np.random.randint(0, 256, (2, 3, 4), dtype=np.uint8),
+        type_hint=DataType.Image,
+        dtype=DamnitType.IMAGE,
+    ),
+    "an RGB DataArray with no type hint": ExtractedData(
+        value=xr.DataArray(np.random.randint(0, 256, (2, 3, 4), dtype=np.uint8)),
+        dtype=DamnitType.IMAGE,
+    ),
+}
+ndarrays = {
+    "a 1-D array": ExtractedData(value=np.random.rand(10), dtype=DamnitType.ARRAY_1D),
+    "a 2-D array": ExtractedData(value=np.random.rand(4, 3), dtype=DamnitType.ARRAY_2D),
+}
+dataarrays = {
+    "a 1-D DataArray": ExtractedData(
+        value=xr.DataArray(np.random.rand(10)),
+        type_hint=DataType.DataArray,
+        dtype=DamnitType.ARRAY_1D,
+    ),
+    "a 2-D DataArray": ExtractedData(
+        value=xr.DataArray(np.random.rand(4, 3)),
+        type_hint=DataType.DataArray,
+        dtype=DamnitType.ARRAY_2D,
+    ),
+}
+datasets = {
+    "a Dataset": ExtractedData(
+        value=xr.Dataset(
+            {
+                "a": ("x", np.random.rand(10)),
+                "b": ("x", np.random.rand(10)),
+            },
+            coords={"x": np.arange(10)},
         ),
-        id="an image-typed array",
+        type_hint=DataType.Dataset,
     ),
-    pytest.param(
-        ExtractedData(
-            value=xr.DataArray(np.random.randint(0, 256, (2, 3, 4), dtype=np.uint8)),
-            dtype=DamnitType.IMAGE,
-        ),
-        id="an RGB DataArray with no type hint",
+}
+figures = {
+    "a plotly figure": ExtractedData(value=go.Figure(go.Scatter(y=np.random.rand(10)))),
+}
+images_not_rgb = {
+    "an image-typed string": ExtractedData(
+        value="not an image", type_hint=DataType.Image
     ),
-]
-ndarrays = [
-    pytest.param(
-        ExtractedData(value=np.random.rand(10), dtype=DamnitType.ARRAY_1D),
-        id="a 1-D array",
+    "an image-typed 1-D array": ExtractedData(
+        value=np.arange(10, dtype=np.uint8), type_hint=DataType.Image
     ),
-    pytest.param(
-        ExtractedData(value=np.random.rand(4, 3), dtype=DamnitType.ARRAY_2D),
-        id="a 2-D array",
+    "an image-typed float RGB-shaped array": ExtractedData(
+        value=np.random.rand(2, 3, 3), type_hint=DataType.Image
     ),
-]
-dataarrays = [
-    pytest.param(
-        ExtractedData(
-            value=xr.DataArray(np.random.rand(10)),
-            type_hint=DataType.DataArray,
-            dtype=DamnitType.ARRAY_1D,
-        ),
-        id="a 1-D DataArray",
-    ),
-    pytest.param(
-        ExtractedData(
-            value=xr.DataArray(np.random.rand(4, 3)),
-            type_hint=DataType.DataArray,
-            dtype=DamnitType.ARRAY_2D,
-        ),
-        id="a 2-D DataArray",
-    ),
-]
-datasets = [
-    pytest.param(
-        ExtractedData(
-            value=xr.Dataset(
-                {
-                    "a": ("x", np.random.rand(10)),
-                    "b": ("x", np.random.rand(10)),
-                },
-                coords={"x": np.arange(10)},
-            ),
-            type_hint=DataType.Dataset,
-        ),
-        id="a Dataset",
-    ),
-]
-figures = [
-    pytest.param(
-        ExtractedData(value=go.Figure(go.Scatter(y=np.random.rand(10)))),
-        id="a plotly figure",
-    ),
-]
-images_not_rgb = [
-    pytest.param(
-        ExtractedData(value="not an image", type_hint=DataType.Image),
-        id="an image-typed string",
-    ),
-    pytest.param(
-        ExtractedData(value=np.arange(10, dtype=np.uint8), type_hint=DataType.Image),
-        id="an image-typed 1-D array",
-    ),
-    pytest.param(
-        ExtractedData(value=np.random.rand(2, 3, 3), type_hint=DataType.Image),
-        id="an image-typed float RGB-shaped array",
-    ),
-]
+}
+valid = scalars | images | ndarrays | dataarrays
+unsupported = datasets | figures | images_not_rgb
 
 
-@pytest.mark.parametrize(
-    "data",
-    scalars + images + ndarrays + dataarrays,
-)
+@pytest.mark.parametrize("data", valid.values(), ids=valid.keys())
 def test_get_damnit_type_valid(data):
     assert get_damnit_type(data.value, type_hint=data.type_hint) is data.dtype
 
 
-@pytest.mark.parametrize(
-    "data",
-    datasets + figures + images_not_rgb,
-)
+@pytest.mark.parametrize("data", unsupported.values(), ids=unsupported.keys())
 def test_get_damnit_type_unsupported(data):
     with pytest.raises(ValueError, match=NOT_SUPPORTED_MESSAGE):
         get_damnit_type(data.value, type_hint=data.type_hint)
@@ -212,7 +181,10 @@ def test_to_dataarray_2d_dataarray_with_coords():
     assert to_dataarray(data).equals(data)  # No change
 
 
-@pytest.mark.parametrize("data", scalars + datasets)
+not_arrays = scalars | datasets
+
+
+@pytest.mark.parametrize("data", not_arrays.values(), ids=not_arrays.keys())
 def test_to_data_array_unsupported(data):
     with pytest.raises(ValueError, match=NOT_SUPPORTED_MESSAGE):
         to_dataarray(data.value)
