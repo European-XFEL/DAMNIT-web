@@ -256,6 +256,24 @@ describe('setTagChecked', () => {
     state = reducer(state, setTagChecked({ tag: 'cold', checked: false }))
     expect(state.checkedTags).toEqual(['hot'])
   })
+
+  test('keeps the list when a tag is already where it goes', () => {
+    const state = reducer(
+      undefined,
+      setTagChecked({ tag: 'hot', checked: true })
+    )
+    const before = state.checkedTags
+
+    // Check a tag that is already checked
+    expect(
+      reducer(state, setTagChecked({ tag: 'hot', checked: true })).checkedTags
+    ).toBe(before)
+
+    // Uncheck a tag that is not checked
+    expect(
+      reducer(state, setTagChecked({ tag: 'cold', checked: false })).checkedTags
+    ).toBe(before)
+  })
 })
 
 describe('clearCheckedTags', () => {
@@ -263,5 +281,12 @@ describe('clearCheckedTags', () => {
     let state = reducer(undefined, setTagChecked({ tag: 'hot', checked: true }))
     state = reducer(state, clearCheckedTags())
     expect(state.checkedTags).toEqual([])
+  })
+
+  test('keeps the list when no tag is checked', () => {
+    const state = reducer(undefined, clearCheckedTags())
+    expect(reducer(state, clearCheckedTags()).checkedTags).toBe(
+      state.checkedTags
+    )
   })
 })
