@@ -26,7 +26,7 @@ type BuildColumnBlocksOptions = {
   // Only the columns the user can hide have an entry here. A column without one
   // still gets a row, marked as always shown.
   visibility: Record<string, boolean>
-  // Which columns the selected tags allow, or null when no tag is selected. A
+  // Which columns the checked tags allow, or null when no tag is checked. A
   // row that fails it still shows, but its checkbox cannot win.
   tagFilter: Record<string, boolean> | null
 }

@@ -34,4 +34,4 @@ export const selectActiveVariable = (state: RootState) =>
 // ----------------------------------------------------------------------------
 // Tags
 
-export const selectTagSelection = (state: RootState) => state.table.tagSelection
+export const selectCheckedTags = (state: RootState) => state.table.checkedTags

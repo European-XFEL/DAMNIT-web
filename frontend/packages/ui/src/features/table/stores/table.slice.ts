@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import { isEmpty, isEqual, union } from 'lodash-es'
+import { isEmpty, isEqual, union, without } from 'lodash-es'
 
 import { resetProposal } from '#src/app/store/actions'
 import { VARIABLES } from '#src/constants'
@@ -35,7 +35,7 @@ type ViewState = {
 }
 
 type TableState = TanstackState & {
-  tagSelection: Record<string, boolean>
+  checkedTags: string[]
   view: ViewState
 }
 
@@ -70,7 +70,7 @@ const initialState: TableState = {
   rowSelection: {},
   // Filters columns by a facet, which TanStack's row-filtering columnFilters
   // cannot express.
-  tagSelection: {},
+  checkedTags: [],
   view: initialView,
 }
 
@@ -95,7 +95,7 @@ const slice = createSlice({
   name: 'table',
   initialState,
   // An action names what happened at its source (columnResized, resetProposal);
-  // a widget that owns its slot's next value speaks state (setTagSelection).
+  // a widget that owns its slot's next value speaks state (setTagChecked).
   reducers: {
     runSelected: (state, action: PayloadAction<RunId>) => {
       selectRow(state, runKey(action.payload))
@@ -198,14 +198,27 @@ const slice = createSlice({
         payload: { ...payload, at: performance.now() },
       }),
     },
-    setTagSelection: (
+    setTagChecked: (
       state,
-      action: PayloadAction<Record<string, boolean>>
+      action: PayloadAction<{ tag: string; checked: boolean }>
     ) => {
-      Object.assign(state.tagSelection, action.payload)
+      const { tag, checked } = action.payload
+      // See selectRow for why an unchanged value isn't rewritten.
+      if (state.checkedTags.includes(tag) === checked) {
+        return
+      }
+
+      state.checkedTags = checked
+        ? [...state.checkedTags, tag]
+        : without(state.checkedTags, tag)
     },
-    clearTagSelection: (state) => {
-      state.tagSelection = {}
+    clearCheckedTags: (state) => {
+      // See selectRow for why an unchanged value isn't rewritten.
+      if (state.checkedTags.length === 0) {
+        return
+      }
+
+      state.checkedTags = []
     },
     setViewScroll: (state, action: PayloadAction<Scroll>) => {
       state.view.scroll = action.payload
@@ -219,7 +232,7 @@ const slice = createSlice({
 export default slice.reducer
 export const {
   cellActivated,
-  clearTagSelection,
+  clearCheckedTags,
   columnMoved,
   columnOrderReset,
   columnResized,
@@ -229,6 +242,6 @@ export const {
   runDeselected,
   runSelected,
   setColumnVisibility,
-  setTagSelection,
+  setTagChecked,
   setViewScroll,
 } = slice.actions

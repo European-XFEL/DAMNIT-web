@@ -5,7 +5,7 @@ import { useTableMeta } from '#src/data/table/use-table-meta'
 import { NONCONFIGURABLE_VARIABLES, VARIABLES } from '#src/constants'
 import {
   selectColumnVisibility,
-  selectTagSelection,
+  selectCheckedTags,
 } from '#src/features/table/stores/table.selectors'
 import { useAppSelector } from '#src/app/store/hooks'
 
@@ -13,7 +13,7 @@ export type ColumnVisibilityInputs = {
   variableNames: string[]
   visibility: Record<string, boolean | undefined>
   tags: Record<string, Tag>
-  tagSelection: Record<string, boolean>
+  checkedTags: string[]
   runs: RunId[]
   proposal: string
 }
@@ -56,16 +56,14 @@ function visibilityFromVariables(
   )
 }
 
-// With no selected tags there's no tag filter (null). Proposal always passes:
+// With no checked tags there's no tag filter (null). Proposal always passes:
 // like run, it tells apart runs that share a number.
 function visibilityFromTags(
   configurable: string[],
-  { tags, tagSelection }: Pick<ColumnVisibilityInputs, 'tags' | 'tagSelection'>
+  { tags, checkedTags }: Pick<ColumnVisibilityInputs, 'tags' | 'checkedTags'>
 ): Record<string, boolean> | null {
   const taggedVariables = new Set(
-    Object.entries(tags)
-      .filter(([name]) => !!tagSelection[name])
-      .flatMap(([, tag]) => tag.variables)
+    checkedTags.flatMap((name) => tags[name]?.variables ?? [])
   )
 
   if (taggedVariables.size === 0) {
@@ -121,15 +119,15 @@ export function useColumnVisibilityFromVariables() {
 
 export function useColumnVisibilityFromTags() {
   const { variables, tags } = useTableMeta()
-  const tagSelection = useAppSelector(selectTagSelection)
+  const checkedTags = useAppSelector(selectCheckedTags)
 
   return useMemo(
     () =>
       visibilityFromTags(configurableVariables(Object.keys(variables)), {
         tags,
-        tagSelection,
+        checkedTags,
       }),
-    [variables, tags, tagSelection]
+    [variables, tags, checkedTags]
   )
 }
 

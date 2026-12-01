@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import reducer, {
   cellActivated,
-  clearTagSelection,
+  clearCheckedTags,
   columnMoved,
   columnOrderReset,
   columnResized,
@@ -11,7 +11,7 @@ import reducer, {
   runDeselected,
   runSelected,
   setColumnVisibility,
-  setTagSelection,
+  setTagChecked,
 } from '#src/features/table/stores/table.slice'
 
 describe('runSelected', () => {
@@ -249,19 +249,19 @@ describe('columnWidthsReset', () => {
   })
 })
 
-describe('setTagSelection', () => {
-  test('merges a selection without clobbering the others', () => {
-    let state = reducer(undefined, setTagSelection({ hot: true, cold: true }))
-    state = reducer(state, setTagSelection({ hot: false }))
-    expect(state.tagSelection.hot).toBe(false)
-    expect(state.tagSelection.cold).toBe(true)
+describe('setTagChecked', () => {
+  test('a check adds its tag and an uncheck drops it', () => {
+    let state = reducer(undefined, setTagChecked({ tag: 'hot', checked: true }))
+    state = reducer(state, setTagChecked({ tag: 'cold', checked: true }))
+    state = reducer(state, setTagChecked({ tag: 'cold', checked: false }))
+    expect(state.checkedTags).toEqual(['hot'])
   })
 })
 
-describe('clearTagSelection', () => {
-  test('deselects every tag', () => {
-    let state = reducer(undefined, setTagSelection({ hot: true, cold: true }))
-    state = reducer(state, clearTagSelection())
-    expect(state.tagSelection).toEqual({})
+describe('clearCheckedTags', () => {
+  test('unchecks every tag', () => {
+    let state = reducer(undefined, setTagChecked({ tag: 'hot', checked: true }))
+    state = reducer(state, clearCheckedTags())
+    expect(state.checkedTags).toEqual([])
   })
 })

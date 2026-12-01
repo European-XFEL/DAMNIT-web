@@ -23,7 +23,7 @@ const inputs = (
   variableNames: ['proposal', 'energy'],
   visibility: {},
   tags: {},
-  tagSelection: {},
+  checkedTags: [],
   runs: runs('6996', [39, 40]),
   proposal: '6996',
   ...overrides,
@@ -78,23 +78,23 @@ describe('computeColumnVisibility', () => {
     expect(result).toEqual({ proposal: false, energy: true })
   })
 
-  test('with no selected tags there is no tag filter', () => {
+  test('with no checked tags there is no tag filter', () => {
     const result = computeColumnVisibility(
       inputs({
         variableNames: ['a', 'b'],
         tags: { hot: tag('hot', ['a']) },
-        tagSelection: { hot: false },
+        checkedTags: [],
       })
     )
     expect(result).toEqual({ a: true, b: true })
   })
 
-  test('only variables in a selected tag pass the tag filter', () => {
+  test('only variables in a checked tag pass the tag filter', () => {
     const result = computeColumnVisibility(
       inputs({
         variableNames: ['a', 'b', 'c', 'd'],
         tags: { hot: tag('hot', ['a', 'b']), cold: tag('cold', ['c']) },
-        tagSelection: { hot: true, cold: false },
+        checkedTags: ['hot'],
       })
     )
     expect(result).toEqual({ a: true, b: true, c: false, d: false })
@@ -105,33 +105,33 @@ describe('computeColumnVisibility', () => {
       inputs({
         variableNames: ['proposal', 'energy', 'x'],
         tags: { hot: tag('hot', ['energy']) },
-        tagSelection: { hot: true },
+        checkedTags: ['hot'],
         runs: MIXED_RUNS,
       })
     )
     expect(result).toEqual({ proposal: true, energy: true, x: false })
   })
 
-  test('a hidden variable stays hidden even inside a selected tag', () => {
+  test('a hidden variable stays hidden even inside a checked tag', () => {
     const result = computeColumnVisibility(
       inputs({
         variableNames: ['a', 'b'],
         visibility: { a: false },
         tags: { hot: tag('hot', ['a', 'b']) },
-        tagSelection: { hot: true },
+        checkedTags: ['hot'],
       })
     )
     expect(result).toEqual({ a: false, b: true })
   })
 
-  // Selecting a tag that carries no variables leaves the set empty, which reads
+  // Checking a tag that carries no variables leaves the set empty, which reads
   // as "no filter" rather than "hide everything".
-  test('a selected tag with no variables applies no filter', () => {
+  test('a checked tag with no variables applies no filter', () => {
     const result = computeColumnVisibility(
       inputs({
         variableNames: ['a'],
         tags: { empty: tag('empty', []) },
-        tagSelection: { empty: true },
+        checkedTags: ['empty'],
       })
     )
     expect(result).toEqual({ a: true })

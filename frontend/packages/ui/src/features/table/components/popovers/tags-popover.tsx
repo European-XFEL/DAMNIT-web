@@ -9,10 +9,10 @@ import { useTableMeta } from '#src/data/table/use-table-meta'
 import { NONCONFIGURABLE_VARIABLES, UNTAGGED_TAG } from '#src/constants'
 import { useVisibleColumns } from '#src/features/table/hooks/use-column-visibility'
 import { useOpenRows } from '#src/features/table/hooks/use-open-rows'
-import { selectTagSelection } from '#src/features/table/stores/table.selectors'
+import { selectCheckedTags } from '#src/features/table/stores/table.selectors'
 import {
-  clearTagSelection,
-  setTagSelection,
+  clearCheckedTags,
+  setTagChecked,
 } from '#src/features/table/stores/table.slice'
 import { useAppDispatch, useAppSelector } from '#src/app/store/hooks'
 
@@ -83,7 +83,7 @@ function TagDetails({ name }: TagDetailsProps) {
 
 function TagList() {
   const dispatch = useAppDispatch()
-  const selection = useAppSelector(selectTagSelection)
+  const checkedTags = useAppSelector(selectCheckedTags)
   const { tags, variables } = useTableMeta()
   const [query, setQuery] = useState('')
   const [debouncedQuery] = useDebouncedValue(query, 200)
@@ -95,10 +95,10 @@ function TagList() {
         .sort(compareTagNames)
         .map((name) => ({
           name,
-          isSelected: !!selection[name],
+          isChecked: checkedTags.includes(name),
           hasVariables: listedVariables(tags[name], variables).length > 0,
         })),
-    [tags, variables, selection]
+    [tags, variables, checkedTags]
   )
 
   if (records.length === 0) {
@@ -115,15 +115,15 @@ function TagList() {
     <PopoverList
       search={{ value: query, onChange: setQuery, placeholder: 'Search tags' }}
       emptyMessage={shown.length === 0 ? 'No tags match' : undefined}
-      // Clearing puts the table back to showing every column, so it drops the
-      // whole selection however much of it the search is showing.
+      // Clearing puts the table back to showing every column, so it unchecks
+      // every tag, however many of them the search is showing.
       footerEnd={
-        <PopoverLink onClick={() => dispatch(clearTagSelection())}>
+        <PopoverLink onClick={() => dispatch(clearCheckedTags())}>
           Clear all
         </PopoverLink>
       }
     >
-      {shown.map(({ name, isSelected, hasVariables }) => (
+      {shown.map(({ name, isChecked, hasVariables }) => (
         <ListRow
           key={name}
           title={name}
@@ -131,9 +131,11 @@ function TagList() {
           control={
             <RowItemCheckbox
               aria-label={name}
-              checked={isSelected}
+              checked={isChecked}
               onChange={(e) =>
-                dispatch(setTagSelection({ [name]: e.currentTarget.checked }))
+                dispatch(
+                  setTagChecked({ tag: name, checked: e.currentTarget.checked })
+                )
               }
             />
           }
@@ -149,17 +151,13 @@ function TagList() {
 }
 
 export function TagsPopover() {
-  const selection = useAppSelector(selectTagSelection)
-  const selectionCount = Object.values(selection).reduce(
-    (acc, value) => acc + Number(value),
-    0
-  )
+  const checkedCount = useAppSelector(selectCheckedTags).length
 
   return (
     <BasePopover
       icon={IconHash}
       label="Tags"
-      badge={selectionCount ? `${selectionCount} selected` : undefined}
+      badge={checkedCount ? `${checkedCount} selected` : undefined}
     >
       <TagList />
     </BasePopover>
