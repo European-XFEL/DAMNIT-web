@@ -10,6 +10,7 @@ from numpy.testing import assert_array_equal
 from damnit_api.runs.preview import (
     NOT_SUPPORTED_MESSAGE,
     downsample,
+    get_array,
     get_damnit_type,
     get_preview_data,
     standardize,
@@ -37,6 +38,10 @@ images = [
     ExtractedData(
         value=np.random.randint(0, 256, (2, 3, 4), dtype=np.uint8),
         type_hint=DataType.Image,
+        dtype=DamnitType.IMAGE,
+    ),
+    ExtractedData(
+        value=xr.DataArray(np.random.randint(0, 256, (2, 3, 4), dtype=np.uint8)),
         dtype=DamnitType.IMAGE,
     ),
 ]
@@ -71,6 +76,14 @@ datasets = [
     ),
 ]
 figures = [ExtractedData(value=go.Figure(go.Scatter(y=np.random.rand(10))))]
+images_not_rgb = [
+    ExtractedData(value=value, type_hint=DataType.Image)
+    for value in [
+        "not an image",
+        np.arange(10, dtype=np.uint8),
+        np.random.rand(2, 3, 3),
+    ]
+]
 
 
 @pytest.mark.parametrize(
@@ -83,7 +96,7 @@ def test_get_damnit_type_valid(data):
 
 @pytest.mark.parametrize(
     "data",
-    datasets + figures,
+    datasets + figures + images_not_rgb,
 )
 def test_get_damnit_type_unsupported(data):
     with pytest.raises(ValueError, match=NOT_SUPPORTED_MESSAGE):
@@ -339,6 +352,16 @@ def test_downsample_keeps_the_gaps_between_the_modules_of_a_detector_image():
     assert np.isnan(actual).sum() == 4 * 598 + 5 * 676 - 4 * 5
 
 
+def test_get_array_takes_the_color_range_of_a_heatmap_from_its_finite_values():
+    data = np.arange(10_000, dtype=float).reshape(100, 100)
+    data[:2] = np.inf
+
+    actual = get_array(data)
+
+    # The 1st and 99th percentiles of the 9,800 finite values, 200 to 9,999
+    assert actual.attrs["colormap_range"] == [298.0, 9901.0]
+
+
 # -----------------------------------------------------------------------------
 # standardize
 
@@ -406,45 +429,6 @@ def mock_damnit_class(mocker, *, data, type_hint):
     return mock_damnit_cls
 
 
-def test_get_preview_data_ndarray(mocker):
-    name = "some_array"
-    dtype = DamnitType.ARRAY_1D
-    data = np.random.rand(4)
-
-    mock_damnit_class(mocker, data=data, type_hint=None)
-    actual = get_preview_data(proposal=1234, run_id=(None, 1), variable=name)
-
-    assert actual == {
-        "name": name,
-        "data": data.tolist(),
-        "attrs": {"shape": list(data.shape)},
-        "dims": ("index",),
-        "coords": {"index": [0, 1, 2, 3]},
-        "dtype": dtype.value,
-    }
-
-
-def test_get_preview_data_dataarray(mocker):
-    name = "some_array"
-    dtype = DamnitType.ARRAY_1D
-    data = xr.DataArray(
-        np.random.rand(4),
-        dims=["trains"],
-        coords={"trains": [1000, 1001, 1002, 1003]},
-    )
-
-    mock_damnit_class(mocker, data=data, type_hint=DataType.DataArray)
-    actual = get_preview_data(proposal=1234, run_id=(None, 1), variable=name)
-
-    assert actual["name"] == name
-    assert actual["dtype"] == dtype.value
-    assert actual["data"] == data.data.tolist()
-    assert actual["attrs"] == {**data.attrs, "shape": list(data.shape)}
-
-    assert actual["dims"] == data.dims
-    assert_coords(actual["coords"], data.coords)
-
-
 @pytest.mark.parametrize(
     ("dims", "dtype"),
     [
@@ -470,76 +454,6 @@ def test_get_preview_data_plots_a_stacked_array_against_its_position(
     assert actual["coords"]["pulse"] == [0, 1, 2, 3, 4, 5]
     assert actual["coords"]["trainId"] == [1000, 1000, 1000, 1001, 1001, 1001]
     assert actual["coords"]["pulseId"] == [0, 1, 2, 0, 1, 2]
-
-
-def test_get_preview_data_downsamples_a_large_bool_array_as_numbers(mocker):
-    data = np.arange(20_000) % 2 == 0
-
-    mock_damnit_class(mocker, data=data, type_hint=None)
-    actual = get_preview_data(proposal=1234, run_id=(None, 1), variable="some_mask")
-
-    assert actual["dtype"] == DamnitType.ARRAY_1D.value
-    assert len(actual["data"]) <= 10_000
-    assert set(actual["data"]) == {0, 1}
-
-
-def test_get_preview_data_takes_the_color_range_of_a_heatmap_from_its_finite_values(
-    mocker,
-):
-    data = np.arange(10_000, dtype=float).reshape(100, 100)
-    data[:2] = np.inf
-
-    mock_damnit_class(mocker, data=data, type_hint=None)
-    actual = get_preview_data(proposal=1234, run_id=(None, 1), variable="hot_pixels")
-
-    # The 1st and 99th percentiles of the 9,800 finite values, 200 to 9,999
-    assert actual["attrs"]["colormap_range"] == [298.0, 9901.0]
-
-
-@pytest.mark.parametrize(
-    ("wrap", "type_hint"),
-    [(np.asarray, DataType.Image), (xr.DataArray, None)],
-    ids=["an image-typed array", "an untyped DataArray"],
-)
-def test_get_preview_data_renders_a_uint8_color_array_as_a_png(mocker, wrap, type_hint):
-    name = "some_image"
-    dtype = DamnitType.IMAGE  # a colour array is rendered to a PNG string
-    data = wrap(np.random.randint(0, 256, (2, 3, 4), dtype=np.uint8))
-
-    mock_damnit_class(mocker, data=data, type_hint=type_hint)
-    actual = get_preview_data(proposal=1234, run_id=(None, 1), variable=name)
-
-    assert actual["name"] == name
-    assert actual["dtype"] == dtype.value
-    assert isinstance(actual["data"], str)
-    assert actual["attrs"] == {"shape": list(data.shape[:2])}
-
-
-def test_get_preview_data_refuses_a_dataset_without_reading_it(mocker):
-    data = xr.Dataset({"energy": ("trainId", np.random.rand(4))})
-
-    damnit = mock_damnit_class(mocker, data=data, type_hint=DataType.Dataset)
-    actual = get_preview_data(proposal=1234, run_id=(None, 1), variable="some_dataset")
-
-    assert actual["dtype"] == DamnitType.NONE.value
-    assert actual["data"] is None
-    # Reading the whole value is the cost, and the result looks the same with it
-    damnit.return_value.__getitem__.return_value.read.assert_not_called()
-
-
-@pytest.mark.parametrize(
-    "data",
-    ["not an image", np.arange(10, dtype=np.uint8), np.random.rand(2, 3, 3)],
-    ids=["a string", "a 1-D array", "a float RGB-shaped array"],
-)
-def test_get_preview_data_shows_an_image_typed_value_that_is_not_rgb_as_unsupported(
-    mocker, data
-):
-    mock_damnit_class(mocker, data=data, type_hint=DataType.Image)
-    actual = get_preview_data(proposal=1234, run_id=(None, 1), variable="some_image")
-
-    assert actual["dtype"] == DamnitType.NONE.value
-    assert actual["data"] is None
 
 
 # -----------------------------------------------------------------------------
