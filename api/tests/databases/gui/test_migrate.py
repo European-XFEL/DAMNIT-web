@@ -103,8 +103,14 @@ def test_two_processes_on_a_fresh_file_apply_each_migration_once(tmp_path):
 
     for process in processes:
         process.start()
-    for process in processes:
-        process.join(timeout=60)
+    try:
+        for process in processes:
+            process.join(timeout=60)
+    finally:
+        for process in processes:
+            if process.is_alive():
+                process.terminate()
+                process.join()
 
     assert [process.exitcode for process in processes] == [0, 0]
     assert _rows(path, "SELECT version_num FROM alembic_version") == [("0001",)]
