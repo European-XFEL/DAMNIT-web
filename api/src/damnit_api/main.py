@@ -79,13 +79,11 @@ def create_app():
         app.router.include_router(gql.get_gql_app(), prefix="/graphql")
 
         app.state.preview_pool = preview_pool.PreviewPool(preview_pool.new_process_pool)
-        gui_db = await gui.create_engine(settings.gui_db_path)
         try:
-            await gui.migrate(gui_db)
-            yield {"gui_db": gui_db}
+            async with gui.open_engine(settings.gui_db_path) as gui_db:
+                yield {"gui_db": gui_db}
         finally:
             await app.state.preview_pool.shutdown()
-            await gui_db.dispose()
 
     swagger_oauth = (
         None

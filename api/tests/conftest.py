@@ -106,14 +106,12 @@ def _fresh_app_db(tmp_path, monkeypatch):
 
 
 @pytest_asyncio.fixture
-async def gui_db(tmp_path):
-    """The engine of a freshly migrated `gui.sqlite`."""
-    engine = await gui.create_engine(tmp_path / "gui.sqlite")
-    try:
-        await gui.migrate(engine)
+async def gui_db():
+    """The engine of a freshly migrated `gui.sqlite`, the file the app opens."""
+    from damnit_api.shared.settings import settings
+
+    async with gui.open_engine(settings.gui_db_path) as engine:
         yield engine
-    finally:
-        await engine.dispose()
 
 
 @pytest.fixture

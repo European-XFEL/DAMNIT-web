@@ -52,11 +52,8 @@ def upgrade():
 
 
 async def _migrate_file(path):
-    engine = await gui.create_engine(path)
-    try:
-        await gui.migrate(engine)
-    finally:
-        await engine.dispose()
+    async with gui.open_engine(path):
+        pass
 
 
 def _migrate_after(barrier, path):

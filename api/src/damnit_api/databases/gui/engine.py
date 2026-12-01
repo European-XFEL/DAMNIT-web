@@ -1,10 +1,24 @@
 """The engine of `gui.sqlite`."""
 
-from contextlib import closing
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, closing
 from pathlib import Path
 
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+
+from .migrate import migrate
+
+
+@asynccontextmanager
+async def open_engine(path: Path) -> AsyncIterator[AsyncEngine]:
+    """The engine of the migrated file at `path`, disposed of on exit."""
+    engine = await create_engine(path)
+    try:
+        await migrate(engine)
+        yield engine
+    finally:
+        await engine.dispose()
 
 
 async def create_engine(path: Path) -> AsyncEngine:  # noqa: RUF029  # async first
