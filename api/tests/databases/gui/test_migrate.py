@@ -25,6 +25,19 @@ def upgrade():
         pass
 """
 
+REBUILD_BOTH_VIEW_TABLES = """
+from alembic import op
+
+revision = "0002"
+down_revision = "0001"
+
+
+def upgrade():
+    for table in ("table_view", "table_view_change"):
+        with op.batch_alter_table(table, recreate="always"):
+            pass
+"""
+
 DELETE_USERS = """
 from alembic import op
 
@@ -111,6 +124,26 @@ async def test_a_rebuild_of_table_view_keeps_every_change_row(tmp_path, migratio
     ]
     with pytest.raises(sqlite3.IntegrityError, match="layout_is_json"):
         _rows(path, "UPDATE table_view SET layout = 'not json'")
+
+
+@pytest.mark.asyncio
+async def test_a_rebuild_keeps_every_foreign_key_action(tmp_path, migrations):
+    path = tmp_path / "gui.sqlite"
+    await _migrate_file(path)
+
+    (migrations / "versions" / "0002_rebuild.py").write_text(REBUILD_BOTH_VIEW_TABLES)
+    await _migrate_file(path)
+
+    actions = {
+        (table, row[3], row[5], row[6])
+        for table in ("table_view", "table_view_change")
+        for row in _rows(path, f"PRAGMA foreign_key_list({table})")
+    }
+    assert actions == {
+        ("table_view", "created_by", "CASCADE", "SET NULL"),
+        ("table_view_change", "view_id", "NO ACTION", "CASCADE"),
+        ("table_view_change", "changed_by", "CASCADE", "SET NULL"),
+    }
 
 
 @pytest.mark.asyncio
