@@ -140,6 +140,9 @@ async def test_each_type_of_value_arrives_with_its_dtype(local_client):
         "narrow_heatmap": "image",
         "trace_matplotlib": "image",
         "trace_plotly": "number",
+        "frame_stack": "array1d",
+        "high_energy": "array1d",
+        "beam_stats": "string",
     }
 
 
@@ -174,11 +177,13 @@ async def test_tags_come_from_the_context_file(local_client):
     assert variables_by_tag == {
         "Analysis": ["amplitude", "fit", "trace_matplotlib", "trace_plotly"],
         "Beam": ["attenuator", "beam_on", "transmission"],
-        "Detector": ["detector_image", "narrow_heatmap"],
+        "Detector": ["detector_image", "frame_stack", "narrow_heatmap"],
         "Run details": ["n_trains", "sample_name"],
         "Sample": ["sample_x.position", "sample_y.position"],
         "(Untagged)": [
             "added_at",
+            "beam_stats",
+            "high_energy",
             "long_trace",
             "proposal",
             "pulse_energy",
