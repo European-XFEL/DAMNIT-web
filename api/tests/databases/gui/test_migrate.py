@@ -117,7 +117,9 @@ def test_two_processes_on_a_fresh_file_apply_each_migration_once(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_a_rebuild_of_table_view_keeps_every_change_row(tmp_path, migrations):
+async def test_a_rebuild_of_table_view_keeps_its_change_rows_and_json_check(
+    tmp_path, migrations
+):
     path = tmp_path / "gui.sqlite"
     await _migrate_file(path)
     _write_view_with_change(path)
