@@ -197,6 +197,7 @@ def to_dataarray(array):
             raise ValueError(NOT_SUPPORTED_MESSAGE)
 
     array = rename_dims(array)
+    array = reset_multiindexes(array)
     return fill_coords(array)
 
 
@@ -213,6 +214,24 @@ def rename_dims(array):
     if renamed:
         array = array.rename(renamed)
     return array
+
+
+def reset_multiindexes(array):
+    """Turn each stacked dim back into plain level coordinates.
+
+    DAMNIT 0.4.1's `read()` rebuilds a saved MultiIndex, whose values would
+    reach the plot as tuples. The preview plots a stacked dim against its
+    position instead, as DAMNIT's GUI does.
+    """
+    stacked = [
+        dim
+        for dim in array.dims
+        if isinstance(array.xindexes.get(dim), xr.indexes.PandasMultiIndex)
+    ]
+    if not stacked:
+        return array
+
+    return array.reset_index(stacked)
 
 
 def fill_coords(array):
