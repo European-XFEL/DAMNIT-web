@@ -161,7 +161,7 @@ async def test_a_migration_that_breaks_a_foreign_key_is_rolled_back(
     _write_view_with_change(path)
 
     (migrations / "versions" / "0002_delete_users.py").write_text(DELETE_USERS)
-    with pytest.raises(ForeignKeyError):
+    with pytest.raises(ForeignKeyError, match="migration broke foreign keys"):
         await _migrate_file(path)
 
     assert _execute(path, "SELECT version_num FROM alembic_version") == [("0001",)]
