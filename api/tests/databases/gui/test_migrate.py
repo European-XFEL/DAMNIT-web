@@ -115,9 +115,7 @@ def test_two_processes_on_a_fresh_file_apply_each_migration_once(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_a_rebuild_of_table_view_keeps_its_change_rows_and_json_check(
-    tmp_path, migrations
-):
+async def test_a_rebuild_of_table_view_keeps_every_change_row(tmp_path, migrations):
     path = tmp_path / "gui.sqlite"
     await _migrate_file(path)
     _write_view_with_change(path)
@@ -128,6 +126,19 @@ async def test_a_rebuild_of_table_view_keeps_its_change_rows_and_json_check(
     assert _execute(path, "SELECT view_id, changed_by FROM table_view_change") == [
         ("abcdefgh", "jdoe")
     ]
+
+
+@pytest.mark.asyncio
+async def test_a_rebuild_of_table_view_keeps_the_layout_json_check(
+    tmp_path, migrations
+):
+    path = tmp_path / "gui.sqlite"
+    await _migrate_file(path)
+    _write_view_with_change(path)
+
+    (migrations / "versions" / "0002_rebuild.py").write_text(REBUILD_TABLE_VIEW)
+    await _migrate_file(path)
+
     with pytest.raises(sqlite3.IntegrityError, match="layout_is_json"):
         _execute(path, "UPDATE table_view SET layout = 'not json'")
 
