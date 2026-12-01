@@ -64,7 +64,7 @@ def _migrate_after(barrier, path):
     asyncio.run(_migrate_file(path))
 
 
-def _rows(path, sql):
+def _execute(path, sql):
     with closing(sqlite3.connect(path)) as connection:
         return connection.execute(sql).fetchall()
 
@@ -113,7 +113,7 @@ def test_two_processes_on_a_fresh_file_apply_each_migration_once(tmp_path):
                 process.join()
 
     assert [process.exitcode for process in processes] == [0, 0]
-    assert _rows(path, "SELECT version_num FROM alembic_version") == [("0001",)]
+    assert _execute(path, "SELECT version_num FROM alembic_version") == [("0001",)]
 
 
 @pytest.mark.asyncio
@@ -125,11 +125,11 @@ async def test_a_rebuild_of_table_view_keeps_every_change_row(tmp_path, migratio
     (migrations / "versions" / "0002_rebuild.py").write_text(REBUILD_TABLE_VIEW)
     await _migrate_file(path)
 
-    assert _rows(path, "SELECT view_id, changed_by FROM table_view_change") == [
+    assert _execute(path, "SELECT view_id, changed_by FROM table_view_change") == [
         ("abcdefgh", "jdoe")
     ]
     with pytest.raises(sqlite3.IntegrityError, match="layout_is_json"):
-        _rows(path, "UPDATE table_view SET layout = 'not json'")
+        _execute(path, "UPDATE table_view SET layout = 'not json'")
 
 
 @pytest.mark.asyncio
@@ -143,7 +143,7 @@ async def test_a_rebuild_keeps_every_foreign_key_action(tmp_path, migrations):
     actions = {
         (table, row[3], row[5], row[6])
         for table in ("table_view", "table_view_change")
-        for row in _rows(path, f"PRAGMA foreign_key_list({table})")
+        for row in _execute(path, f"PRAGMA foreign_key_list({table})")
     }
     assert actions == {
         ("table_view", "created_by", "CASCADE", "SET NULL"),
@@ -164,9 +164,9 @@ async def test_a_migration_that_breaks_a_foreign_key_is_rolled_back(
     with pytest.raises(ForeignKeyError):
         await _migrate_file(path)
 
-    assert _rows(path, "SELECT version_num FROM alembic_version") == [("0001",)]
-    assert _rows(path, "SELECT username FROM user") == [("jdoe",)]
-    assert _rows(path, "SELECT name FROM sqlite_master WHERE name = 'marker'") == []
+    assert _execute(path, "SELECT version_num FROM alembic_version") == [("0001",)]
+    assert _execute(path, "SELECT username FROM user") == [("jdoe",)]
+    assert _execute(path, "SELECT name FROM sqlite_master WHERE name = 'marker'") == []
 
 
 @pytest.mark.asyncio
