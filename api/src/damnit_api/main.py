@@ -63,7 +63,7 @@ def create_app():
     async def lifespan(app: FastAPI):
         _logging.configure()
 
-        logger.info("Starting application lifespan")
+        await logger.ainfo("Starting application lifespan")
 
         bootstraps = [_mymdc.bootstrap, auth.bootstrap, _db.bootstrap]
         async with TaskGroup() as tg:
