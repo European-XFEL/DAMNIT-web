@@ -132,7 +132,7 @@ def transmission(run, attenuator: "var#attenuator"):
 # Previews
 
 
-# A frame stack the preview cannot draw, previewed by each frame's mean
+# The preview cannot draw a stack of frames, so the value carries its own
 @Variable(title="Frame means", tags="Detector")
 def frame_stack(run, run_number: "meta#run_number"):
     frames = noise(run_number, (8, 4, 5))
@@ -142,14 +142,14 @@ def frame_stack(run, run_number: "meta#run_number"):
     return Cell(frames, preview=means)
 
 
-# A train mask, which DAMNIT stores as HDF5 booleans. Not a 2-D mask: DAMNIT
-# 0.4.0 fails to draw the thumbnail of a 2-D bool array.
+# DAMNIT stores a mask as HDF5 booleans. Not 2-D, since DAMNIT 0.4.0 fails to
+# draw the thumbnail of a 2-D bool array.
 @Variable(title="High energy")
 def high_energy(run, energy: "var#pulse_energy"):
     return energy > 500
 
 
-# Per-train beam values, which the preview refuses without reading them
+# The preview refuses a Dataset without reading it
 @Variable(title="Beam stats")
 def beam_stats(run, run_number: "meta#run_number"):
     train_ids = 1_000_000 + 1000 * run_number + np.arange(10)
