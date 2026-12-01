@@ -70,9 +70,6 @@ def create_app():
             for bs in bootstraps:
                 tg.create_task(bs(settings))
 
-        gui_db = await gui.create_engine(settings.gui_db_path)
-        await gui.migrate(gui_db)
-
         if settings.is_local:
             app.router.include_router(auth.noauth_router)
         else:
@@ -82,7 +79,9 @@ def create_app():
         app.router.include_router(gql.get_gql_app(), prefix="/graphql")
 
         app.state.preview_pool = preview_pool.PreviewPool(preview_pool.new_process_pool)
+        gui_db = await gui.create_engine(settings.gui_db_path)
         try:
+            await gui.migrate(gui_db)
             yield {"gui_db": gui_db}
         finally:
             await app.state.preview_pool.shutdown()
