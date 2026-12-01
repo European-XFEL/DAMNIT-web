@@ -36,9 +36,9 @@ def _upgrade(connection: Connection) -> None:
         # Takes the write lock before reading the version, so a second process
         # waits here and then finds every migration applied.
         connection.exec_driver_sql("BEGIN IMMEDIATE")
-        violations = _foreign_key_violations(connection)
+        violations = _count_foreign_key_violations(connection)
         _run_alembic(connection)
-        new_violations = _foreign_key_violations(connection) - violations
+        new_violations = _count_foreign_key_violations(connection) - violations
         if new_violations:
             msg = f"migration broke foreign keys: {sorted(new_violations)}"
             raise ForeignKeyError(msg)
@@ -59,7 +59,7 @@ def _run_alembic(connection: Connection) -> None:
     command.upgrade(config, "head")
 
 
-def _foreign_key_violations(connection: Connection) -> Counter[tuple[str, str]]:
+def _count_foreign_key_violations(connection: Connection) -> Counter[tuple[str, str]]:
     # Counted by table and parent, not by row: a table rebuild renumbers rowids.
     rows = connection.exec_driver_sql("PRAGMA foreign_key_check").all()
     return Counter((table, parent) for table, _rowid, parent, _fkid in rows)
