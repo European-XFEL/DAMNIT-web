@@ -170,6 +170,25 @@ async def test_a_migration_that_breaks_a_foreign_key_is_rolled_back(
 
 
 @pytest.mark.asyncio
+async def test_a_start_with_nothing_to_migrate_ignores_a_bad_row_in_the_file(
+    tmp_path,
+):
+    path = tmp_path / "gui.sqlite"
+    await _migrate_file(path)
+    # The sqlite3 CLI and module leave foreign keys off, as for a fix by hand.
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute(
+            "INSERT INTO table_view (id, proposal_number, name, created_by, shared,"
+            " layout, layout_version)"
+            " VALUES ('abcdefgh', 6996, 'All runs', 'ghost', 1, '{}', 1)"
+        )
+
+    await _migrate_file(path)
+
+    assert _execute(path, "SELECT created_by FROM table_view") == [("ghost",)]
+
+
+@pytest.mark.asyncio
 async def test_foreign_keys_are_on_after_a_migration(tmp_path):
     engine = gui.create_engine(tmp_path / "gui.sqlite")
     await gui.migrate(engine)

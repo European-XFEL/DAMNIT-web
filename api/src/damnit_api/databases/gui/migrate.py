@@ -4,6 +4,7 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
+from alembic.runtime.migration import MigrationContext
 from sqlalchemy import Connection
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -34,8 +35,10 @@ def _upgrade(connection: Connection) -> None:
         # Takes the write lock before reading the version, so a second process
         # waits here and then finds every migration applied.
         connection.exec_driver_sql("BEGIN IMMEDIATE")
+        heads = _read_heads(connection)
         _run_alembic(connection)
-        _check_foreign_keys(connection)
+        if _read_heads(connection) != heads:
+            _check_foreign_keys(connection)
     except BaseException:
         connection.rollback()
         raise
@@ -44,6 +47,10 @@ def _upgrade(connection: Connection) -> None:
     finally:
         connection.exec_driver_sql("PRAGMA foreign_keys = ON")
         connection.exec_driver_sql(f"PRAGMA busy_timeout = {lock_wait_ms}")
+
+
+def _read_heads(connection: Connection) -> tuple[str, ...]:
+    return MigrationContext.configure(connection).get_current_heads()
 
 
 def _run_alembic(connection: Connection) -> None:
