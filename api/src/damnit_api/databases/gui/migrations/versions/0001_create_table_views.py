@@ -39,7 +39,7 @@ def upgrade() -> None:
           updated_at      DATETIME,
           FOREIGN KEY (created_by) REFERENCES user(username) ON UPDATE CASCADE ON DELETE SET NULL
         )
-    """)  # noqa: E501
+    """)  # noqa: E501  # a FOREIGN KEY clause stays on one line, see above
     op.execute("""
         CREATE UNIQUE INDEX one_default_view
           ON table_view (proposal_number) WHERE is_default
@@ -58,7 +58,7 @@ def upgrade() -> None:
           FOREIGN KEY (view_id) REFERENCES table_view(id) ON DELETE CASCADE,
           FOREIGN KEY (changed_by) REFERENCES user(username) ON UPDATE CASCADE ON DELETE SET NULL
         )
-    """)  # noqa: E501
+    """)  # noqa: E501  # a FOREIGN KEY clause stays on one line, see above
     # Each tab polls its view's changes every second; without it a quiet view's
     # poll scans every newer change of every other proposal.
     op.execute("""
