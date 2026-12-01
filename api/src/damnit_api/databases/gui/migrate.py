@@ -10,8 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 MIGRATIONS = Path(__file__).parent / "migrations"
 
-# How long a second process waits for a slow migration's write lock. Request
-# connections keep sqlite3's 5 s.
+# A second process that starts during a slow migration waits for it, not fails.
+# Request connections keep sqlite3's 5 s.
 _MIGRATION_LOCK_WAIT_MS = 60_000
 
 
