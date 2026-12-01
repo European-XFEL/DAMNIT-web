@@ -109,9 +109,11 @@ def _fresh_app_db(tmp_path, monkeypatch):
 async def gui_db(tmp_path):
     """The engine of a freshly migrated `gui.sqlite`."""
     engine = await gui.create_engine(tmp_path / "gui.sqlite")
-    await gui.migrate(engine)
-    yield engine
-    await engine.dispose()
+    try:
+        await gui.migrate(engine)
+        yield engine
+    finally:
+        await engine.dispose()
 
 
 @pytest.fixture
