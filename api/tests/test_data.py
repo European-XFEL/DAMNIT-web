@@ -35,14 +35,20 @@ scalars = [
     ExtractedData(value=False, dtype=DamnitType.BOOLEAN),
 ]
 images = [
-    ExtractedData(
-        value=np.random.randint(0, 256, (2, 3, 4), dtype=np.uint8),
-        type_hint=DataType.Image,
-        dtype=DamnitType.IMAGE,
+    pytest.param(
+        ExtractedData(
+            value=np.random.randint(0, 256, (2, 3, 4), dtype=np.uint8),
+            type_hint=DataType.Image,
+            dtype=DamnitType.IMAGE,
+        ),
+        id="an image-typed array",
     ),
-    ExtractedData(
-        value=xr.DataArray(np.random.randint(0, 256, (2, 3, 4), dtype=np.uint8)),
-        dtype=DamnitType.IMAGE,
+    pytest.param(
+        ExtractedData(
+            value=xr.DataArray(np.random.randint(0, 256, (2, 3, 4), dtype=np.uint8)),
+            dtype=DamnitType.IMAGE,
+        ),
+        id="an RGB DataArray with no type hint",
     ),
 ]
 ndarrays = [
@@ -77,12 +83,12 @@ datasets = [
 ]
 figures = [ExtractedData(value=go.Figure(go.Scatter(y=np.random.rand(10))))]
 images_not_rgb = [
-    ExtractedData(value=value, type_hint=DataType.Image)
-    for value in [
-        "not an image",
-        np.arange(10, dtype=np.uint8),
-        np.random.rand(2, 3, 3),
-    ]
+    pytest.param(ExtractedData(value=value, type_hint=DataType.Image), id=case)
+    for case, value in {
+        "a string": "not an image",
+        "a 1-D array": np.arange(10, dtype=np.uint8),
+        "a float RGB-shaped array": np.random.rand(2, 3, 3),
+    }.items()
 ]
 
 
