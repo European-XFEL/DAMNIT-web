@@ -12,7 +12,7 @@ export type ContextMenuItemProps = {
 }
 
 // The icon sits in the title rather than the library's icon slot, which nudges
-// it 2 px up to centre on a single line.
+// it 2 px up to center on a single line.
 function ContextMenuItem({
   icon,
   title,
