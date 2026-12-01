@@ -1,5 +1,6 @@
 """The engine of `gui.sqlite`."""
 
+from contextlib import closing
 from pathlib import Path
 
 from sqlalchemy import event
@@ -14,6 +15,5 @@ async def create_engine(path: Path) -> AsyncEngine:  # noqa: RUF029  # async fir
 
 
 def _enable_foreign_keys(dbapi_connection, _connection_record):
-    cursor = dbapi_connection.cursor()
-    cursor.execute("PRAGMA foreign_keys = ON")
-    cursor.close()
+    with closing(dbapi_connection.cursor()) as cursor:
+        cursor.execute("PRAGMA foreign_keys = ON")
