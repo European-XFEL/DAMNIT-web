@@ -426,7 +426,6 @@ def mock_damnit_class(mocker, *, data, type_hint):
     )
     mock_damnit_cls = mocker.patch(DAMNIT_CLASS_PATH)
     mock_damnit_cls.return_value.__getitem__.return_value = mock_variable
-    return mock_damnit_cls
 
 
 @pytest.mark.parametrize(
