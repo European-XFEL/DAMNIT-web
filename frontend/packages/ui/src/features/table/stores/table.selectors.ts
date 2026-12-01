@@ -13,6 +13,8 @@ export const selectColumnOrder = (state: RootState) => state.table.columnOrder
 
 export const selectColumnSizing = (state: RootState) => state.table.columnSizing
 
+export const selectViewScroll = (state: RootState) => state.table.view.scroll
+
 export const selectLastFlash = (state: RootState) => state.table.lastFlash
 
 // ----------------------------------------------------------------------------

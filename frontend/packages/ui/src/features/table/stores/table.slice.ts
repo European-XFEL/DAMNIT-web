@@ -24,9 +24,9 @@ type TanstackState = {
 type ColumnFlash = ChangedColumns & { at: number }
 
 // What TanStack has no name for. `tagSelection` filters columns by a facet,
-// which its row-filtering columnFilters cannot express; scroll, isActive and the
-// grid selection only mean anything mid-session, which its state slices
-// deliberately exclude.
+// which its row-filtering columnFilters cannot express; scroll and the grid
+// selection only mean anything mid-session, which its state slices deliberately
+// exclude.
 type TableViewState = {
   activeVariable: string | null
   selectedColumns: string[]
@@ -37,7 +37,6 @@ type TableViewState = {
   view: {
     scroll: Scroll
   }
-  isActive: boolean
 }
 
 type TableState = TanstackState & TableViewState
@@ -70,7 +69,6 @@ const initialState: TableState = {
   movedSinceReset: { columns: [], groups: [] },
   tagSelection: {},
   view: { scroll: { x: 0, y: 0 } },
-  isActive: false,
 }
 
 // A click that changed nothing leaves the slot alone, so it cannot cut a flash
@@ -96,9 +94,6 @@ const slice = createSlice({
   // An action names what happened at its source (columnResized, resetProposal);
   // a widget that owns its slot's next value speaks state (setTagSelection).
   reducers: {
-    setActive: (state, action: PayloadAction<boolean>) => {
-      state.isActive = action.payload
-    },
     runSelected: (state, action: PayloadAction<RunId>) => {
       selectRow(state, runKey(action.payload))
       state.activeVariable = null
@@ -227,7 +222,6 @@ export const {
   gridSelectionChanged,
   runDeselected,
   runSelected,
-  setActive,
   setColumnVisibility,
   setTagSelection,
   setViewScroll,
