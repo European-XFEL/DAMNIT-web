@@ -4,7 +4,6 @@ import { Box, Text } from '@mantine/core'
 import { isEmpty } from 'lodash-es'
 
 import { useAppDispatch, useAppSelector } from '#src/app/store/hooks'
-import CenteredLoader from '#src/components/feedback/centered-loader'
 import { useTableMeta } from '#src/data/table/use-table-meta'
 import UnableToDisplayAlert from '#src/components/feedback/unable-to-display-alert'
 import {
@@ -15,6 +14,9 @@ import {
 import PlotContainer from '#src/features/plots/plot-container'
 import { addPlot } from '#src/features/plots/plots.slice'
 import { plotName } from '#src/features/plots/utils'
+
+import PlotToolbar from './plot-toolbar'
+import { PlotLoader } from './view-loader'
 
 // Draws the plot its address names and lists it in the nav, or says which
 // part of the link is wrong, with no nav entry.
@@ -46,20 +48,24 @@ function PlotView() {
     }
   }, [plot, name, dispatch])
 
+  // The row shows in every state, so the plot never moves down when it lands.
   if (error === undefined && plot === undefined) {
-    return <CenteredLoader />
+    return <PlotLoader />
   }
 
   return (
-    <Box px={20} py={14} flex={1} mih={0} style={{ overflowY: 'auto' }}>
-      {plot !== undefined ? (
-        <PlotContainer key={plotAddress(plot)} plot={plot} />
-      ) : (
-        <UnableToDisplayAlert title="Unable to display the plot">
-          <Text size="sm">{error}</Text>
-        </UnableToDisplayAlert>
-      )}
-    </Box>
+    <>
+      <PlotToolbar />
+      <Box px={20} py={14} flex={1} mih={0} style={{ overflowY: 'auto' }}>
+        {plot !== undefined ? (
+          <PlotContainer key={plotAddress(plot)} plot={plot} />
+        ) : (
+          <UnableToDisplayAlert title="Unable to display the plot">
+            <Text size="sm">{error}</Text>
+          </UnableToDisplayAlert>
+        )}
+      </Box>
+    </>
   )
 }
 

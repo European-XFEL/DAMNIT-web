@@ -2,6 +2,7 @@ import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import { setupStore } from '#src/app/store/store'
 import PlotWindow from '#src/features/dashboard/components/plot-window'
+import PlotToolbar from '#src/features/dashboard/components/views/plot-toolbar'
 import ProposalIdentity from '#src/features/dashboard/components/proposal-identity'
 import { useIsPlotWindow } from '#src/features/dashboard/hooks/use-is-plot-window'
 import { liveUpdates } from '#src/graphql/live-updates'
@@ -12,10 +13,16 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+// The plot's toolbar stands in for the plot view, which draws Open in dashboard.
 function renderWindow(url: string) {
   return renderInDashboard(
     <PlotWindow
-      main="The plot"
+      main={
+        <>
+          <PlotToolbar />
+          The plot
+        </>
+      }
       identity={<ProposalIdentity instrument="MID" label="p6996" />}
       heading="p6996"
       homeTo="/home"

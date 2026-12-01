@@ -1,7 +1,8 @@
 import { memo } from 'react'
-import { ActionIcon, Divider, Group, Tooltip, rem } from '@mantine/core'
+import { ActionIcon, Divider, Tooltip, rem } from '@mantine/core'
 import { IconArrowAutofitWidth, IconRestore } from '@tabler/icons-react'
 
+import ViewToolbar from '#src/components/toolbars/view-toolbar'
 import { TagsPopover } from '#src/features/table/components/popovers/tags-popover'
 import { VariablesPopover } from '#src/features/table/components/popovers/variables-popover'
 
@@ -18,18 +19,7 @@ export const TableToolbar = memo(function TableToolbar({
 }: TableToolbarProps) {
   return (
     /* Labelled buttons open a panel; the icons beside them act at once. */
-    <Group
-      h={40}
-      px={6}
-      gap={4}
-      style={{
-        flex: 'none',
-        // The rule sits under the 40 px row rather than inside it, so the
-        // buttons center on a whole pixel.
-        boxSizing: 'content-box',
-        borderBottom: '1px solid var(--app-shell-border-color)',
-      }}
-    >
+    <ViewToolbar>
       <VariablesPopover />
       <TagsPopover />
       {/* A height turns Mantine's stretch on the divider into a top-align. */}
@@ -68,6 +58,6 @@ export const TableToolbar = memo(function TableToolbar({
           />
         </ActionIcon>
       </Tooltip>
-    </Group>
+    </ViewToolbar>
   )
 })

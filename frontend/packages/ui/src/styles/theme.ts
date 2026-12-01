@@ -98,7 +98,7 @@ export const theme = createTheme({
       defaultProps: { offset: MENU_OFFSET },
       classNames: {
         item: classes.menuItem,
-        itemSection: classes.menuItemSection,
+        itemSection: classes.leftSection,
       },
     } satisfies ExtendComponent<MenuFactory>,
     // A dialog's title is emphasis inside a surface, like a card's title, not
