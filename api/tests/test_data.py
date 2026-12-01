@@ -30,9 +30,9 @@ class ExtractedData:
 
 
 scalars = [
-    ExtractedData(value="foo", dtype=DamnitType.STRING),
-    ExtractedData(value=1234, dtype=DamnitType.NUMBER),
-    ExtractedData(value=False, dtype=DamnitType.BOOLEAN),
+    pytest.param(ExtractedData(value="foo", dtype=DamnitType.STRING), id="a string"),
+    pytest.param(ExtractedData(value=1234, dtype=DamnitType.NUMBER), id="an int"),
+    pytest.param(ExtractedData(value=False, dtype=DamnitType.BOOLEAN), id="a bool"),
 ]
 images = [
     pytest.param(
@@ -52,43 +52,67 @@ images = [
     ),
 ]
 ndarrays = [
-    ExtractedData(
-        value=np.random.rand(10),
-        dtype=DamnitType.ARRAY_1D,
+    pytest.param(
+        ExtractedData(value=np.random.rand(10), dtype=DamnitType.ARRAY_1D),
+        id="a 1-D array",
     ),
-    ExtractedData(
-        value=np.random.rand(4, 3),
-        dtype=DamnitType.ARRAY_2D,
+    pytest.param(
+        ExtractedData(value=np.random.rand(4, 3), dtype=DamnitType.ARRAY_2D),
+        id="a 2-D array",
     ),
 ]
 dataarrays = [
-    ExtractedData(
-        xr.DataArray(data.value),
-        type_hint=DataType.DataArray,
-        dtype=data.dtype,
-    )
-    for data in ndarrays
-]
-datasets = [
-    ExtractedData(
-        value=xr.Dataset(
-            {
-                "a": ("x", np.random.rand(10)),
-                "b": ("x", np.random.rand(10)),
-            },
-            coords={"x": np.arange(10)},
+    pytest.param(
+        ExtractedData(
+            value=xr.DataArray(np.random.rand(10)),
+            type_hint=DataType.DataArray,
+            dtype=DamnitType.ARRAY_1D,
         ),
-        type_hint=DataType.Dataset,
+        id="a 1-D DataArray",
+    ),
+    pytest.param(
+        ExtractedData(
+            value=xr.DataArray(np.random.rand(4, 3)),
+            type_hint=DataType.DataArray,
+            dtype=DamnitType.ARRAY_2D,
+        ),
+        id="a 2-D DataArray",
     ),
 ]
-figures = [ExtractedData(value=go.Figure(go.Scatter(y=np.random.rand(10))))]
+datasets = [
+    pytest.param(
+        ExtractedData(
+            value=xr.Dataset(
+                {
+                    "a": ("x", np.random.rand(10)),
+                    "b": ("x", np.random.rand(10)),
+                },
+                coords={"x": np.arange(10)},
+            ),
+            type_hint=DataType.Dataset,
+        ),
+        id="a Dataset",
+    ),
+]
+figures = [
+    pytest.param(
+        ExtractedData(value=go.Figure(go.Scatter(y=np.random.rand(10)))),
+        id="a plotly figure",
+    ),
+]
 images_not_rgb = [
-    pytest.param(ExtractedData(value=value, type_hint=DataType.Image), id=case)
-    for case, value in {
-        "a string": "not an image",
-        "a 1-D array": np.arange(10, dtype=np.uint8),
-        "a float RGB-shaped array": np.random.rand(2, 3, 3),
-    }.items()
+    pytest.param(
+        ExtractedData(value="not an image", type_hint=DataType.Image),
+        id="an image-typed string",
+    ),
+    pytest.param(
+        ExtractedData(value=np.arange(10, dtype=np.uint8), type_hint=DataType.Image),
+        id="an image-typed 1-D array",
+    ),
+    pytest.param(
+        ExtractedData(value=np.random.rand(2, 3, 3), type_hint=DataType.Image),
+        id="an image-typed float RGB-shaped array",
+    ),
 ]
 
 
