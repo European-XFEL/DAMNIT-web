@@ -29,6 +29,7 @@ def _upgrade(connection: Connection) -> None:
     # SQLite ignores this PRAGMA inside a transaction. With foreign keys on, a
     # table rebuild would delete every change row through ON DELETE CASCADE.
     connection.exec_driver_sql("PRAGMA foreign_keys = OFF")
+
     lock_wait_ms = connection.exec_driver_sql("PRAGMA busy_timeout").scalar()
     connection.exec_driver_sql(f"PRAGMA busy_timeout = {_MIGRATION_LOCK_WAIT_MS}")
     try:

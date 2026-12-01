@@ -11,6 +11,7 @@ async def create_engine(path: Path) -> AsyncEngine:  # noqa: RUF029  # async fir
     path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
     event.listen(engine.sync_engine, "connect", _enable_foreign_keys)
+
     return engine
 
 

@@ -90,6 +90,7 @@ def migrations(tmp_path, monkeypatch):
     folder = tmp_path / "migrations"
     shutil.copytree(MIGRATIONS, folder)
     monkeypatch.setattr(migrate_module, "MIGRATIONS", folder)
+
     return folder
 
 
