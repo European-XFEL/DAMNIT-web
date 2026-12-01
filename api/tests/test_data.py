@@ -445,6 +445,33 @@ def test_get_preview_data_dataarray(mocker):
     assert_coords(actual["coords"], data.coords)
 
 
+@pytest.mark.parametrize(
+    ("dims", "dtype"),
+    [
+        (["trainId", "pulseId"], DamnitType.ARRAY_1D),
+        (["trainId", "pulseId", "pixel"], DamnitType.ARRAY_2D),
+    ],
+    ids=["a 1-D array", "a 2-D array"],
+)
+def test_get_preview_data_plots_a_stacked_array_against_its_position(
+    mocker, dims, dtype
+):
+    shape = [2, 3, 4][: len(dims)]
+    data = xr.DataArray(
+        np.arange(np.prod(shape), dtype=float).reshape(shape),
+        dims=dims,
+        coords={"trainId": [1000, 1001], "pulseId": [0, 1, 2]},
+    ).stack(pulse=["trainId", "pulseId"])
+
+    mock_damnit_class(mocker, data=data, type_hint=DataType.DataArray)
+    actual = get_preview_data(proposal=1234, run_id=(None, 1), variable="pulse_energy")
+
+    assert actual["dtype"] == dtype.value
+    assert actual["coords"]["pulse"] == [0, 1, 2, 3, 4, 5]
+    assert actual["coords"]["trainId"] == [1000, 1000, 1000, 1001, 1001, 1001]
+    assert actual["coords"]["pulseId"] == [0, 1, 2, 0, 1, 2]
+
+
 def test_get_preview_data_downsamples_a_large_bool_array_as_numbers(mocker):
     data = np.arange(20_000) % 2 == 0
 
