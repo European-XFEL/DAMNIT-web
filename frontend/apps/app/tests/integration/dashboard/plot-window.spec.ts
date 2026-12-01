@@ -3,7 +3,6 @@ import type { BrowserContext, Page } from '@playwright/test'
 import { test, expect } from '#tests/integration/fixtures'
 import { numberVars, type Example } from '#tests/integration/examples/xpcs'
 import {
-  dashboardHeader,
   dashboardNav,
   showTable,
   statusBar,
@@ -56,11 +55,12 @@ test('the table menu opens a plot alone in a popup, which takes the next click o
   await expect(dashboardNav(popup)).toHaveCount(0)
   await expect(contextMenu(page)).toHaveCount(0)
 
-  // The same plot from the dashboard's header, which keeps the popup unreloaded
+  // The same plot from its toolbar in the view, which keeps the popup unreloaded
   await popup.evaluate(() => (document.body.dataset.kept = 'yes'))
   await openSummaryPlot(page, { col: columnOf(example, y) })
   await expect(plotFigure(page)).toBeVisible()
-  await dashboardHeader(page)
+  await page
+    .getByRole('main')
     .getByRole('link', { name: 'Open in new window' })
     .click()
   await expect(popup).toHaveURL(windowUrl)

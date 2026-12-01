@@ -3,9 +3,11 @@ import { Link, type To } from 'react-router'
 import { Button, rem } from '@mantine/core'
 import type { Icon } from '@tabler/icons-react'
 
-import classes from './header-button.module.css'
+import themeClasses from '#src/styles/theme.module.css'
 
-type HeaderButtonProps = {
+import classes from './toolbar-link.module.css'
+
+type ToolbarLinkProps = {
   to: To
   icon: Icon
   children: ReactNode
@@ -13,14 +15,14 @@ type HeaderButtonProps = {
   onClick?: MouseEventHandler<HTMLAnchorElement>
 }
 
-// Gray, not the accent: indigo.7 on the band's gray.1 is under 4.5:1.
-function HeaderButton({
+// Gray ink, as the table toolbar's buttons.
+function ToolbarLink({
   to,
   icon: ButtonIcon,
   children,
   target,
   onClick,
-}: HeaderButtonProps) {
+}: ToolbarLinkProps) {
   return (
     <Button
       component={Link}
@@ -32,7 +34,7 @@ function HeaderButton({
       c="gray.9"
       size="xs"
       fw={500}
-      classNames={{ root: classes.root, section: classes.icon }}
+      classNames={{ root: classes.root, section: themeClasses.leftSection }}
       leftSection={
         <ButtonIcon style={{ width: rem(14), height: rem(14) }} stroke={2} />
       }
@@ -42,4 +44,4 @@ function HeaderButton({
   )
 }
 
-export default HeaderButton
+export default ToolbarLink

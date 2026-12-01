@@ -1,21 +1,12 @@
-import type { MouseEvent, ReactNode } from 'react'
-import { Link, useHref, useLocation, useNavigate } from 'react-router'
-import { ActionIcon, AppShell, VisuallyHidden, rem } from '@mantine/core'
-import { IconLayoutDashboard } from '@tabler/icons-react'
+import type { ReactNode } from 'react'
+import { AppShell, VisuallyHidden } from '@mantine/core'
 
 import Logo from '#src/components/headers/logo'
 import StatusBar from '#src/components/statuses/status-bar'
 import { ViewStatusProvider } from '#src/components/statuses/view-status'
 import { useIsMobile } from '#src/features/dashboard/hooks/use-is-mobile'
-import {
-  askOpenerToShow,
-  raiseOpener,
-} from '#src/features/dashboard/utils/opener-messages'
-import { withoutWindowFlag } from '#src/features/plots/plot-address'
-import { isPlainClick, isPopup } from '#src/utils/popup'
 
 import classes from './plot-window.module.css'
-import HeaderButton from './header-button'
 import PageTitle from './page-title'
 import PendingBar from './pending-bar'
 import ViewCrumbs from './view-crumbs'
@@ -28,70 +19,6 @@ type PlotWindowProps = {
   homeTo: string
   loading: boolean
   pending: boolean
-}
-
-type OpenInDashboardProps = {
-  compact: boolean
-}
-
-// Compact below `sm`, where the label would leave the plot's crumb no width.
-function OpenInDashboard({ compact }: OpenInDashboardProps) {
-  const { pathname, search } = useLocation()
-  const to = { pathname, search: withoutWindowFlag(search) }
-  const href = useHref(to)
-  const navigate = useNavigate()
-
-  const showInDashboard = async (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!isPlainClick(event)) {
-      return
-    }
-
-    event.preventDefault()
-    if (await askOpenerToShow(to)) {
-      raiseOpener()
-      window.close()
-      return
-    }
-
-    if (window.open(href, '_blank')) {
-      window.close()
-      return
-    }
-
-    // A blocked tab leaves the click to the router, as a link in a tab.
-    void navigate(to)
-  }
-
-  // A window opened as a tab keeps the plain link, which turns it into the
-  // dashboard in place.
-  const onClick = isPopup()
-    ? (event: MouseEvent<HTMLAnchorElement>) => void showInDashboard(event)
-    : undefined
-
-  if (compact) {
-    return (
-      <ActionIcon
-        component={Link}
-        to={to}
-        onClick={onClick}
-        variant="subtle"
-        color="gray"
-        size="sm"
-        aria-label="Open in dashboard"
-      >
-        <IconLayoutDashboard
-          style={{ width: rem(16), height: rem(16) }}
-          stroke={1.5}
-        />
-      </ActionIcon>
-    )
-  }
-
-  return (
-    <HeaderButton to={to} onClick={onClick} icon={IconLayoutDashboard}>
-      Open in dashboard
-    </HeaderButton>
-  )
 }
 
 function PlotWindow({
@@ -117,7 +44,6 @@ function PlotWindow({
           </div>
           <div className={classes.crumbRow}>
             <ViewCrumbs identity={identity} />
-            <OpenInDashboard compact={isMobile} />
           </div>
         </div>
       </AppShell.Header>

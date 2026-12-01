@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ApolloClient, ApolloLink, InMemoryCache } from '@apollo/client'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { render } from 'vitest-browser-react'
 
 import type { AppStore } from '#src/app/store/store'
@@ -11,6 +11,8 @@ type RenderInDashboardOptions = {
   store: AppStore
   client?: ApolloClient<object>
   url?: string
+  // Drawn by the plot route, where a link relative to the view resolves.
+  plotView?: ReactNode
 }
 
 // The views never draw here, so their code is left out rather than loaded.
@@ -27,14 +29,26 @@ export async function renderInDashboard(
       link: ApolloLink.empty(),
     }),
     url = '/proposal/6996/table',
+    plotView,
   }: RenderInDashboardOptions
 ) {
+  const children = viewRoutes.map((route) =>
+    route.path === 'plots/:kind' ? { ...route, element: plotView } : route
+  )
   const router = createMemoryRouter(
     [
       {
         path: '/proposal/:proposal_number',
-        element: ui,
-        children: viewRoutes,
+        element:
+          plotView === undefined ? (
+            ui
+          ) : (
+            <>
+              {ui}
+              <Outlet />
+            </>
+          ),
+        children,
       },
     ],
     { initialEntries: [url] }
