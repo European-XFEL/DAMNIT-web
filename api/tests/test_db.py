@@ -41,12 +41,8 @@ CREATE TABLE runs (
 def _make_damnit_db(proposal_root: Path):
     damnit_dir = proposal_root / DAMNIT_PATH
     damnit_dir.mkdir(parents=True)
-    conn = sqlite3.connect(str(damnit_dir / "runs.sqlite"))
-    try:
+    with closing(sqlite3.connect(damnit_dir / "runs.sqlite")) as conn, conn:
         conn.executescript(RUNS_SCHEMA)
-        conn.commit()
-    finally:
-        conn.close()
 
     return str(proposal_root)
 

@@ -97,7 +97,11 @@ def _fresh_app_db(tmp_path, monkeypatch):
     from damnit_api.shared.settings import settings
 
     db_path = tmp_path / "dw_api.sqlite"
-    SQLModel.metadata.create_all(create_engine(f"sqlite:///{db_path}"))
+    engine = create_engine(f"sqlite:///{db_path}")
+    try:
+        SQLModel.metadata.create_all(engine)
+    finally:
+        engine.dispose()
     monkeypatch.setattr(settings, "db_path", db_path)
 
 

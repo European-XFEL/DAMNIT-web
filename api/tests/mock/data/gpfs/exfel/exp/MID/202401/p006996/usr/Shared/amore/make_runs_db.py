@@ -23,6 +23,7 @@ uv run python \
 
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -65,85 +66,85 @@ def main():
     }
 
     OUT.unlink(missing_ok=True)
-    raw = sqlite3.connect(RAW)
-    out = sqlite3.connect(OUT)
+    with closing(sqlite3.connect(RAW)) as raw, closing(sqlite3.connect(OUT)) as out:
+        for (sql,) in raw.execute(
+            "SELECT sql FROM sqlite_master"
+            " WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'"
+        ):
+            out.execute(sql)
 
-    for (sql,) in raw.execute(
-        "SELECT sql FROM sqlite_master"
-        " WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'"
-    ):
-        out.execute(sql)
-
-    out.executemany(
-        "INSERT INTO metameta VALUES (?, ?)",
-        (
-            row
-            for row in raw.execute("SELECT key, value FROM metameta")
-            if row[0] in METAMETA_KEEP
-        ),
-    )
-
-    out.executemany(
-        "INSERT INTO variables VALUES (?, ?, ?, ?, ?)",
-        (
-            (demo_name, *row)
-            for demo_name, raw_name in raw_names.items()
-            for row in raw.execute(
-                "SELECT type, title, description, attributes"
-                " FROM variables WHERE name = ?",
-                (raw_name,),
-            )
-        ),
-    )
-
-    out.executemany(
-        "INSERT INTO run_info VALUES (?, ?, ?, ?)",
-        (
-            (PROPOSAL, run_map[run], start_time, added_at)
-            for run, start_time, added_at in raw.execute(
-                f"SELECT run, start_time, added_at FROM run_info"  # noqa: S608
-                f" WHERE proposal = ? AND run IN ({','.join('?' * len(run_map))})",
-                (PROPOSAL, *run_map),
-            )
-        ),
-    )
-
-    for demo_name, raw_name in raw_names.items():
         out.executemany(
-            "INSERT INTO run_variables VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO metameta VALUES (?, ?)",
             (
-                (PROPOSAL, run_map[run], demo_name, *rest)
-                for run, *rest in raw.execute(
-                    f"SELECT run, version, value, timestamp, max_diff, provenance,"  # noqa: S608
-                    f" summary_type, summary_method, attributes FROM run_variables"
-                    f" WHERE proposal = ? AND name = ?"
-                    f" AND run IN ({','.join('?' * len(run_map))})",
-                    (PROPOSAL, raw_name, *run_map),
+                row
+                for row in raw.execute("SELECT key, value FROM metameta")
+                if row[0] in METAMETA_KEEP
+            ),
+        )
+
+        out.executemany(
+            "INSERT INTO variables VALUES (?, ?, ?, ?, ?)",
+            (
+                (demo_name, *row)
+                for demo_name, raw_name in raw_names.items()
+                for row in raw.execute(
+                    "SELECT type, title, description, attributes"
+                    " FROM variables WHERE name = ?",
+                    (raw_name,),
                 )
             ),
         )
 
-    out.executemany(
-        "INSERT INTO time_comments VALUES (?, ?)",
-        raw.execute("SELECT timestamp, comment FROM time_comments"),
-    )
-
-    for tag in meta["tags"].values():
-        out.execute(
-            "INSERT INTO tags (id, name) VALUES (?, ?)", (tag["id"], tag["name"])
-        )
         out.executemany(
-            "INSERT INTO variable_tags VALUES (?, ?)",
-            ((name, tag["id"]) for name in tag["variables"]),
+            "INSERT INTO run_info VALUES (?, ?, ?, ?)",
+            (
+                (PROPOSAL, run_map[run], start_time, added_at)
+                for run, start_time, added_at in raw.execute(
+                    f"SELECT run, start_time, added_at FROM run_info"  # noqa: S608
+                    f" WHERE proposal = ? AND run IN ({','.join('?' * len(run_map))})",
+                    (PROPOSAL, *run_map),
+                )
+            ),
         )
 
-    out.commit()
+        for demo_name, raw_name in raw_names.items():
+            out.executemany(
+                "INSERT INTO run_variables VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    (PROPOSAL, run_map[run], demo_name, *rest)
+                    for run, *rest in raw.execute(
+                        f"SELECT run, version, value, timestamp, max_diff, provenance,"  # noqa: S608
+                        f" summary_type, summary_method, attributes FROM run_variables"
+                        f" WHERE proposal = ? AND name = ?"
+                        f" AND run IN ({','.join('?' * len(run_map))})",
+                        (PROPOSAL, raw_name, *run_map),
+                    )
+                ),
+            )
 
-    counts = {
-        table: out.execute(f"SELECT count(*) FROM {table}").fetchone()[0]  # noqa: S608
-        for (table,) in out.execute("SELECT name FROM sqlite_master WHERE type='table'")
-    }
-    print(f"Created {OUT}: {counts}")
+        out.executemany(
+            "INSERT INTO time_comments VALUES (?, ?)",
+            raw.execute("SELECT timestamp, comment FROM time_comments"),
+        )
+
+        for tag in meta["tags"].values():
+            out.execute(
+                "INSERT INTO tags (id, name) VALUES (?, ?)", (tag["id"], tag["name"])
+            )
+            out.executemany(
+                "INSERT INTO variable_tags VALUES (?, ?)",
+                ((name, tag["id"]) for name in tag["variables"]),
+            )
+
+        out.commit()
+
+        counts = {
+            table: out.execute(f"SELECT count(*) FROM {table}").fetchone()[0]  # noqa: S608
+            for (table,) in out.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        print(f"Created {OUT}: {counts}")
 
 
 if __name__ == "__main__":

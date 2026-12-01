@@ -61,14 +61,11 @@ import select
 import sqlite3
 import sys
 import time
+from contextlib import closing
 
 db_path = sys.argv[1]
 writer_timeout = float(sys.argv[2])
 writer_interval = float(sys.argv[3])
-
-conn = sqlite3.connect(
-    db_path, timeout=writer_timeout, isolation_level=None,
-)
 
 commits = 0
 lock_errors = 0
@@ -76,22 +73,25 @@ other_errors = 0
 first_error = None
 longest_wait = 0.0
 
-while True:
-    start = time.perf_counter()
-    try:
-        conn.execute(f"PRAGMA user_version = {commits}")
-        commits += 1
-    except sqlite3.OperationalError as exc:
-        if "database is locked" in str(exc):
-            lock_errors += 1
-        else:
-            other_errors += 1
-            first_error = first_error or f"{type(exc).__name__}: {exc}"
-    longest_wait = max(longest_wait, time.perf_counter() - start)
+with closing(sqlite3.connect(
+    db_path, timeout=writer_timeout, isolation_level=None,
+)) as conn:
+    while True:
+        start = time.perf_counter()
+        try:
+            conn.execute(f"PRAGMA user_version = {commits}")
+            commits += 1
+        except sqlite3.OperationalError as exc:
+            if "database is locked" in str(exc):
+                lock_errors += 1
+            else:
+                other_errors += 1
+                first_error = first_error or f"{type(exc).__name__}: {exc}"
+        longest_wait = max(longest_wait, time.perf_counter() - start)
 
-    # The parent closes stdin to stop the writer, which also ends this wait.
-    if select.select([sys.stdin], [], [], writer_interval)[0]:
-        break
+        # The parent closes stdin to stop the writer, which also ends this wait.
+        if select.select([sys.stdin], [], [], writer_interval)[0]:
+            break
 
 sys.stdout.write(json.dumps({
     "commits": commits,
@@ -195,7 +195,7 @@ def stage_copy(damnit_dir, scratch_dir):
 
     # Some older sqlites lack tags/variable_tags. Create empty placeholders
     # so both branches exercise the same read path on this scratch copy.
-    with sqlite3.connect(dst) as conn:
+    with closing(sqlite3.connect(dst)) as conn, conn:
         conn.executescript(
             "CREATE TABLE IF NOT EXISTS tags ("
             "id INTEGER PRIMARY KEY, name TEXT);"
