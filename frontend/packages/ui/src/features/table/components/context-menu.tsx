@@ -56,6 +56,7 @@ function ContextMenu({
       }
     }
     window.addEventListener('keydown', handleKeyDown, { capture: true })
+
     return () =>
       window.removeEventListener('keydown', handleKeyDown, { capture: true })
   }, [isOpen, onOutsideClick])
