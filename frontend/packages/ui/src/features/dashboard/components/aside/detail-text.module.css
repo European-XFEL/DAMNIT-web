@@ -1,0 +1,40 @@
+.list {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 16px;
+
+  & dl {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+  }
+}
+
+/* A value sits beside its title while both fit on one line, and drops below
+   it otherwise. The browser measures, so no length decides it here. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  row-gap: 2px;
+  align-items: baseline;
+}
+
+.stackedRow {
+  display: grid;
+  gap: 4px;
+}
+
+/* Nine titles in ten fit on one line in this width. An indented block sets
+   --member-inset to its indent, so its values start level with the rest. */
+.title {
+  min-width: calc(rem(126px) - var(--member-inset, 0px));
+  overflow-wrap: anywhere;
+}
+
+.value {
+  flex: 1 1 max-content;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

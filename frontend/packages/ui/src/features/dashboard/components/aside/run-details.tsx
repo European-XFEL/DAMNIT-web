@@ -1,10 +1,8 @@
 import { useId } from 'react'
-import { Image, ScrollArea, Skeleton, Text, rem } from '@mantine/core'
+import { Image, ScrollArea, Skeleton, Text } from '@mantine/core'
 
 import CellErrorCard from '#src/components/feedback/cell-error-card'
-import SectionHeading, {
-  mutedC,
-} from '#src/components/headings/section-heading'
+import SectionHeading from '#src/components/headings/section-heading'
 import { DTYPES } from '#src/constants'
 import type { RunId } from '#src/data/table/table-data.types'
 import { toSparkline } from '#src/features/table/utils/cells'
@@ -16,14 +14,11 @@ import {
   type VariableGroupBlock,
 } from '#src/utils/variable-blocks'
 
+import { DataText, DetailList, DetailRow, MonoValue } from './detail-text'
 import classes from './run-details.module.css'
 import type { RunEntry } from './run-entries'
 import Sparkline from './sparkline'
 import { useRunEntries } from './use-run-entries'
-
-// One line box for the title and either kind of value, so every row keeps the
-// same rhythm whatever it holds.
-const LINE_HEIGHT = rem(22)
 
 type EntryValueProps = {
   entry: RunEntry
@@ -78,39 +73,6 @@ function EntryValue({ entry }: EntryValueProps) {
   }
 }
 
-type DataTextProps = {
-  children: string
-  muted?: boolean
-}
-
-// Italic when muted, as in the nav's placeholder: the app speaking, not the run.
-function DataText({ children, muted = false }: DataTextProps) {
-  return (
-    <Text
-      fz={FONT_SIZE_DATA}
-      lh={LINE_HEIGHT}
-      fs={muted ? 'italic' : undefined}
-      c={muted ? mutedC : undefined}
-    >
-      {children}
-    </Text>
-  )
-}
-
-type MonoValueProps = {
-  children: string
-}
-
-// A Source Code Pro glyph is a fifth wider than the sans, so mono sits one
-// step under the data size, as in the grid.
-function MonoValue({ children }: MonoValueProps) {
-  return (
-    <Text fz="xs" lh={LINE_HEIGHT} ff="monospace">
-      {children}
-    </Text>
-  )
-}
-
 // An image or a sparkline, or the skeleton standing in for one, needs the
 // panel's width, and sits under its title as it does with its variable open.
 function isStacked(entry: RunEntry) {
@@ -133,21 +95,9 @@ type EntryRowProps = {
 
 function EntryRow({ entry }: EntryRowProps) {
   return (
-    <div className={isStacked(entry) ? classes.stackedRow : classes.row}>
-      <Text
-        component="dt"
-        size="xs"
-        fw={500}
-        lh={LINE_HEIGHT}
-        c={mutedC}
-        className={classes.title}
-      >
-        {entry.columnTitle}
-      </Text>
-      <dd className={classes.value}>
-        <EntryValue entry={entry} />
-      </dd>
-    </div>
+    <DetailRow title={entry.columnTitle} stacked={isStacked(entry)}>
+      <EntryValue entry={entry} />
+    </DetailRow>
   )
 }
 
@@ -224,7 +174,7 @@ type EntryListProps = {
 
 function EntryList({ blocks }: EntryListProps) {
   return (
-    <div className={classes.list}>
+    <DetailList>
       {toSections(blocks).map((section) =>
         section.kind === 'group' ? (
           <GroupBlock key={blockKey(section.block)} block={section.block} />
@@ -236,7 +186,7 @@ function EntryList({ blocks }: EntryListProps) {
           </dl>
         )
       )}
-    </div>
+    </DetailList>
   )
 }
 
