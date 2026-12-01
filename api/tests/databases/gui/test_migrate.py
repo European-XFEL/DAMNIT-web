@@ -173,9 +173,7 @@ async def test_a_migration_that_breaks_a_foreign_key_is_rolled_back(
 
 
 @pytest.mark.asyncio
-async def test_a_start_with_nothing_to_migrate_ignores_a_bad_row_in_the_file(
-    tmp_path,
-):
+async def test_a_migration_ignores_a_bad_row_already_in_the_file(tmp_path, migrations):
     path = tmp_path / "gui.sqlite"
     await _migrate_file(path)
     # The sqlite3 CLI and module leave foreign keys off, as for a fix by hand.
@@ -186,8 +184,10 @@ async def test_a_start_with_nothing_to_migrate_ignores_a_bad_row_in_the_file(
             " VALUES ('abcdefgh', 6996, 'All runs', 'ghost', 1, '{}', 1)"
         )
 
+    (migrations / "versions" / "0002_rebuild.py").write_text(REBUILD_TABLE_VIEW)
     await _migrate_file(path)
 
+    assert _execute(path, "SELECT version_num FROM alembic_version") == [("0002",)]
     assert _execute(path, "SELECT created_by FROM table_view") == [("ghost",)]
 
 

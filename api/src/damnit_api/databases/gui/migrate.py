@@ -1,10 +1,10 @@
 """The migrations of `gui.sqlite`, run with Alembic."""
 
+from collections import Counter
 from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
-from alembic.runtime.migration import MigrationContext
 from sqlalchemy import Connection
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -36,10 +36,12 @@ def _upgrade(connection: Connection) -> None:
         # Takes the write lock before reading the version, so a second process
         # waits here and then finds every migration applied.
         connection.exec_driver_sql("BEGIN IMMEDIATE")
-        heads = _read_heads(connection)
+        violations = _foreign_key_violations(connection)
         _run_alembic(connection)
-        if _read_heads(connection) != heads:
-            _check_foreign_keys(connection)
+        new_violations = _foreign_key_violations(connection) - violations
+        if new_violations:
+            msg = f"migration broke foreign keys: {sorted(new_violations)}"
+            raise ForeignKeyError(msg)
     except BaseException:
         connection.rollback()
         raise
@@ -50,10 +52,6 @@ def _upgrade(connection: Connection) -> None:
         connection.exec_driver_sql(f"PRAGMA busy_timeout = {lock_wait_ms}")
 
 
-def _read_heads(connection: Connection) -> tuple[str, ...]:
-    return MigrationContext.configure(connection).get_current_heads()
-
-
 def _run_alembic(connection: Connection) -> None:
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS))
@@ -61,8 +59,7 @@ def _run_alembic(connection: Connection) -> None:
     command.upgrade(config, "head")
 
 
-def _check_foreign_keys(connection: Connection) -> None:
-    violations = connection.exec_driver_sql("PRAGMA foreign_key_check").all()
-    if violations:
-        msg = f"migration broke foreign keys: {violations}"
-        raise ForeignKeyError(msg)
+def _foreign_key_violations(connection: Connection) -> Counter[tuple[str, str]]:
+    # Counted by table and parent, not by row: a table rebuild renumbers rowids.
+    rows = connection.exec_driver_sql("PRAGMA foreign_key_check").all()
+    return Counter((table, parent) for table, _rowid, parent, _fkid in rows)
