@@ -24,10 +24,10 @@ def _upgrade(connection: Connection) -> None:
     # SQLite ignores this PRAGMA inside a transaction. With foreign keys on, a
     # table rebuild would delete every change row through ON DELETE CASCADE.
     connection.exec_driver_sql("PRAGMA foreign_keys = OFF")
-    # Takes the write lock before reading the version, so a second process
-    # waits here and then finds every migration applied.
-    connection.exec_driver_sql("BEGIN IMMEDIATE")
     try:
+        # Takes the write lock before reading the version, so a second process
+        # waits here and then finds every migration applied.
+        connection.exec_driver_sql("BEGIN IMMEDIATE")
         _run_alembic(connection)
         _check_foreign_keys(connection)
     except BaseException:
