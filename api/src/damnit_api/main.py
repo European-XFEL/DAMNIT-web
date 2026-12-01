@@ -59,8 +59,6 @@ def create_app():
     from .shared import gql
     from .shared.settings import settings
 
-    logger = get_logger("lifespan")
-
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         _logging.configure()
