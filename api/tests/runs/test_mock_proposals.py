@@ -8,6 +8,7 @@ the real `runs.sqlite` and extracted data through the `runs` package.
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from damnit.api import VariableData
 
 from ..conftest import NO_RUNS_DIR
 
@@ -214,6 +215,45 @@ async def test_a_dataarray_keeps_its_dimension_and_train_ids_through_damnit(
     assert array["coords"]["trainId"] == list(range(1_001_000, 1_001_100))
 
 
+async def test_an_array_with_no_names_is_plotted_against_its_index(local_client):
+    data = await post_query(local_client, extracted_data_query("trace"))
+
+    array = data["extracted_data"]
+    assert array["dims"] == ["index"]
+    assert array["coords"]["index"] == list(range(200))
+    assert len(array["data"]) == 200
+    assert array["attrs"]["shape"] == [200]
+
+
+async def test_an_explicit_preview_comes_back_in_place_of_the_value(local_client):
+    data = await post_query(local_client, extracted_data_query("frame_stack"))
+
+    # The value is a stack of 8 frames, which on its own has no preview
+    preview = data["extracted_data"]
+    assert preview["dtype"] == "array1d"
+    assert preview["dims"] == ["frame"]
+    assert preview["coords"]["frame"] == list(range(8))
+    assert len(preview["data"]) == 8
+
+
+async def test_a_mask_comes_back_as_integers(local_client):
+    data = await post_query(local_client, extracted_data_query("high_energy"))
+
+    mask = data["extracted_data"]
+    assert mask["dtype"] == "array1d"
+    assert {type(value) for value in mask["data"]} == {int}
+    assert set(mask["data"]) == {0, 1}
+
+
+async def test_a_matplotlib_figure_comes_back_as_a_png(local_client):
+    data = await post_query(local_client, extracted_data_query("trace_matplotlib"))
+
+    image = data["extracted_data"]
+    assert image["dtype"] == "image"
+    assert image["data"].startswith("data:image/png;base64,")
+    assert image["attrs"]["shape"] == [75, 100]
+
+
 async def test_a_narrow_heatmap_shrinks_only_its_long_axis_and_keeps_its_nan_rows(
     local_client,
 ):
@@ -265,6 +305,19 @@ async def test_an_array_over_the_size_limit_comes_back_with_no_data(
     assert image["extracted_data"]["dtype"] == "none"
     assert image["extracted_data"]["data"] is None
     assert array["extracted_data"]["dims"] == ["trainId"]
+
+
+async def test_a_dataset_comes_back_with_no_data_and_is_never_read(
+    previews_in_a_thread, local_client, mocker
+):
+    read = mocker.spy(VariableData, "read")
+
+    data = await post_query(local_client, extracted_data_query("beam_stats"))
+
+    preview = data["extracted_data"]
+    assert preview["dtype"] == "none"
+    assert preview["data"] is None
+    read.assert_not_called()
 
 
 @pytest.mark.parametrize("damnit_dir", [NO_RUNS_DIR], ids=["no runs"])
