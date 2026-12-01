@@ -72,7 +72,7 @@ def create_app():
             for bs in bootstraps:
                 tg.create_task(bs(settings))
 
-        gui_db = gui.create_engine(settings.gui_db_path)
+        gui_db = await gui.create_engine(settings.gui_db_path)
         await gui.migrate(gui_db)
 
         if settings.is_local:

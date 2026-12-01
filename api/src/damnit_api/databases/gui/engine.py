@@ -6,7 +6,7 @@ from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 
-def create_engine(path: Path) -> AsyncEngine:
+async def create_engine(path: Path) -> AsyncEngine:  # noqa: RUF029  # async first
     path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
     event.listen(engine.sync_engine, "connect", _enable_foreign_keys)

@@ -52,7 +52,7 @@ def upgrade():
 
 
 async def _migrate_file(path):
-    engine = gui.create_engine(path)
+    engine = await gui.create_engine(path)
     try:
         await gui.migrate(engine)
     finally:
@@ -190,7 +190,7 @@ async def test_a_start_with_nothing_to_migrate_ignores_a_bad_row_in_the_file(
 
 @pytest.mark.asyncio
 async def test_foreign_keys_are_on_after_a_migration(tmp_path):
-    engine = gui.create_engine(tmp_path / "gui.sqlite")
+    engine = await gui.create_engine(tmp_path / "gui.sqlite")
     await gui.migrate(engine)
 
     async with engine.connect() as connection:
