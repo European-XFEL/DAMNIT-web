@@ -145,10 +145,8 @@ def frame_stack(run, run_number: "meta#run_number"):
 # A train mask, which DAMNIT stores as HDF5 booleans. Not a 2-D mask: DAMNIT
 # 0.4.0 fails to draw the thumbnail of a 2-D bool array.
 @Variable(title="High energy")
-def high_energy(run, run_number: "meta#run_number"):
-    train_ids = 1_000_000 + 1000 * run_number + np.arange(100)
-    energy = 500 + 20 * noise(run_number + 100, 100)
-    return xr.DataArray(energy > 500, dims="trainId", coords={"trainId": train_ids})
+def high_energy(run, energy: "var#pulse_energy"):
+    return energy > 500
 
 
 # Per-train beam values, which the preview refuses without reading them
