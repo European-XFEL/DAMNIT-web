@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Stack } from '@mantine/core'
-import { useDidUpdate, useFocusReturn } from '@mantine/hooks'
+import { useCallbackRef, useDidUpdate, useFocusReturn } from '@mantine/hooks'
 import { ContextMenuPortal as MantineContextMenu } from 'mantine-contextmenu'
 
 import type { Point } from '#src/features/table/types/table.types'
@@ -42,6 +42,10 @@ function ContextMenu({
     }
   }, [isOpen])
 
+  // The parent passes a new onOutsideClick on every render, so the Escape
+  // listener reads it through a ref and subscribes only as the menu opens.
+  const close = useCallbackRef(onOutsideClick)
+
   // The grid binds Escape too, to clear the selection, and stops it there, so
   // the menu takes it first in the capture phase.
   useEffect(() => {
@@ -52,14 +56,14 @@ function ContextMenu({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation()
-        onOutsideClick()
+        close()
       }
     }
     window.addEventListener('keydown', handleKeyDown, { capture: true })
 
     return () =>
       window.removeEventListener('keydown', handleKeyDown, { capture: true })
-  }, [isOpen, onOutsideClick])
+  }, [isOpen, close])
 
   return (
     isOpen && (
