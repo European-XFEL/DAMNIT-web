@@ -21,14 +21,14 @@ export type ContextMenuProps = {
   onOutsideClick?: () => void
 }
 
-const ContextMenu = ({
+function ContextMenu({
   position,
   contents,
   isOpen = false,
   onOutsideClick = () => {
     return
   },
-}: ContextMenuProps) => {
+}: ContextMenuProps) {
   const returnFocus = useFocusReturn({
     opened: isOpen,
     shouldReturnFocus: false,
