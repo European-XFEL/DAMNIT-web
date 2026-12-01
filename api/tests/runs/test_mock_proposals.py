@@ -313,11 +313,14 @@ async def test_a_dataset_comes_back_with_no_data_and_is_never_read(
     read = mocker.spy(VariableData, "read")
 
     data = await post_query(local_client, extracted_data_query("beam_stats"))
+    await post_query(local_client, extracted_data_query("pulse_energy"))
 
     preview = data["extracted_data"]
     assert preview["dtype"] == "none"
     assert preview["data"] is None
-    read.assert_not_called()
+    # Reading the whole value is the cost, and the result looks the same with it.
+    # The array's read shows that the spy sees the reads.
+    assert [call.args[0].name for call in read.call_args_list] == ["pulse_energy"]
 
 
 @pytest.mark.parametrize("damnit_dir", [NO_RUNS_DIR], ids=["no runs"])
