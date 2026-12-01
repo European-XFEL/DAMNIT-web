@@ -5,6 +5,7 @@ import pytest
 import pytest_asyncio
 from asgi_lifespan import LifespanManager
 
+from damnit_api.databases import gui
 from damnit_api.graphql import subscriptions
 from damnit_api.graphql.metadata import fetch_metadata
 from damnit_api.runs.sqlite import (
@@ -98,6 +99,15 @@ def _fresh_app_db(tmp_path, monkeypatch):
     db_path = tmp_path / "dw_api.sqlite"
     SQLModel.metadata.create_all(create_engine(f"sqlite:///{db_path}"))
     monkeypatch.setattr(settings, "db_path", db_path)
+
+
+@pytest_asyncio.fixture
+async def gui_db(tmp_path):
+    """The engine of a freshly migrated `gui.sqlite`."""
+    engine = await gui.create_engine(tmp_path / "gui.sqlite")
+    await gui.migrate(engine)
+    yield engine
+    await engine.dispose()
 
 
 @pytest.fixture

@@ -189,12 +189,8 @@ async def test_a_start_with_nothing_to_migrate_ignores_a_bad_row_in_the_file(
 
 
 @pytest.mark.asyncio
-async def test_foreign_keys_are_on_after_a_migration(tmp_path):
-    engine = await gui.create_engine(tmp_path / "gui.sqlite")
-    await gui.migrate(engine)
-
-    async with engine.connect() as connection:
+async def test_foreign_keys_are_on_after_a_migration(gui_db):
+    async with gui_db.connect() as connection:
         result = await connection.exec_driver_sql("PRAGMA foreign_keys")
 
         assert result.scalar() == 1
-    await engine.dispose()
