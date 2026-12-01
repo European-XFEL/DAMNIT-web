@@ -51,14 +51,9 @@ def upgrade():
 """
 
 
-async def _migrate_file(path):
-    async with gui.open_engine(path):
-        pass
-
-
 def _migrate_after(barrier, path):
     barrier.wait()
-    asyncio.run(_migrate_file(path))
+    asyncio.run(gui.migrate(path))
 
 
 def _execute(path, sql):
@@ -117,11 +112,11 @@ def test_two_processes_on_a_fresh_file_apply_each_migration_once(tmp_path):
 @pytest.mark.asyncio
 async def test_a_rebuild_of_table_view_keeps_every_change_row(tmp_path, migrations):
     path = tmp_path / "gui.sqlite"
-    await _migrate_file(path)
+    await gui.migrate(path)
     _write_view_with_change(path)
 
     (migrations / "versions" / "0002_rebuild.py").write_text(REBUILD_TABLE_VIEW)
-    await _migrate_file(path)
+    await gui.migrate(path)
 
     assert _execute(path, "SELECT view_id, changed_by FROM table_view_change") == [
         ("abcdefgh", "jdoe")
@@ -133,11 +128,11 @@ async def test_a_rebuild_of_table_view_keeps_the_layout_json_check(
     tmp_path, migrations
 ):
     path = tmp_path / "gui.sqlite"
-    await _migrate_file(path)
+    await gui.migrate(path)
     _write_view_with_change(path)
 
     (migrations / "versions" / "0002_rebuild.py").write_text(REBUILD_TABLE_VIEW)
-    await _migrate_file(path)
+    await gui.migrate(path)
 
     with pytest.raises(sqlite3.IntegrityError, match="layout_is_json"):
         _execute(path, "UPDATE table_view SET layout = 'not json'")
@@ -146,10 +141,10 @@ async def test_a_rebuild_of_table_view_keeps_the_layout_json_check(
 @pytest.mark.asyncio
 async def test_a_rebuild_keeps_every_foreign_key_action(tmp_path, migrations):
     path = tmp_path / "gui.sqlite"
-    await _migrate_file(path)
+    await gui.migrate(path)
 
     (migrations / "versions" / "0002_rebuild.py").write_text(REBUILD_BOTH_VIEW_TABLES)
-    await _migrate_file(path)
+    await gui.migrate(path)
 
     actions = {
         (table, row[3], row[5], row[6])
@@ -168,12 +163,12 @@ async def test_a_migration_that_breaks_a_foreign_key_is_rolled_back(
     tmp_path, migrations
 ):
     path = tmp_path / "gui.sqlite"
-    await _migrate_file(path)
+    await gui.migrate(path)
     _write_view_with_change(path)
 
     (migrations / "versions" / "0002_delete_users.py").write_text(DELETE_USERS)
     with pytest.raises(ForeignKeyError, match="migration broke foreign keys"):
-        await _migrate_file(path)
+        await gui.migrate(path)
 
     assert _execute(path, "SELECT version_num FROM alembic_version") == [("0001",)]
     assert _execute(path, "SELECT username FROM user") == [("jdoe",)]
@@ -183,7 +178,7 @@ async def test_a_migration_that_breaks_a_foreign_key_is_rolled_back(
 @pytest.mark.asyncio
 async def test_a_migration_ignores_a_bad_row_already_in_the_file(tmp_path, migrations):
     path = tmp_path / "gui.sqlite"
-    await _migrate_file(path)
+    await gui.migrate(path)
     # The sqlite3 CLI and module leave foreign keys off, as for a fix by hand.
     with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute(
@@ -193,7 +188,7 @@ async def test_a_migration_ignores_a_bad_row_already_in_the_file(tmp_path, migra
         )
 
     (migrations / "versions" / "0002_rebuild.py").write_text(REBUILD_TABLE_VIEW)
-    await _migrate_file(path)
+    await gui.migrate(path)
 
     assert _execute(path, "SELECT version_num FROM alembic_version") == [("0002",)]
     assert _execute(path, "SELECT created_by FROM table_view") == [("ghost",)]

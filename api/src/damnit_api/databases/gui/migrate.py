@@ -8,32 +8,35 @@ from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import Connection
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import create_async_engine
 
 MIGRATIONS = Path(__file__).parent / "migrations"
 
 # A second process that starts during a slow migration waits for it, not fails.
 # Request connections keep sqlite3's 5 s.
-_MIGRATION_LOCK_WAIT_MS = 60_000
+_MIGRATION_LOCK_WAIT = 60  # s
 
 
 class ForeignKeyError(RuntimeError):
     pass
 
 
-async def migrate(engine: AsyncEngine) -> None:
-    """Bring the file up to the newest migration, creating it if needed."""
-    async with engine.connect() as connection:
-        await connection.run_sync(_upgrade)
+async def migrate(path: Path) -> None:
+    """Bring the file at `path` up to the newest migration, creating it if needed."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Not the request engine: its foreign keys are on, and then a table rebuild
+    # would delete every change row through ON DELETE CASCADE.
+    engine = create_async_engine(
+        f"sqlite+aiosqlite:///{path}", connect_args={"timeout": _MIGRATION_LOCK_WAIT}
+    )
+    try:
+        async with engine.connect() as connection:
+            await connection.run_sync(_upgrade)
+    finally:
+        await engine.dispose()
 
 
 def _upgrade(connection: Connection) -> None:
-    # SQLite ignores this PRAGMA inside a transaction. With foreign keys on, a
-    # table rebuild would delete every change row through ON DELETE CASCADE.
-    connection.exec_driver_sql("PRAGMA foreign_keys = OFF")
-
-    lock_wait_ms = connection.exec_driver_sql("PRAGMA busy_timeout").scalar()
-    connection.exec_driver_sql(f"PRAGMA busy_timeout = {_MIGRATION_LOCK_WAIT_MS}")
     try:
         # Takes the write lock before reading the version, so a second process
         # waits here and then finds every migration applied.
@@ -44,9 +47,6 @@ def _upgrade(connection: Connection) -> None:
         raise
     else:
         connection.commit()
-    finally:
-        connection.exec_driver_sql("PRAGMA foreign_keys = ON")
-        connection.exec_driver_sql(f"PRAGMA busy_timeout = {lock_wait_ms}")
 
 
 def _run_migrations(connection: Connection) -> None:

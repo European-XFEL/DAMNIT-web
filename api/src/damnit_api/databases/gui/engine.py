@@ -13,16 +13,15 @@ from .migrate import migrate
 @asynccontextmanager
 async def open_engine(path: Path) -> AsyncIterator[AsyncEngine]:
     """The engine of the migrated file at `path`, disposed of on exit."""
+    await migrate(path)
     engine = await create_engine(path)
     try:
-        await migrate(engine)
         yield engine
     finally:
         await engine.dispose()
 
 
 async def create_engine(path: Path) -> AsyncEngine:  # noqa: RUF029  # async first
-    path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
     event.listen(engine.sync_engine, "connect", _enable_foreign_keys)
 
