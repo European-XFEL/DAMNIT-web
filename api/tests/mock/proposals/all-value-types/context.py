@@ -37,6 +37,12 @@ def beam_on(run, run_number: "meta#run_number"):
     return run_number != 3
 
 
+# A numpy boolean, as a comparison of numpy values gives, beside beam_on's bool
+@Variable(title="Shutter open", tags="Beam")
+def shutter_open(run, run_number: "meta#run_number"):
+    return np.int64(run_number) % 2 == 1
+
+
 @Variable(title="Amplitude", tags="Analysis")
 def amplitude(run, run_number: "meta#run_number"):
     real, imag = noise(run_number, 2)

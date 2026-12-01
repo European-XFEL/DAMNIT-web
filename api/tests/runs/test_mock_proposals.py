@@ -133,6 +133,7 @@ async def test_each_type_of_value_arrives_with_its_dtype(local_client):
         "sample_y.position": "number",
         "sample_name": "string",
         "beam_on": "number",
+        "shutter_open": "number",
         "amplitude": "string",
         "trace": "array1d",
         "pulse_energy": "array1d",
@@ -177,7 +178,7 @@ async def test_tags_come_from_the_context_file(local_client):
     variables_by_tag = {name: sorted(tag["variables"]) for name, tag in tags.items()}
     assert variables_by_tag == {
         "Analysis": ["amplitude", "fit", "trace_matplotlib", "trace_plotly"],
-        "Beam": ["attenuator", "beam_on", "transmission"],
+        "Beam": ["attenuator", "beam_on", "shutter_open", "transmission"],
         "Detector": ["detector_image", "frame_stack", "narrow_heatmap"],
         "Run details": ["n_trains", "sample_name"],
         "Sample": ["sample_x.position", "sample_y.position"],
@@ -243,6 +244,14 @@ async def test_a_mask_comes_back_as_integers(local_client):
     assert mask["dtype"] == "array1d"
     assert {type(value) for value in mask["data"]} == {int}
     assert set(mask["data"]) == {0, 1}
+
+
+async def test_a_numpy_boolean_comes_back_as_a_boolean(local_client):
+    data = await post_query(local_client, extracted_data_query("shutter_open"))
+
+    preview = data["extracted_data"]
+    assert preview["dtype"] == "boolean"
+    assert preview["data"] is True
 
 
 async def test_a_matplotlib_figure_comes_back_as_a_png(local_client):

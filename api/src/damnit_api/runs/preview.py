@@ -148,7 +148,7 @@ def get_damnit_type(data, *, type_hint=None):  # noqa: C901
             if np.isscalar(data):
                 if isinstance(data, str):
                     return DamnitType.STRING
-                if isinstance(data, bool):
+                if isinstance(data, bool | np.bool_):
                     return DamnitType.BOOLEAN
                 if isinstance(data, int | float | np.integer | np.floating):
                     return DamnitType.NUMBER

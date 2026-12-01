@@ -33,6 +33,7 @@ scalars = {
     "a string": ExtractedData(value="foo", dtype=DamnitType.STRING),
     "an int": ExtractedData(value=1234, dtype=DamnitType.NUMBER),
     "a bool": ExtractedData(value=False, dtype=DamnitType.BOOLEAN),
+    "a numpy bool": ExtractedData(value=np.bool_(True), dtype=DamnitType.BOOLEAN),
 }
 images = {
     "an image-typed array": ExtractedData(
