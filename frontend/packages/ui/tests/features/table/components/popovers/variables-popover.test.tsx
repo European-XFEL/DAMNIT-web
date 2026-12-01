@@ -278,7 +278,7 @@ describe('dragging a column', () => {
         'n_trains',
         'scan_type',
       ])
-    expect(store.getState().table.lastFlash?.columns).toEqual(['n_trains'])
+    expect(store.getState().table.view.lastFlash?.columns).toEqual(['n_trains'])
   })
 
   test('a member cannot be dragged out of the group it belongs to', async () => {

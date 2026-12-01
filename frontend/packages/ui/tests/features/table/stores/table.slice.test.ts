@@ -21,7 +21,7 @@ describe('runSelected', () => {
       runSelected({ proposal: '900485', run: 5 })
     )
     expect(state.rowSelection).toEqual({ '900485:5': true })
-    expect(state.activeVariable).toBeNull()
+    expect(state.view.activeVariable).toBeNull()
   })
 
   // The proposal disambiguates a run number that collides across proposals, so
@@ -44,7 +44,7 @@ describe('runSelected', () => {
       cellActivated({ proposal: '900485', run: 5, variable: 'motor' })
     )
     state = reducer(state, runSelected({ proposal: '900485', run: 5 }))
-    expect(state.activeVariable).toBeNull()
+    expect(state.view.activeVariable).toBeNull()
   })
 
   // Referential stability is the contract: glide is handed a selection rebuilt
@@ -67,7 +67,7 @@ describe('runDeselected', () => {
     )
     state = reducer(state, runDeselected())
     expect(state.rowSelection).toEqual({})
-    expect(state.activeVariable).toBeNull()
+    expect(state.view.activeVariable).toBeNull()
   })
 })
 
@@ -78,7 +78,7 @@ describe('cellActivated', () => {
       cellActivated({ proposal: '900485', run: 5, variable: 'motor' })
     )
     expect(state.rowSelection).toEqual({ '900485:5': true })
-    expect(state.activeVariable).toBe('motor')
+    expect(state.view.activeVariable).toBe('motor')
   })
 })
 
@@ -110,7 +110,7 @@ describe('columnMoved', () => {
       })
     )
     expect(state.columnOrder).toEqual(['b', 'a', 'c'])
-    expect(state.lastFlash).toEqual({
+    expect(state.view.lastFlash).toEqual({
       columns: ['b'],
       groups: [],
       at: expect.any(Number),
@@ -140,7 +140,7 @@ describe('columnMoved', () => {
       })
     )
 
-    expect(state.movedSinceReset).toEqual({
+    expect(state.view.movedSinceReset).toEqual({
       columns: ['b', 'g.x', 'g.y'],
       groups: ['g'],
     })
@@ -166,18 +166,18 @@ describe('columnOrderReset', () => {
 
     state = reducer(state, columnOrderReset())
     expect(state.columnOrder).toEqual([])
-    expect(state.lastFlash).toEqual({
+    expect(state.view.lastFlash).toEqual({
       columns: ['b', 'g.x', 'g.y'],
       groups: ['g'],
       at: expect.any(Number),
     })
-    expect(state.movedSinceReset).toEqual({ columns: [], groups: [] })
+    expect(state.view.movedSinceReset).toEqual({ columns: [], groups: [] })
   })
 
   test('a reset with nothing moved stamps nothing', () => {
     const state = reducer(undefined, columnOrderReset())
 
-    expect(state.lastFlash).toBeNull()
+    expect(state.view.lastFlash).toBeNull()
   })
 })
 
@@ -196,7 +196,7 @@ describe('columnsFitted', () => {
       columnsFitted({ columns: ['g.x', 'g.y'], groups: ['g'] })
     )
 
-    expect(state.lastFlash).toEqual({
+    expect(state.view.lastFlash).toEqual({
       columns: ['g.x', 'g.y'],
       groups: ['g'],
       at: expect.any(Number),
@@ -213,7 +213,7 @@ describe('columnsFitted', () => {
     )
     state = reducer(state, columnsFitted({ columns: [], groups: [] }))
 
-    expect(state.lastFlash).toMatchObject({ columns: ['b'], groups: [] })
+    expect(state.view.lastFlash).toMatchObject({ columns: ['b'], groups: [] })
   })
 })
 
@@ -228,7 +228,7 @@ describe('columnWidthsReset', () => {
     let state = reducer(undefined, columnResized({ variable: 'a', width: 240 }))
     state = reducer(state, columnWidthsReset({ columns: ['a'], groups: [] }))
 
-    expect(state.lastFlash).toEqual({
+    expect(state.view.lastFlash).toEqual({
       columns: ['a'],
       groups: [],
       at: expect.any(Number),
@@ -245,7 +245,7 @@ describe('columnWidthsReset', () => {
     )
     state = reducer(state, columnWidthsReset({ columns: [], groups: [] }))
 
-    expect(state.lastFlash).toMatchObject({ columns: ['b'], groups: [] })
+    expect(state.view.lastFlash).toMatchObject({ columns: ['b'], groups: [] })
   })
 })
 

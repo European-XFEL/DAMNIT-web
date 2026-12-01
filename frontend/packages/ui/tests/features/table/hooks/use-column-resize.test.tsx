@@ -90,7 +90,7 @@ test('a drag changes a width without flashing it', async () => {
     result.current.onColumnResizeEnd()
   })
 
-  expect(store.getState().table.lastFlash).toBeNull()
+  expect(store.getState().table.view.lastFlash).toBeNull()
 })
 
 test('a double-click fit writes its width with no drag behind it', async () => {
@@ -112,7 +112,7 @@ test('a double-click fit changes a width without flashing it', async () => {
     result.current.onColumnResize(column('xgm_intensity'), 133)
   })
 
-  expect(store.getState().table.lastFlash).toBeNull()
+  expect(store.getState().table.view.lastFlash).toBeNull()
 })
 
 test('a fit after a drag is not mistaken for the finished drag', async () => {
@@ -162,7 +162,7 @@ test('fitting every column flashes only the columns whose width changed', async 
     result.current.fitAllColumns()
   })
 
-  expect(store.getState().table.lastFlash).toMatchObject({
+  expect(store.getState().table.view.lastFlash).toMatchObject({
     columns: ['xgm_intensity', 'xgm_energy'],
     groups: ['XGM'],
   })
@@ -199,7 +199,7 @@ test('resetting widths flashes the columns that were not at the default', async 
     result.current.resetColumnWidths()
   })
 
-  expect(store.getState().table.lastFlash).toMatchObject({
+  expect(store.getState().table.view.lastFlash).toMatchObject({
     columns: ['xgm_intensity'],
     groups: [],
   })

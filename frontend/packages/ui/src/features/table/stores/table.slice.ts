@@ -23,23 +23,36 @@ type TanstackState = {
 
 type ColumnFlash = ChangedColumns & { at: number }
 
-// What TanStack has no name for. `tagSelection` filters columns by a facet,
-// which its row-filtering columnFilters cannot express; scroll and the grid
-// selection only mean anything mid-session, which its state slices deliberately
-// exclude.
-type TableViewState = {
+// What only means anything mid-session, which TanStack's state slices
+// deliberately exclude.
+type ViewState = {
   activeVariable: string | null
   selectedColumns: string[]
   selectedCells: SelectedCells | null
   lastFlash: ColumnFlash | null
   movedSinceReset: ChangedColumns
-  tagSelection: Record<string, boolean>
-  view: {
-    scroll: Scroll
-  }
+  scroll: Scroll
 }
 
-type TableState = TanstackState & TableViewState
+type TableState = TanstackState & {
+  tagSelection: Record<string, boolean>
+  view: ViewState
+}
+
+const initialView: ViewState = {
+  // Which variable the aside is drilled into; null shows every one of them.
+  activeVariable: null,
+  // The grid's column and cell selection, kept here rather than in the grid so
+  // it survives the table unmounting. Held by variable and runKey.
+  selectedColumns: [],
+  selectedCells: null,
+  // What the last drop, fit or reset changed and when, on performance.now()'s
+  // clock.
+  lastFlash: null,
+  // Every drop since the order was last reset, which is what a reset moves back.
+  movedSinceReset: { columns: [], groups: [] },
+  scroll: { x: 0, y: 0 },
+}
 
 const initialState: TableState = {
   // Only the user's own choices. An untouched column's default comes from the
@@ -55,27 +68,17 @@ const initialState: TableState = {
   columnSizing: {},
   // Keyed by runKey, so the selection survives the rows moving under it.
   rowSelection: {},
-  // Which variable the aside is drilled into; null shows every one of them.
-  activeVariable: null,
-  // The grid's column and cell selection, kept here rather than in the grid so
-  // it survives the table unmounting while another view is open. Held by
-  // variable and runKey, like rowSelection.
-  selectedColumns: [],
-  selectedCells: null,
-  // What the last drop, fit or reset changed and when, on performance.now()'s
-  // clock. Only the grid's flash reads it, so it means nothing past the session.
-  lastFlash: null,
-  // Every drop since the order was last reset, which is what a reset moves back.
-  movedSinceReset: { columns: [], groups: [] },
+  // Filters columns by a facet, which TanStack's row-filtering columnFilters
+  // cannot express.
   tagSelection: {},
-  view: { scroll: { x: 0, y: 0 } },
+  view: initialView,
 }
 
 // A click that changed nothing leaves the slot alone, so it cannot cut a flash
 // still fading.
 function stampFlash(state: TableState, flash: ColumnFlash) {
   if (flash.columns.length !== 0) {
-    state.lastFlash = flash
+    state.view.lastFlash = flash
   }
 }
 
@@ -96,20 +99,20 @@ const slice = createSlice({
   reducers: {
     runSelected: (state, action: PayloadAction<RunId>) => {
       selectRow(state, runKey(action.payload))
-      state.activeVariable = null
+      state.view.activeVariable = null
     },
     runDeselected: (state) => {
       if (!isEmpty(state.rowSelection)) {
         state.rowSelection = {}
       }
-      state.activeVariable = null
+      state.view.activeVariable = null
     },
     cellActivated: (
       state,
       action: PayloadAction<RunId & { variable: string }>
     ) => {
       selectRow(state, runKey(action.payload))
-      state.activeVariable = action.payload.variable
+      state.view.activeVariable = action.payload.variable
     },
     gridSelectionChanged: (
       state,
@@ -121,10 +124,10 @@ const slice = createSlice({
       const { columns, cells } = action.payload
       // Most changes are cell clicks, which leave the columns alone; see
       // selectRow for why an unchanged value isn't rewritten.
-      if (!isEqual(state.selectedColumns, columns)) {
-        state.selectedColumns = columns
+      if (!isEqual(state.view.selectedColumns, columns)) {
+        state.view.selectedColumns = columns
       }
-      state.selectedCells = cells
+      state.view.selectedCells = cells
     },
     setColumnVisibility: (
       state,
@@ -145,8 +148,8 @@ const slice = createSlice({
       ) => {
         const { order, moved, at } = action.payload
         state.columnOrder = order
-        state.lastFlash = { ...moved, at }
-        const since = state.movedSinceReset
+        state.view.lastFlash = { ...moved, at }
+        const since = state.view.movedSinceReset
         since.columns = union(since.columns, moved.columns)
         since.groups = union(since.groups, moved.groups)
       },
@@ -160,8 +163,11 @@ const slice = createSlice({
           return
         }
         state.columnOrder = []
-        state.lastFlash = { ...state.movedSinceReset, at: action.payload.at }
-        state.movedSinceReset = { columns: [], groups: [] }
+        state.view.lastFlash = {
+          ...state.view.movedSinceReset,
+          at: action.payload.at,
+        }
+        state.view.movedSinceReset = initialView.movedSinceReset
       },
       prepare: () => ({ payload: { at: performance.now() } }),
     },
