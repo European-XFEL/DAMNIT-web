@@ -6,7 +6,7 @@
 
     Code may not have been refactored to match this pattern yet.
 
-`damnit_api` is organised as vertical feature slices with port/adapter edges.
+`damnit_api` is organized as vertical feature slices with port/adapter edges.
 
 Vertical slices means that each capability owns a module containing everything from its HTTP/GraphQL surface down to its data access.
 
@@ -22,6 +22,8 @@ For more information, see [ADR-000](adr/000-vertical-slice-architecture.md).
 | `proposals/`                      | Proposal metadata and lookup            | Proposal models, MyMdC-backed metadata services, path locator                                                             | Planned | `metadata/`                                                               |
 | `auth/`                           | Authentication and authorisation        | OAuth flow, sessions, token store, `User`, permission classes, the membership policy                                      | Partial | Policy still in `metadata/services.py`                                    |
 | `contextfile/`                    | Context-file viewing                    | File reading, watching, its routes                                                                                        | Done    | As-is                                                                     |
+| `views/`                          | Saved views of every kind               | The views and their change log, the change mutation, one sub-package per kind's layout model: `table/`                    | Done    | As-is                                                                     |
+| `users/`                          | The people who change saved views       | Writing a person, or their newest name, inside the caller's transaction                                                   | Done    | As-is                                                                     |
 | `graphql/`                        | GraphQL transport only                  | Schema assembly, context, directives, controller binding - no resolvers, no domain logic                                  | Partial | Assembly still in `shared/gql.py`; resolvers still here                   |
 | `databases/`                      | The app's own DB files (infrastructure) | One subpackage per file with its engine, migrations, models: `views/` for `views.sqlite`, `proposals/` for `proposals.sqlite` | Partial | `views/` done; `proposals/` migrations, engine still in `_db/`            |
 | `mymdc/`                          | MyMdC client (infrastructure)           | Ports, clients, vendored models                                                                                           | Planned | `_mymdc/`                                                                 |
@@ -41,7 +43,7 @@ Where new code goes:
 ```mermaid
 flowchart LR
     root["<b>composition root</b> (main/state)<br/>may import everything; nothing imports it"]
-    slices["<b>slices</b>: runs, proposals, auth, contextfile, graphql (transport)<br/>no slice → slice imports, except via a slice's public interface"]
+    slices["<b>slices</b>: runs, proposals, auth, contextfile, views, users, graphql (transport)<br/>no slice → slice imports, except via a slice's public interface"]
     infra["<b>infrastructure</b>: databases, mymdc<br/>never import slices"]
     core["<b>core</b>: errors, types, converters<br/>imports nothing app-specific"]
 
