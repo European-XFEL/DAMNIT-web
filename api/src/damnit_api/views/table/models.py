@@ -17,7 +17,7 @@ class LayoutPatch(BaseModel):
     column_visibility: dict[str, bool | None] | None = None
     column_order: list[str] | None = None
     column_sizing: dict[str, ColumnWidth | None] | None = None
-    # The tags whose columns the table shows, each true; a null unchecks one.
+    # Not a list, which a merge patch replaces whole, so one tag can change alone.
     checked_tags: dict[str, Literal[True] | None] | None = None
 
     model_config = ConfigDict(alias_generator=to_camel, extra="forbid", strict=True)
