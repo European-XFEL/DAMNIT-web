@@ -68,6 +68,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - API certificate in `api/certs/cert.bundle` and `api/certs/cert.key`.
 - `UMAMI_WEBSITE_ID` and `UMAMI_HOST_URL` in `frontend/.env`.
 - On the test host, the frontend mounts `/var/log/webserver` and no longer `frontend/certs`.
+- Proposal details in `proposals.sqlite`, set by `DW_API_PROPOSALS_DB_PATH`, in place of `dw_api.sqlite` and `DW_API_DB_PATH`.
 
 ## [0.2.0] - 2026-01-22
 

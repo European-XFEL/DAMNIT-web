@@ -88,7 +88,7 @@ damnit_api/
 ├── mymdc/           # MyMdC port
 ├── databases/       # the API's own database files, one subpackage each:
 │   ├── views/       #   views.sqlite: saved views, Alembic migrations
-│   └── proposals/   #   dw_api.sqlite: engine/session/models
+│   └── proposals/   #   proposals.sqlite: engine/session/models
 │
 └── graphql/         # transport composition:
     ├── schema.py    #   assemble Query/Subscription from feature gql modules

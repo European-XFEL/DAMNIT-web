@@ -43,7 +43,8 @@ def _reset_bootstrap_globals():
     !!! warning
 
         Without it, later tests keep the first test's OIDC client and engine, so their
-        cassettes cannot replay alone and their own `settings.db_path` is ignored.
+        cassettes cannot replay alone and their own `settings.proposals_db_path` is
+        ignored.
     """
     import damnit_api._db
     import damnit_api._mymdc
@@ -85,24 +86,13 @@ def _fresh_views_db(tmp_path, monkeypatch):
 
 @pytest.fixture
 def _fresh_app_db(tmp_path, monkeypatch):
-    """Point the app at a fresh, empty application database.
+    """Point the app at a new proposals database, which it migrates at startup.
 
-    Keeps tests out of the repo's dev `dw_api.sqlite`. The schema step mirrors
-    `_db.bootstrap.init_db`, which runs only as a script.
+    Keeps tests out of the repo's dev `databases/proposals.sqlite`.
     """
-    from sqlalchemy import create_engine
-    from sqlmodel import SQLModel
-
-    from damnit_api.metadata import models  # noqa: F401 - registers the tables
     from damnit_api.shared.settings import settings
 
-    db_path = tmp_path / "dw_api.sqlite"
-    engine = create_engine(f"sqlite:///{db_path}")
-    try:
-        SQLModel.metadata.create_all(engine)
-    finally:
-        engine.dispose()
-    monkeypatch.setattr(settings, "db_path", db_path)
+    monkeypatch.setattr(settings, "proposals_db_path", tmp_path / "proposals.sqlite")
 
 
 @pytest_asyncio.fixture

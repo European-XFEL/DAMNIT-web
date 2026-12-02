@@ -71,6 +71,9 @@ type ProposalMeta {
   damnit_paths_searched: [String!]!
   proposal_read_only: Boolean!
   damnit_path_last_check: DateTime
+  embargo_ends_at: DateTime
+  open_data: Boolean!
+  details_read_at: DateTime
 }
 
 type Query {

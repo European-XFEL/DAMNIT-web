@@ -34,6 +34,10 @@ class ProposalMetaBase(SQLModel):
     proposal_read_only: bool = False
     damnit_path_last_check: datetime | None = None
 
+    embargo_ends_at: datetime | None = None
+    open_data: bool = False
+    details_read_at: datetime | None = None
+
     @computed_field
     def year_half(self) -> str | None:
         if self.start_date is None:

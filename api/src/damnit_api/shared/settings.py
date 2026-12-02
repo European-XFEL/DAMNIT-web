@@ -50,7 +50,9 @@ class Settings(BaseSettings):
 
     damnit_path: Path | None = None
 
-    db_path: Path = Path(__file__).parents[3] / "dw_api.sqlite"
+    proposals_db_path: Path = (
+        Path(__file__).parents[3] / "databases" / "proposals.sqlite"
+    )
 
     views_db_path: Path = Path(__file__).parents[3] / "databases" / "views.sqlite"
 
