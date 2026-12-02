@@ -1,4 +1,4 @@
-import type { RefObject } from 'react'
+import { useEffect, type PropsWithChildren, type RefObject } from 'react'
 import { renderHook } from 'vitest-browser-react'
 import { describe, expect, test } from 'vitest'
 import type { DataEditorRef } from '@glideapps/glide-data-grid'
@@ -6,7 +6,7 @@ import type { DataEditorRef } from '@glideapps/glide-data-grid'
 import { resetProposal } from '#src/app/store/actions'
 import type { Rectangle, Scroll } from '#src/features/table/types/table.types'
 import { useScrollToView } from '#src/features/table/hooks/use-scroll-to-view'
-import { setupStore } from '#src/app/store/store'
+import { setupStore, type AppStore } from '#src/app/store/store'
 import { withStore } from '#tests/support/render'
 
 // A ref whose first getBounds sets the baseline and whose second reports a
@@ -23,6 +23,21 @@ function refScrolledBy(delta: Scroll): RefObject<DataEditorRef> {
 
 const region = { x: 0, y: 0, width: 0, height: 0 } as Rectangle
 
+// Mirrors the app's ProposalWrapper, whose useEffect cleanup resets the store
+// when the proposal is left.
+function withProposal(store: AppStore) {
+  const StoreWrapper = withStore(store)
+  return function ProposalTree({ children }: PropsWithChildren) {
+    useEffect(() => {
+      return () => {
+        store.dispatch(resetProposal())
+      }
+    }, [])
+
+    return <StoreWrapper>{children}</StoreWrapper>
+  }
+}
+
 describe('useScrollToView', () => {
   test('keeps the scroll position when the table unmounts within a proposal', async () => {
     const store = setupStore()
@@ -38,7 +53,7 @@ describe('useScrollToView', () => {
       result.current.onVisibleRegionChanged(region)
     })
 
-    // Another view unmounts the Table but leaves the proposal (isActive) alive.
+    // Another view unmounts the Table but keeps the proposal
     await unmount()
 
     expect(store.getState().table.view.scroll).toEqual({ x: 0, y: 40 })
@@ -49,7 +64,7 @@ describe('useScrollToView', () => {
     const ref = refScrolledBy({ x: 0, y: 40 })
     const { result, act, unmount } = await renderHook(
       () => useScrollToView(ref),
-      { wrapper: withStore(store) }
+      { wrapper: withProposal(store) }
     )
 
     await act(() => {
@@ -57,10 +72,7 @@ describe('useScrollToView', () => {
       result.current.onVisibleRegionChanged(region)
     })
 
-    // Leaving the dashboard resets the slice before the child flush runs.
-    await act(() => {
-      store.dispatch(resetProposal())
-    })
+    // Leaving the proposal unmounts the wrapper, whose cleanup resets the store
     await unmount()
 
     expect(store.getState().table.view.scroll).toEqual({ x: 0, y: 0 })

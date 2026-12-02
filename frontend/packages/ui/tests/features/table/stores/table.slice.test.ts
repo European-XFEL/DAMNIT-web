@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import reducer, {
   cellActivated,
-  clearTagSelection,
+  clearCheckedTags,
   columnMoved,
   columnOrderReset,
   columnResized,
@@ -11,7 +11,7 @@ import reducer, {
   runDeselected,
   runSelected,
   setColumnVisibility,
-  setTagSelection,
+  setTagChecked,
 } from '#src/features/table/stores/table.slice'
 
 describe('runSelected', () => {
@@ -21,7 +21,7 @@ describe('runSelected', () => {
       runSelected({ proposal: '900485', run: 5 })
     )
     expect(state.rowSelection).toEqual({ '900485:5': true })
-    expect(state.activeVariable).toBeNull()
+    expect(state.view.activeVariable).toBeNull()
   })
 
   // The proposal disambiguates a run number that collides across proposals, so
@@ -44,7 +44,7 @@ describe('runSelected', () => {
       cellActivated({ proposal: '900485', run: 5, variable: 'motor' })
     )
     state = reducer(state, runSelected({ proposal: '900485', run: 5 }))
-    expect(state.activeVariable).toBeNull()
+    expect(state.view.activeVariable).toBeNull()
   })
 
   // Referential stability is the contract: glide is handed a selection rebuilt
@@ -67,7 +67,7 @@ describe('runDeselected', () => {
     )
     state = reducer(state, runDeselected())
     expect(state.rowSelection).toEqual({})
-    expect(state.activeVariable).toBeNull()
+    expect(state.view.activeVariable).toBeNull()
   })
 })
 
@@ -78,7 +78,7 @@ describe('cellActivated', () => {
       cellActivated({ proposal: '900485', run: 5, variable: 'motor' })
     )
     expect(state.rowSelection).toEqual({ '900485:5': true })
-    expect(state.activeVariable).toBe('motor')
+    expect(state.view.activeVariable).toBe('motor')
   })
 })
 
@@ -110,7 +110,7 @@ describe('columnMoved', () => {
       })
     )
     expect(state.columnOrder).toEqual(['b', 'a', 'c'])
-    expect(state.lastFlash).toEqual({
+    expect(state.view.lastFlash).toEqual({
       columns: ['b'],
       groups: [],
       at: expect.any(Number),
@@ -140,7 +140,7 @@ describe('columnMoved', () => {
       })
     )
 
-    expect(state.movedSinceReset).toEqual({
+    expect(state.view.movedSinceReset).toEqual({
       columns: ['b', 'g.x', 'g.y'],
       groups: ['g'],
     })
@@ -166,18 +166,18 @@ describe('columnOrderReset', () => {
 
     state = reducer(state, columnOrderReset())
     expect(state.columnOrder).toEqual([])
-    expect(state.lastFlash).toEqual({
+    expect(state.view.lastFlash).toEqual({
       columns: ['b', 'g.x', 'g.y'],
       groups: ['g'],
       at: expect.any(Number),
     })
-    expect(state.movedSinceReset).toEqual({ columns: [], groups: [] })
+    expect(state.view.movedSinceReset).toEqual({ columns: [], groups: [] })
   })
 
   test('a reset with nothing moved stamps nothing', () => {
     const state = reducer(undefined, columnOrderReset())
 
-    expect(state.lastFlash).toBeNull()
+    expect(state.view.lastFlash).toBeNull()
   })
 })
 
@@ -196,7 +196,7 @@ describe('columnsFitted', () => {
       columnsFitted({ columns: ['g.x', 'g.y'], groups: ['g'] })
     )
 
-    expect(state.lastFlash).toEqual({
+    expect(state.view.lastFlash).toEqual({
       columns: ['g.x', 'g.y'],
       groups: ['g'],
       at: expect.any(Number),
@@ -213,7 +213,7 @@ describe('columnsFitted', () => {
     )
     state = reducer(state, columnsFitted({ columns: [], groups: [] }))
 
-    expect(state.lastFlash).toMatchObject({ columns: ['b'], groups: [] })
+    expect(state.view.lastFlash).toMatchObject({ columns: ['b'], groups: [] })
   })
 })
 
@@ -228,7 +228,7 @@ describe('columnWidthsReset', () => {
     let state = reducer(undefined, columnResized({ variable: 'a', width: 240 }))
     state = reducer(state, columnWidthsReset({ columns: ['a'], groups: [] }))
 
-    expect(state.lastFlash).toEqual({
+    expect(state.view.lastFlash).toEqual({
       columns: ['a'],
       groups: [],
       at: expect.any(Number),
@@ -245,23 +245,48 @@ describe('columnWidthsReset', () => {
     )
     state = reducer(state, columnWidthsReset({ columns: [], groups: [] }))
 
-    expect(state.lastFlash).toMatchObject({ columns: ['b'], groups: [] })
+    expect(state.view.lastFlash).toMatchObject({ columns: ['b'], groups: [] })
   })
 })
 
-describe('setTagSelection', () => {
-  test('merges a selection without clobbering the others', () => {
-    let state = reducer(undefined, setTagSelection({ hot: true, cold: true }))
-    state = reducer(state, setTagSelection({ hot: false }))
-    expect(state.tagSelection.hot).toBe(false)
-    expect(state.tagSelection.cold).toBe(true)
+describe('setTagChecked', () => {
+  test('a check adds its tag and an uncheck drops it', () => {
+    let state = reducer(undefined, setTagChecked({ tag: 'hot', checked: true }))
+    state = reducer(state, setTagChecked({ tag: 'cold', checked: true }))
+    state = reducer(state, setTagChecked({ tag: 'cold', checked: false }))
+    expect(state.checkedTags).toEqual(['hot'])
+  })
+
+  test('keeps the list when a tag is already where it goes', () => {
+    const state = reducer(
+      undefined,
+      setTagChecked({ tag: 'hot', checked: true })
+    )
+    const before = state.checkedTags
+
+    // Check a tag that is already checked
+    expect(
+      reducer(state, setTagChecked({ tag: 'hot', checked: true })).checkedTags
+    ).toBe(before)
+
+    // Uncheck a tag that is not checked
+    expect(
+      reducer(state, setTagChecked({ tag: 'cold', checked: false })).checkedTags
+    ).toBe(before)
   })
 })
 
-describe('clearTagSelection', () => {
-  test('deselects every tag', () => {
-    let state = reducer(undefined, setTagSelection({ hot: true, cold: true }))
-    state = reducer(state, clearTagSelection())
-    expect(state.tagSelection).toEqual({})
+describe('clearCheckedTags', () => {
+  test('unchecks every tag', () => {
+    let state = reducer(undefined, setTagChecked({ tag: 'hot', checked: true }))
+    state = reducer(state, clearCheckedTags())
+    expect(state.checkedTags).toEqual([])
+  })
+
+  test('keeps the list when no tag is checked', () => {
+    const state = reducer(undefined, clearCheckedTags())
+    expect(reducer(state, clearCheckedTags()).checkedTags).toBe(
+      state.checkedTags
+    )
   })
 })

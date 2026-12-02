@@ -4,7 +4,7 @@ import { beforeEach, expect, test } from 'vitest'
 
 import { setupStore, type AppStore } from '#src/app/store/store'
 import { TagsPopover } from '#src/features/table/components/popovers/tags-popover'
-import { setTagSelection } from '#src/features/table/stores/table.slice'
+import { setTagChecked } from '#src/features/table/stores/table.slice'
 import { metadataClient } from '#tests/support/apollo'
 import { withProviders } from '#tests/support/render'
 
@@ -105,19 +105,18 @@ test('a search that matches nothing says so', async () => {
 })
 
 test('Clear all drops the tags the search is hiding too', async () => {
-  store.dispatch(
-    setTagSelection({ 'Beam properties': true, 'Run details': true })
-  )
+  store.dispatch(setTagChecked({ tag: 'Beam properties', checked: true }))
+  store.dispatch(setTagChecked({ tag: 'Run details', checked: true }))
   const screen = await openPopover()
 
-  // Narrow the list to one of the two selected tags
+  // Narrow the list to one of the two checked tags
   await screen.getByPlaceholder('Search tags').fill('run')
   await expect.poll(() => listedTags(screen)).toEqual(['Run details'])
 
-  // Clear the selection
+  // Uncheck every tag
   await screen.getByRole('button', { name: 'Clear all' }).click()
 
-  // With the search cleared, the tag it was hiding is unselected too
+  // With the search cleared, the tag it was hiding is unchecked too
   await screen.getByRole('button', { name: 'Clear search' }).click()
   await expect
     .element(

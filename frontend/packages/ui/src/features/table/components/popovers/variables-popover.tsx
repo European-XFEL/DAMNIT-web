@@ -35,7 +35,7 @@ import { useOpenRows } from '#src/features/table/hooks/use-open-rows'
 import {
   selectColumnOrder,
   selectColumnPinning,
-  selectTagSelection,
+  selectCheckedTags,
 } from '#src/features/table/stores/table.selectors'
 import {
   columnMoved,
@@ -85,12 +85,12 @@ type VariableDetailsProps = {
 }
 
 function VariableDetails({ tags }: VariableDetailsProps) {
-  const tagSelection = useAppSelector(selectTagSelection)
+  const checkedTags = useAppSelector(selectCheckedTags)
 
   const items = tags.map((tagName) => ({
     name: tagName,
     title: tagName,
-    selected: !!tagSelection?.[tagName],
+    selected: checkedTags.includes(tagName),
   }))
 
   const selectedCount = items.reduce(

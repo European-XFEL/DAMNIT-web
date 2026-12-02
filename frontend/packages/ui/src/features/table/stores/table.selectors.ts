@@ -13,7 +13,9 @@ export const selectColumnOrder = (state: RootState) => state.table.columnOrder
 
 export const selectColumnSizing = (state: RootState) => state.table.columnSizing
 
-export const selectLastFlash = (state: RootState) => state.table.lastFlash
+export const selectViewScroll = (state: RootState) => state.table.view.scroll
+
+export const selectLastFlash = (state: RootState) => state.table.view.lastFlash
 
 // ----------------------------------------------------------------------------
 // Selection
@@ -21,15 +23,15 @@ export const selectLastFlash = (state: RootState) => state.table.lastFlash
 export const selectRowSelection = (state: RootState) => state.table.rowSelection
 
 export const selectSelectedColumns = (state: RootState) =>
-  state.table.selectedColumns
+  state.table.view.selectedColumns
 
 export const selectSelectedCells = (state: RootState) =>
-  state.table.selectedCells
+  state.table.view.selectedCells
 
 export const selectActiveVariable = (state: RootState) =>
-  state.table.activeVariable
+  state.table.view.activeVariable
 
 // ----------------------------------------------------------------------------
 // Tags
 
-export const selectTagSelection = (state: RootState) => state.table.tagSelection
+export const selectCheckedTags = (state: RootState) => state.table.checkedTags
