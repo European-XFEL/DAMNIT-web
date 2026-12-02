@@ -1,10 +1,19 @@
 import base64
 
+import h5py
 import numpy as np
+import pytest
 import xarray as xr
 
-from damnit_api.runs.preview import Loaded, encode, encode_coord
-from damnit_api.shared.const import DamnitType
+from damnit_api.runs.preview import (
+    Header,
+    Loaded,
+    Unavailable,
+    encode,
+    encode_coord,
+    read_header,
+)
+from damnit_api.shared.const import DamnitType, PreviewReason
 
 
 def test_a_coord_of_real_train_ids_decodes_to_the_same_ids():
@@ -20,6 +29,54 @@ def test_a_date_coord_comes_back_as_iso_text():
     dates = np.array(["2026-01-01T09:00", "2026-01-01T09:10"], dtype="datetime64[s]")
 
     assert encode_coord(dates) == ["2026-01-01T09:00:00", "2026-01-01T09:10:00"]
+
+
+# -----------------------------------------------------------------------------
+# Headers of plain datasets, as DAMNIT writes an ndarray
+
+
+@pytest.fixture
+def run_file(tmp_path):
+    with h5py.File(tmp_path / "p1_r1.h5", "w") as file:
+        yield file
+
+
+def test_a_plain_array_squeezed_to_one_axis_is_typed_against_its_index(run_file):
+    run_file.create_dataset("trace/data", data=np.zeros((1, 500)))
+
+    header = read_header(run_file, "trace")
+
+    assert header == Header(DamnitType.ARRAY_1D, ["index"], [500])
+
+
+def test_a_float_array_of_three_channels_is_no_image(run_file):
+    run_file.create_dataset("rgb/data", data=np.zeros((8, 8, 3)))
+
+    header = read_header(run_file, "rgb")
+
+    assert header == Unavailable(PreviewReason.UNSUPPORTED)
+
+
+def test_an_array_of_text_has_no_preview(run_file):
+    run_file.create_dataset("labels/data", data=["low", "high"])
+
+    header = read_header(run_file, "labels")
+
+    assert header == Unavailable(PreviewReason.UNSUPPORTED)
+
+
+def test_a_dataarray_of_datetimes_has_no_preview(tmp_path):
+    path = tmp_path / "p1_r1.h5"
+    times = np.array(["2026-01-01T09:00", "2026-01-01T09:10"], dtype="M8[ns]")
+    xr.DataArray(times, dims="trainId").to_netcdf(
+        path, engine="h5netcdf", group="times"
+    )
+
+    with h5py.File(path, "a") as file:
+        file["times"].attrs["_damnit_objtype"] = "dataarray"
+        header = read_header(file, "times")
+
+    assert header == Unavailable(PreviewReason.UNSUPPORTED)
 
 
 # -----------------------------------------------------------------------------
