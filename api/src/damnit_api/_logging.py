@@ -66,7 +66,7 @@ def request_id_at_front(logger, method_name, event_dict):
 def configure(
     level: str | int | None = None,
     debug: bool | None = None,
-    add_call_site_parameters: bool = False,
+    add_call_site_parameters: bool = True,
 ) -> None:
     """
     Configures logging and sets up Uvicorn to use Structlog.

@@ -37,6 +37,12 @@ def beam_on(run, run_number: "meta#run_number"):
     return run_number != 3
 
 
+# A numpy boolean, as a comparison of numpy values gives, beside beam_on's bool
+@Variable(title="Shutter open", tags="Beam")
+def shutter_open(run, run_number: "meta#run_number"):
+    return np.int64(run_number) % 2 == 1
+
+
 @Variable(title="Amplitude", tags="Analysis")
 def amplitude(run, run_number: "meta#run_number"):
     real, imag = noise(run_number, 2)
@@ -66,6 +72,24 @@ def pulse_energy(run, run_number: "meta#run_number"):
     energy = 500 + 20 * noise(run_number + 100, 100)
 
     return xr.DataArray(energy, dims="trainId", coords={"trainId": train_ids})
+
+
+# Over the preview's 10,000 points, with a spike one point wide
+@Variable(title="Long trace")
+def long_trace(run, run_number: "meta#run_number"):
+    values = noise(run_number, 12_000).astype(np.float32)
+    values[3] = 50.0
+    return values
+
+
+# Under a twentieth as wide as it is tall, with NaN rows as between a detector's
+# modules. Smooth, since DAMNIT stores its thumbnail, and one of noise is 100 kB.
+@Variable(title="Narrow heatmap", tags="Detector")
+def narrow_heatmap(run, run_number: "meta#run_number"):
+    rows = np.sin(np.arange(1_200) / 50 + run_number)
+    heatmap = np.add.outer(rows, np.linspace(0, 1, 20)).astype(np.float32)
+    heatmap[400:440] = np.nan
+    return heatmap
 
 
 # A small figure: DAMNIT stores a figure as uncompressed RGBA pixels
@@ -108,6 +132,40 @@ def attenuator(run, run_number: "meta#run_number"):
 @Variable(title="Transmission", tags="Beam")
 def transmission(run, attenuator: "var#attenuator"):
     return attenuator * 0.9
+
+
+# -----------------------------------------------------------------------------
+# Previews
+
+
+# The preview cannot draw a stack of frames, so the value carries its own
+@Variable(title="Frame means", tags="Detector")
+def frame_stack(run, run_number: "meta#run_number"):
+    frames = noise(run_number, (8, 4, 5))
+    means = xr.DataArray(
+        frames.mean(axis=(1, 2)), dims="frame", coords={"frame": np.arange(8)}
+    )
+    return Cell(frames, preview=means)
+
+
+# DAMNIT stores a mask as HDF5 booleans. Not 2-D, since DAMNIT 0.4.0 fails to
+# draw the thumbnail of a 2-D bool array.
+@Variable(title="High energy")
+def high_energy(run, energy: "var#pulse_energy"):
+    return energy > 500
+
+
+# The preview refuses a Dataset without reading it
+@Variable(title="Beam stats")
+def beam_stats(run, run_number: "meta#run_number"):
+    train_ids = 1_000_000 + 1000 * run_number + np.arange(10)
+    return xr.Dataset(
+        {
+            "energy": ("trainId", noise(run_number, 10)),
+            "position": ("trainId", noise(run_number + 1, 10)),
+        },
+        coords={"trainId": train_ids},
+    )
 
 
 # -----------------------------------------------------------------------------

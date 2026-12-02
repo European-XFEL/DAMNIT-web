@@ -5,7 +5,10 @@ Each folder under `tests/mock/proposals/` is one mock proposal, built by
 the real `runs.sqlite` and extracted data through the `runs` package.
 """
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
+from damnit.api import VariableData
 
 from ..conftest import NO_RUNS_DIR
 
@@ -130,12 +133,18 @@ async def test_each_type_of_value_arrives_with_its_dtype(local_client):
         "sample_y.position": "number",
         "sample_name": "string",
         "beam_on": "number",
+        "shutter_open": "number",
         "amplitude": "string",
         "trace": "array1d",
         "pulse_energy": "array1d",
+        "long_trace": "array1d",
         "detector_image": "image",
+        "narrow_heatmap": "image",
         "trace_matplotlib": "image",
         "trace_plotly": "number",
+        "frame_stack": "array1d",
+        "high_energy": "array1d",
+        "beam_stats": "string",
     }
 
 
@@ -169,12 +178,15 @@ async def test_tags_come_from_the_context_file(local_client):
     variables_by_tag = {name: sorted(tag["variables"]) for name, tag in tags.items()}
     assert variables_by_tag == {
         "Analysis": ["amplitude", "fit", "trace_matplotlib", "trace_plotly"],
-        "Beam": ["attenuator", "beam_on", "transmission"],
-        "Detector": ["detector_image"],
+        "Beam": ["attenuator", "beam_on", "shutter_open", "transmission"],
+        "Detector": ["detector_image", "frame_stack", "narrow_heatmap"],
         "Run details": ["n_trains", "sample_name"],
         "Sample": ["sample_x.position", "sample_y.position"],
         "(Untagged)": [
             "added_at",
+            "beam_stats",
+            "high_energy",
+            "long_trace",
             "proposal",
             "pulse_energy",
             "run",
@@ -204,6 +216,76 @@ async def test_a_dataarray_keeps_its_dimension_and_train_ids_through_damnit(
     assert array["coords"]["trainId"] == list(range(1_001_000, 1_001_100))
 
 
+async def test_an_array_with_no_names_is_plotted_against_its_index(local_client):
+    data = await post_query(local_client, extracted_data_query("trace"))
+
+    array = data["extracted_data"]
+    assert array["dims"] == ["index"]
+    assert array["coords"]["index"] == list(range(200))
+    assert len(array["data"]) == 200
+    assert array["attrs"]["shape"] == [200]
+
+
+async def test_an_explicit_preview_comes_back_in_place_of_the_value(local_client):
+    data = await post_query(local_client, extracted_data_query("frame_stack"))
+
+    # The value is a stack of 8 frames, which on its own has no preview
+    preview = data["extracted_data"]
+    assert preview["dtype"] == "array1d"
+    assert preview["dims"] == ["frame"]
+    assert preview["coords"]["frame"] == list(range(8))
+    assert len(preview["data"]) == 8
+
+
+async def test_a_mask_comes_back_as_integers(local_client):
+    data = await post_query(local_client, extracted_data_query("high_energy"))
+
+    mask = data["extracted_data"]
+    assert mask["dtype"] == "array1d"
+    assert {type(value) for value in mask["data"]} == {int}
+    assert set(mask["data"]) == {0, 1}
+
+
+async def test_a_numpy_boolean_comes_back_as_a_boolean(local_client):
+    data = await post_query(local_client, extracted_data_query("shutter_open"))
+
+    preview = data["extracted_data"]
+    assert preview["dtype"] == "boolean"
+    assert preview["data"] is True
+
+
+async def test_a_matplotlib_figure_comes_back_as_a_png(local_client):
+    data = await post_query(local_client, extracted_data_query("trace_matplotlib"))
+
+    image = data["extracted_data"]
+    assert image["dtype"] == "image"
+    assert image["data"].startswith("data:image/png;base64,")
+    assert image["attrs"]["shape"] == [75, 100]
+
+
+async def test_a_narrow_heatmap_shrinks_only_its_long_axis_and_keeps_its_nan_rows(
+    local_client,
+):
+    data = await post_query(local_client, extracted_data_query("narrow_heatmap"))
+
+    heatmap = data["extracted_data"]
+    assert heatmap["dtype"] == "array2d"
+    assert heatmap["attrs"]["shape"] == [600, 20]
+    assert heatmap["data"][199][0] is not None
+    assert heatmap["data"][200] == [None] * 20
+    assert heatmap["data"][219] == [None] * 20
+    assert heatmap["data"][220][0] is not None
+
+
+async def test_a_long_trace_is_capped_and_keeps_its_spike(local_client):
+    data = await post_query(local_client, extracted_data_query("long_trace"))
+
+    trace = data["extracted_data"]
+    assert trace["dtype"] == "array1d"
+    assert len(trace["data"]) <= 10_000
+    assert max(trace["data"]) == pytest.approx(50.0)
+
+
 async def test_a_plotly_figure_preview_comes_back_with_no_data(local_client):
     data = await post_query(local_client, extracted_data_query("trace_plotly"))
 
@@ -212,8 +294,17 @@ async def test_a_plotly_figure_preview_comes_back_with_no_data(local_client):
     assert preview["data"] is None
 
 
+@pytest.fixture
+def previews_in_a_thread(monkeypatch):
+    """Read previews in a thread of this process, so a patch here reaches them."""
+    monkeypatch.setattr(
+        "damnit_api.runs.preview_pool.new_process_pool",
+        lambda: ThreadPoolExecutor(1),
+    )
+
+
 async def test_an_array_over_the_size_limit_comes_back_with_no_data(
-    local_client, monkeypatch
+    previews_in_a_thread, local_client, monkeypatch
 ):
     monkeypatch.setattr("damnit_api.runs.preview.PREVIEW_LIMIT_BYTES", 2000)
 
@@ -223,6 +314,22 @@ async def test_an_array_over_the_size_limit_comes_back_with_no_data(
     assert image["extracted_data"]["dtype"] == "none"
     assert image["extracted_data"]["data"] is None
     assert array["extracted_data"]["dims"] == ["trainId"]
+
+
+async def test_a_dataset_comes_back_with_no_data_and_is_never_read(
+    previews_in_a_thread, local_client, mocker
+):
+    read = mocker.spy(VariableData, "read")
+
+    data = await post_query(local_client, extracted_data_query("beam_stats"))
+    await post_query(local_client, extracted_data_query("pulse_energy"))
+
+    preview = data["extracted_data"]
+    assert preview["dtype"] == "none"
+    assert preview["data"] is None
+    # Reading the whole value is the cost, and the result looks the same with it.
+    # The array's read shows that the spy sees the reads.
+    assert [call.args[0].name for call in read.call_args_list] == ["pulse_energy"]
 
 
 @pytest.mark.parametrize("damnit_dir", [NO_RUNS_DIR], ids=["no runs"])

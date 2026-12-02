@@ -1,4 +1,6 @@
-import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from types import SimpleNamespace
 
 import h5py
 import numpy as np
@@ -7,10 +9,12 @@ import pytest_asyncio
 from damnit.backend.db import DamnitDB
 from sqlalchemy import text
 
+from damnit_api.runs.preview_pool import PreviewPool
 from damnit_api.runs.sqlite import (
     DAMNIT_PATH,
     DatabaseSessionManager,
     async_variables,
+    get_damnit_path,
     get_session,
 )
 from damnit_api.runs.types import DamnitRun
@@ -463,6 +467,9 @@ async def test_runs_query_with_an_empty_ids_list_returns_no_runs(
 # Reading guest proposals' runs
 
 
+GUEST_PROPOSAL = 888888
+
+
 @pytest_asyncio.fixture
 async def two_proposal_db(mocker, tmp_path, request):
     """A file holding two proposals that share a run number, wired via
@@ -474,7 +481,6 @@ async def two_proposal_db(mocker, tmp_path, request):
     """
     proposal = "999999"
     active_value = getattr(request, "param", proposal)
-    guest = 888888
     proposal_root = tmp_path / "proposal"
     (proposal_root / DAMNIT_PATH).mkdir(parents=True)
     DamnitDB.from_dir(proposal_root / DAMNIT_PATH, create=True).close()
@@ -493,7 +499,7 @@ async def two_proposal_db(mocker, tmp_path, request):
             (int(proposal), 1, "alpha", "a1", 2000.0),
             (int(proposal), 2, "alpha", "a2", 1500.0),
             # Guest run collides on run number 1 with its own value.
-            (guest, 1, "alpha", "guest_a1", 1200.0),
+            (GUEST_PROPOSAL, 1, "alpha", "guest_a1", 1200.0),
         ]
         await conn.execute(
             text(
@@ -515,7 +521,7 @@ async def two_proposal_db(mocker, tmp_path, request):
             [
                 {"proposal": int(proposal), "run": 1},
                 {"proposal": int(proposal), "run": 2},
-                {"proposal": guest, "run": 1},
+                {"proposal": GUEST_PROPOSAL, "run": 1},
             ],
         )
         await conn.execute(
@@ -627,19 +633,28 @@ async def test_runs_query_with_ids_tells_apart_a_guest_run_with_the_same_number(
 
 
 @pytest.fixture
-def two_proposal_files(two_proposal_db, tmp_path):
+def two_proposal_files(two_proposal_db):
     """`two_proposal_db` with an HDF5 file for each run 1, as DAMNIT writes
     them: the active run's `alpha` has 3 points and the guest run's 5.
     """
-    damnit_dir = tmp_path / "proposal" / DAMNIT_PATH
+    damnit_dir = Path(get_damnit_path(two_proposal_db))
     (damnit_dir / "extracted_data").mkdir()
-    for proposal, points in [(two_proposal_db, 3), ("888888", 5)]:
+    for proposal, points in [(two_proposal_db, 3), (GUEST_PROPOSAL, 5)]:
         path = damnit_dir / "extracted_data" / f"p{proposal}_r1.h5"
         with h5py.File(path, "w") as f:
             f.create_dataset("alpha/data", data=np.arange(points, dtype=float))
             f.create_dataset(".reduced/alpha", data=float(points))
 
     return two_proposal_db
+
+
+@pytest_asyncio.fixture
+async def preview_context():
+    """A context whose preview pool reads in a thread of this process, where the
+    `find_proposal` mock of `two_proposal_db` reaches."""
+    pool = PreviewPool(lambda: ThreadPoolExecutor(1))
+    yield SimpleNamespace(preview_pool=pool)
+    await pool.shutdown()
 
 
 EXTRACTED_DATA_QUERY = """
@@ -653,7 +668,7 @@ EXTRACTED_DATA_QUERY = """
 
 @pytest.mark.asyncio
 async def test_extracted_data_with_id_reads_the_guest_runs_own_file(
-    graphql_schema, two_proposal_files
+    graphql_schema, two_proposal_files, preview_context
 ):
     # The guest's run 1
     result = await graphql_schema.execute(
@@ -662,6 +677,7 @@ async def test_extracted_data_with_id_reads_the_guest_runs_own_file(
             "proposal": two_proposal_files,
             "id": {"proposal": "888888", "run": 1},
         },
+        context_value=preview_context,
     )
     assert result.errors is None
     assert len(result.data["extracted_data"]["data"]) == 5
@@ -670,6 +686,7 @@ async def test_extracted_data_with_id_reads_the_guest_runs_own_file(
     result = await graphql_schema.execute(
         EXTRACTED_DATA_QUERY,
         variable_values={"proposal": two_proposal_files, "run": 1},
+        context_value=preview_context,
     )
     assert result.errors is None
     assert len(result.data["extracted_data"]["data"]) == 3
@@ -830,40 +847,6 @@ async def test_variables_trim_a_description_to_its_text_and_drop_a_blank_one(
 
 # -----------------------------------------------------------------------------
 # Reading extracted data
-
-
-async def _read_and_hold(proposal, steps):
-    """Read through `get_session` and keep the session open a moment."""
-    async with get_session(proposal) as session:
-        steps.append("enter")
-        await session.execute(text("SELECT count(*) FROM run_variables"))
-        await asyncio.sleep(0.05)
-        steps.append("leave")
-
-
-@pytest.mark.asyncio
-async def test_extracted_data_waits_for_a_read_on_the_same_database(
-    graphql_schema, real_damnit_db, mocker
-):
-    steps = []
-    mocker.patch(
-        "damnit_api.graphql.queries.get_preview_data",
-        side_effect=lambda **_: steps.append("preview"),
-    )
-    query = f"""
-        query {{
-          extracted_data(
-            database: {{proposal: "{real_damnit_db}"}}, run: 1, variable: "alpha"
-          )
-        }}
-    """
-
-    _, result = await asyncio.gather(
-        _read_and_hold(real_damnit_db, steps), graphql_schema.execute(query)
-    )
-
-    assert result.errors is None
-    assert steps == ["enter", "leave", "preview"]
 
 
 @pytest.mark.asyncio

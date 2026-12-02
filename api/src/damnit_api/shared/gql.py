@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import orjson
 import strawberry
+from starlette.requests import HTTPConnection
 from strawberry.exceptions import ConnectionRejectionError
 from strawberry.fastapi import BaseContext, GraphQLRouter
 from strawberry.http import GraphQLHTTPResponse
@@ -19,6 +20,7 @@ from ..auth.dependencies import OAuthUserInfo
 from ..auth.models import User
 from ..metadata import gql as metadata
 from ..runs import types as run_types
+from ..runs.preview_pool import PreviewPool
 
 logger = get_logger()
 
@@ -75,6 +77,7 @@ class Context(BaseContext):
     mymdc: MyMdCClient
     oauth_user: OAuthUserInfo
     session: DBSession
+    preview_pool: PreviewPool
     _user: User | None = None
     # One request can resolve many root fields at once (a preview aliases
     # `extracted_data` once per run), and they all share the session above.
@@ -95,9 +98,17 @@ class Context(BaseContext):
 
 
 async def get_context(  # noqa: RUF029
-    oauth_user: OAuthUserInfo, mymdc: MyMdCClient, session: DBSession
+    connection: HTTPConnection,
+    oauth_user: OAuthUserInfo,
+    mymdc: MyMdCClient,
+    session: DBSession,
 ):
-    return Context(oauth_user=oauth_user, mymdc=mymdc, session=session)
+    return Context(
+        oauth_user=oauth_user,
+        mymdc=mymdc,
+        session=session,
+        preview_pool=connection.app.state.preview_pool,
+    )
 
 
 def get_gql_app():

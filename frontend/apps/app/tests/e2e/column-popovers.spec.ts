@@ -15,7 +15,7 @@ test("selecting a tag shows only that tag's columns", async ({ page }) => {
 
   await expect
     .poll(() => columnTitles(page))
-    .toEqual(['Run', 'Beam on', 'Attenuator', 'Transmission'])
+    .toEqual(['Run', 'Beam on', 'Shutter open', 'Attenuator', 'Transmission'])
 })
 
 test('unchecking a variable hides its column', async ({ page }) => {
