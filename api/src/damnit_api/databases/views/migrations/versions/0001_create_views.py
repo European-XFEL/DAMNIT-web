@@ -47,7 +47,8 @@ def upgrade() -> None:
     """)
     op.execute("""
         CREATE TABLE view_change (
-          id         INTEGER PRIMARY KEY,
+          -- Never reuses a deleted change's id, so a tab's cursor skips none.
+          id         INTEGER PRIMARY KEY AUTOINCREMENT,
           view_id    TEXT NOT NULL,
           changed_by TEXT,
           changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

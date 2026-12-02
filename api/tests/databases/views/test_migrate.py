@@ -214,6 +214,21 @@ async def test_a_proposal_has_one_default_view_of_each_kind(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_a_deleted_change_leaves_its_id_unused(tmp_path):
+    path = tmp_path / "views.sqlite"
+    await views.migrate(path)
+    _write_view_with_change(path)
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("DELETE FROM view_change")
+        connection.execute(
+            "INSERT INTO view_change (view_id, changed_by, patch, before)"
+            " VALUES ('abcdefgh', 'jdoe', '{}', '{}')"
+        )
+
+    assert _execute(path, "SELECT id FROM view_change") == [(2,)]
+
+
+@pytest.mark.asyncio
 async def test_foreign_keys_are_on_after_a_migration(views_db):
     async with views_db.connect() as connection:
         result = await connection.exec_driver_sql("PRAGMA foreign_keys")
