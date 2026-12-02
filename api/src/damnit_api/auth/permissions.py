@@ -11,6 +11,11 @@ from ..shared.errors import ForbiddenError, UnauthenticatedError
 logger = get_logger()
 
 
+def proposal_number(proposal: str) -> int:
+    """The number of a proposal written as `p1234` or `1234`."""
+    return int(proposal.strip("p"))
+
+
 class IsAuthenticated(BasePermission):
     message = "Authentication required."
     error_extensions = {"code": UnauthenticatedError.code}  # noqa: RUF012  # Strawberry reads it per class
@@ -40,7 +45,7 @@ class IsProposalViewer(BasePermission):
             return False
 
         try:
-            proposal = int(proposal_str.strip("p"))
+            proposal = proposal_number(proposal_str)
         except (ValueError, TypeError):
             await logger.ainfo("Invalid proposal identifier", proposal=proposal_str)
             # NOTE: Strawberry shares one permission instance across all requests, so a
