@@ -422,10 +422,192 @@ def empty_preview(name):
     return standardize(None, name=name, dtype=DamnitType.NONE.value)
 
 
+# -----------------------------------------------------------------------------
+# Header read
+
+
+@dataclass(frozen=True)
+class Header:
+    dtype: DamnitType
+    dims: list[str]
+    shape: list[int]
+
+
+def read_preview_type(proposal, run_id, variable):
+    """Return a preview's dtype, dims and shape, or why it has none, as a dict.
+
+    It reads the run file's headers and no data, so a plot can type every run
+    before it fetches any. Its rules follow what `load_preview` decides.
+    """
+    path = get_damnit_path(str(proposal))
+    try:
+        var_data = Damnit(path)[*run_id, variable]
+    except KeyError:
+        return {"reason": PreviewReason.MISSING.value, "detail": None}
+
+    with h5py.File(var_data.file) as file:
+        header = read_header(
+            file,
+            var_data.name,  # FIX: # pyright: ignore[reportAttributeAccessIssue]
+        )
+    if isinstance(header, Unavailable):
+        return {"reason": header.reason.value, "detail": header.detail}
+
+    return {
+        "dtype": header.dtype.value,
+        "name": variable,
+        "dims": header.dims,
+        "shape": header.shape,
+    }
+
+
+def read_header(file, name):
+    explicit = file.get(f".preview/{name}")
+    if explicit is not None:
+        header = explicit_header(explicit)
+        if header is not None:
+            return header
+
+    group = file.get(name)
+    if not isinstance(group, h5py.Group):
+        return Unavailable(PreviewReason.UNSUPPORTED, NOT_IN_RUN_FILE)
+
+    type_hint = type_hint_of(group)
+    if type_hint in UNSUPPORTED_TYPE_HINTS:
+        return Unavailable(PreviewReason.UNSUPPORTED, type_hint.value)
+
+    size = raw_size(group)
+    if size > PREVIEW_LIMIT_BYTES:
+        return too_large(size)
+
+    match type_hint:
+        case DataType.Image:
+            return image_header(group["data"])
+        case DataType.Timestamp:
+            return Header(DamnitType.TIMESTAMP, [], [])
+        case DataType.DataArray:
+            return array_header(data_variable(group), image=False)
+        case _:
+            return dataset_header(group["data"])
+
+
+def image_header(dset):
+    """Return the header of an image-typed dataset, which must hold RGB pixels."""
+    header = array_header(dset)
+    if isinstance(header, Header) and header.dtype is DamnitType.IMAGE:
+        return header
+
+    return Unavailable(PreviewReason.UNSUPPORTED)
+
+
+def dataset_header(dset):
+    if dset.ndim == 0 and h5py.check_string_dtype(dset.dtype) is not None:
+        return Header(DamnitType.STRING, [], [])
+    if dset.ndim == 0:
+        return scalar_header(dset.dtype)
+
+    return array_header(dset)
+
+
+def explicit_header(obj):
+    """Return the header of a `.preview/` entry, or None where DAMNIT ignores it."""
+    if isinstance(obj, h5py.Group):
+        datasets = [d for d in obj.values() if isinstance(d, h5py.Dataset)]
+        if any(
+            d.ndim > 3 or (d.ndim == 3 and d.shape[-1] not in (3, 4)) for d in datasets
+        ):
+            return None
+        dset = data_variable(obj)
+        if dset.ndim == 0 or not is_plottable(dset.dtype):
+            return None
+        return array_header(dset)
+
+    match type_hint_of(obj):
+        case DataType.Series | DataType.PlotlyFigure as type_hint:
+            return Unavailable(PreviewReason.UNSUPPORTED, type_hint.value)
+
+    is_rgb_shape = obj.ndim == 3 and obj.shape[-1] in (3, 4)
+    if not is_plottable(obj.dtype) or not (obj.ndim in (1, 2) or is_rgb_shape):
+        return None
+
+    return array_header(obj)
+
+
+def type_hint_of(obj):
+    """Return the DataType DAMNIT wrote on a group or dataset, or None."""
+    objtype = obj.attrs.get("_damnit_objtype", "")
+    return DataType(objtype) if objtype else None
+
+
+def data_variable(group):
+    """Return the dataset of a netCDF group that holds the values, not a coord."""
+    datasets = {n: d for n, d in group.items() if isinstance(d, h5py.Dataset)}
+    coords = set()
+    for dset in datasets.values():
+        coords.update(str(dset.attrs.get("coordinates", "")).split())
+    candidates = [
+        d
+        for n, d in datasets.items()
+        if n not in coords and d.attrs.get("CLASS") != b"DIMENSION_SCALE"
+    ]
+    return max(candidates or datasets.values(), key=lambda d: d.ndim)
+
+
+def scalar_header(dtype):
+    if np.issubdtype(dtype, np.bool_):
+        return Header(DamnitType.BOOLEAN, [], [])
+    if np.issubdtype(dtype, np.integer) or np.issubdtype(dtype, np.floating):
+        return Header(DamnitType.NUMBER, [], [])
+    return Unavailable(PreviewReason.UNSUPPORTED)
+
+
+def array_header(dset, *, image=True):
+    """Return the header of an array, squeezed as `load_preview` squeezes it."""
+    if not is_plottable(dset.dtype) or is_netcdf_time(dset):
+        return Unavailable(PreviewReason.UNSUPPORTED)
+
+    kept = [i for i, size in enumerate(dset.shape) if size != 1]
+    shape = [dset.shape[i] for i in kept]
+    # A plain array's dims are numbered after the squeeze, as xarray numbers them
+    dims = [dim_name(dset, axis) or f"dim_{i}" for i, axis in enumerate(kept)]
+
+    match len(shape):
+        case 1:
+            return Header(DamnitType.ARRAY_1D, rename_header_dims(dims), shape)
+        case 2:
+            return Header(DamnitType.ARRAY_2D, rename_header_dims(dims), shape)
+        # PIL writes only uint8 pixels, and `load_preview` turns bool into uint8
+        case 3 if image and shape[-1] in (3, 4) and dset.dtype in (np.uint8, bool):
+            return Header(DamnitType.IMAGE, ["y", "x"], shape[:2])
+        case _:
+            return Unavailable(PreviewReason.UNSUPPORTED)
+
+
+def dim_name(dset, axis):
+    """Return the name netCDF gave an axis, or None for a plain dataset."""
+    scales = dset.dims[axis]
+    if len(scales) == 0:
+        return None
+    return scales[0].name.rsplit("/", 1)[-1]
+
+
+def rename_header_dims(dims):
+    defaults = ["index"] if len(dims) == 1 else ["y", "x"]
+    return [defaults[i] if dim == f"dim_{i}" else dim for i, dim in enumerate(dims)]
+
+
 def is_plottable(dtype):
     """Return whether values of `dtype` plot as numbers: real numbers or bools."""
     return any(
         np.issubdtype(dtype, kind) for kind in (np.integer, np.floating, np.bool_)
+    )
+
+
+def is_netcdf_time(dset):
+    """Return whether netCDF stored `dset` as datetimes or timedeltas, as integers."""
+    units = str(dset.attrs.get("units", ""))
+    return " since " in units or str(dset.attrs.get("dtype", "")).startswith(
+        "timedelta"
     )
 
 
