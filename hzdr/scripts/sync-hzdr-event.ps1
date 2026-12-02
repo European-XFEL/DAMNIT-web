@@ -17,6 +17,11 @@
         planet-watchdog/tests/fixtures/hzdr-event-v1.*
         shotcounter/tests/fixtures/hzdr-event-v1.*
 
+    The shotcounter copies exist only on its canonical-event branch, the one
+    that publishes hzdr-event-v1 itself (publishHzdrEvent). Its main branch is
+    the ZMQ-only device (the shot authority builds the events), so a
+    shotcounter checkout without publishHzdrEvent is skipped, not drift.
+
     In Check mode (default): fails with a diff if any copy has drifted.
     In Apply mode: copies canonical files into all sibling repos.
 
@@ -153,6 +158,14 @@ foreach ($sibling in $siblings) {
     if (-not (Test-Path $sibling.root)) {
         Write-Host "  Skipped $($sibling.label) (not found at $($sibling.root))" -ForegroundColor DarkGray
         continue
+    }
+    if ($sibling.label -eq "shotcounter") {
+        $publisher = Join-Path $sibling.root "hzdrTangoDSShotcounter\zmqSubscriberThread.py"
+        $publishes = (Test-Path $publisher) -and [bool](Select-String -Path $publisher -Pattern "def publishHzdrEvent" -SimpleMatch -Quiet)
+        if (-not $publishes) {
+            Write-Host "  Skipped shotcounter (this branch publishes no hzdr-event-v1: ZMQ-only device)" -ForegroundColor DarkGray
+            continue
+        }
     }
     $sibFix = Join-Path $sibling.root "tests\fixtures"
     foreach ($file in $fixtureFiles) {

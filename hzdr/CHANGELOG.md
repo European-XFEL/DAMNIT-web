@@ -4,6 +4,16 @@ Notable changes to the HZDR fork of DAMNIT-web. Newest first. Upstream
 (European-XFEL/DAMNIT-web) changes are summarised only where they reach HZDR
 behaviour; the merge PR has the details.
 
+## 2026-12-02
+
+### `sync-hzdr-event.ps1` skips a ZMQ-only shotcounter
+- shotcounter's `main` is the deployed ZMQ-only device; the shot authority
+  builds the trigger events, so it vendors no `hzdr-event-v1` fixtures. Only
+  its canonical-event branch publishes the envelope itself
+  (`publishHzdrEvent`). The contract check reported that `main` as drift. It
+  now skips a shotcounter checkout without `publishHzdrEvent`, with the
+  reason, and checks the canonical branch as before.
+
 ## 2026-11-30
 
 ### `next-on-server.sh --step deploy` checks the frontend when nothing is stale
