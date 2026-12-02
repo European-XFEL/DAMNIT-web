@@ -1,9 +1,11 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, PositiveFloat
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 LAYOUT_VERSION = 1
+
+ColumnWidth = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 
 
 class LayoutPatch(BaseModel):
@@ -14,7 +16,7 @@ class LayoutPatch(BaseModel):
 
     column_visibility: dict[str, bool | None] | None = None
     column_order: list[str] | None = None
-    column_sizing: dict[str, PositiveFloat | None] | None = None
+    column_sizing: dict[str, ColumnWidth | None] | None = None
     # The tags whose columns the table shows, each true; a null unchecks one.
     checked_tags: dict[str, Literal[True] | None] | None = None
 

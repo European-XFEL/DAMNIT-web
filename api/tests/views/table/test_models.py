@@ -13,3 +13,8 @@ def test_a_layout_patch_keeps_a_null_that_removes_a_key():
     patch = LayoutPatch.model_validate({"columnSizing": {"run": None}})
 
     assert patch.to_dict() == {"columnSizing": {"run": None}}
+
+
+def test_a_layout_patch_refuses_an_infinite_width():
+    with pytest.raises(ValidationError, match="finite number"):
+        LayoutPatch.model_validate({"columnSizing": {"run": float("inf")}})
