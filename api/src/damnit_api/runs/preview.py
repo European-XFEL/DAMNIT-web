@@ -14,6 +14,7 @@ from ..utils import b64image
 from .sqlite import get_damnit_path
 
 NOT_SUPPORTED_MESSAGE = "Not supported."
+NOT_IN_RUN_FILE = "not in the run file"
 PREVIEW_LIMIT_BYTES = 256 * 1024**2
 UNSUPPORTED_TYPE_HINTS = {
     DataType.DataFrame,
@@ -65,9 +66,13 @@ def load_preview(proposal, run_id, variable):  # noqa: C901
     if data is not None:
         type_hint = None
     else:
-        type_hint = (
-            var_data.type_hint()  # FIX: # pyright: ignore[reportAttributeAccessIssue]
-        )
+        try:
+            type_hint = (
+                var_data.type_hint()  # FIX: # pyright: ignore[reportAttributeAccessIssue]
+            )
+        except KeyError:
+            # A comment or another value DAMNIT keeps only in the database
+            return Unavailable(PreviewReason.UNSUPPORTED, NOT_IN_RUN_FILE)
         if type_hint in UNSUPPORTED_TYPE_HINTS:
             return Unavailable(PreviewReason.UNSUPPORTED, type_hint.value)
 
@@ -125,20 +130,16 @@ def too_large(raw_size):
 
 
 def read_raw_size(var_data):
-    """Return the size in bytes of a variable's datasets, from the HDF5 headers.
+    with h5py.File(var_data.file) as f:
+        return raw_size(f[var_data.name])
+
+
+def raw_size(group):
+    """Return the size in bytes of a group's datasets, from the HDF5 headers.
 
     The size is shape times itemsize, so it reads no data and ignores compression.
     """
-    with h5py.File(var_data.file) as f:
-        group = f.get(var_data.name)
-
-        # User-editable variables live in the database, summary-only ones in .reduced
-        if not isinstance(group, h5py.Group):
-            return 0
-
-        return sum(
-            obj.nbytes for obj in group.values() if isinstance(obj, h5py.Dataset)
-        )
+    return sum(obj.nbytes for obj in group.values() if isinstance(obj, h5py.Dataset))
 
 
 def get_png(data):
