@@ -1,3 +1,4 @@
+import base64
 import io
 from dataclasses import dataclass
 
@@ -52,6 +53,19 @@ def get_preview_data(proposal, run_id, variable):
     return standardize(
         preview.data, name=variable, dtype=preview.dtype.value, attrs=preview.attrs
     )
+
+
+def read_preview(proposal, run_id, variable):
+    """Return the preview of one run's variable, or why it has none, as a dict.
+
+    Arrays come back as base64 strings, which a worker process hands back
+    whole, rather than as lists the API process would rebuild.
+    """
+    preview = load_preview(proposal, run_id, variable)
+    if isinstance(preview, Unavailable):
+        return {"reason": preview.reason.value, "detail": preview.detail}
+
+    return encode(preview, name=variable)
 
 
 def load_preview(proposal, run_id, variable):  # noqa: C901
@@ -412,4 +426,71 @@ def is_plottable(dtype):
     """Return whether values of `dtype` plot as numbers: real numbers or bools."""
     return any(
         np.issubdtype(dtype, kind) for kind in (np.integer, np.floating, np.bool_)
+    )
+
+
+# -----------------------------------------------------------------------------
+# Encoding
+
+
+def encode(preview, *, name):
+    """Return a loaded preview with its arrays as base64 of little-endian bytes.
+
+    A line's values and numeric coords go as float64, since float32 steps by 128
+    at a Unix time. A heatmap's values go as float32, finer than any color scale.
+    """
+    data = preview.data
+    attrs = preview.attrs or {}
+
+    match preview.dtype:
+        case DamnitType.ARRAY_1D | DamnitType.ARRAY_2D:
+            return {
+                "dtype": preview.dtype.value,
+                "name": data.name or name,
+                "dims": list(data.dims),
+                "shape": list(data.shape),
+                "coords": {
+                    coord: encode_coord(values.values)
+                    for coord, values in data.coords.items()
+                },
+                "attrs": {**data.attrs, **attrs},
+                "data": to_base64(
+                    data.values,
+                    "<f8" if preview.dtype is DamnitType.ARRAY_1D else "<f4",
+                ),
+            }
+        case DamnitType.IMAGE:
+            return {
+                "dtype": preview.dtype.value,
+                "name": name,
+                "dims": ["y", "x"],
+                "shape": attrs["shape"],
+                "coords": None,
+                "attrs": attrs,
+                "data": data,
+            }
+        case _:
+            return {
+                "dtype": preview.dtype.value,
+                "name": name,
+                "dims": [],
+                "shape": [],
+                "coords": None,
+                "attrs": attrs,
+                "data": data.item() if isinstance(data, np.generic) else data,
+            }
+
+
+def encode_coord(values):
+    """Return numeric coords as base64 float64, dates as ISO text, others as a list."""
+    if values.dtype.kind in "iuf":
+        return to_base64(values, "<f8")
+    if values.dtype.kind == "M":
+        return np.datetime_as_string(values).tolist()
+    return values.tolist()
+
+
+def to_base64(values, dtype):
+    return base64.b64encode(np.ascontiguousarray(values, dtype=dtype).tobytes()).decode(
+        "ascii"
     )
