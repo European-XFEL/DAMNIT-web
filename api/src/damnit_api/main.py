@@ -54,7 +54,7 @@ async def unauthenticated_handler(
 
 def create_app():
     from . import _db, _logging, _mymdc, auth, contextfile, metadata
-    from .databases import gui
+    from .databases import views
     from .runs import preview_pool
     from .shared import gql
     from .shared.settings import settings
@@ -80,8 +80,8 @@ def create_app():
 
         app.state.preview_pool = preview_pool.PreviewPool(preview_pool.new_process_pool)
         try:
-            async with gui.open_engine(settings.gui_db_path) as gui_db:
-                yield {"gui_db": gui_db}
+            async with views.open_engine(settings.views_db_path) as views_db:
+                yield {"views_db": views_db}
         finally:
             await app.state.preview_pool.shutdown()
 

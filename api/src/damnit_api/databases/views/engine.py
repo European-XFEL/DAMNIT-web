@@ -1,4 +1,4 @@
-"""The engine of `gui.sqlite`."""
+"""The engine of `views.sqlite`."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, closing

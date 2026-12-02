@@ -1,4 +1,4 @@
-"""The migrations of `gui.sqlite`, run with Alembic."""
+"""The migrations of `views.sqlite`, run with Alembic."""
 
 from collections import Counter
 from pathlib import Path

@@ -87,7 +87,7 @@ damnit_api/
 ├── contextfile/     # context-file (REST) endpoints
 ├── mymdc/           # MyMdC port
 ├── databases/       # the API's own database files, one subpackage each:
-│   ├── gui/         #   gui.sqlite: saved views, Alembic migrations
+│   ├── views/       #   views.sqlite: saved views, Alembic migrations
 │   └── proposals/   #   dw_api.sqlite: engine/session/models
 │
 └── graphql/         # transport composition:

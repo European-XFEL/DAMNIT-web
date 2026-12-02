@@ -52,7 +52,7 @@ class Settings(BaseSettings):
 
     db_path: Path = Path(__file__).parents[3] / "dw_api.sqlite"
 
-    gui_db_path: Path = Path(__file__).parents[3] / "databases" / "gui.sqlite"
+    views_db_path: Path = Path(__file__).parents[3] / "databases" / "views.sqlite"
 
     debug: bool = True
 

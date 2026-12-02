@@ -5,7 +5,7 @@ import pytest
 import pytest_asyncio
 from asgi_lifespan import LifespanManager
 
-from damnit_api.databases import gui
+from damnit_api.databases import views
 from damnit_api.graphql import subscriptions
 from damnit_api.graphql.metadata import fetch_metadata
 from damnit_api.runs.sqlite import (
@@ -76,11 +76,11 @@ def _force_mock_mymdc(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _fresh_gui_db(tmp_path, monkeypatch):
-    """Keep every app started by a test out of the repo's `databases/gui.sqlite`."""
+def _fresh_views_db(tmp_path, monkeypatch):
+    """Keep every app started by a test out of the repo's `databases/views.sqlite`."""
     from damnit_api.shared.settings import settings
 
-    monkeypatch.setattr(settings, "gui_db_path", tmp_path / "gui.sqlite")
+    monkeypatch.setattr(settings, "views_db_path", tmp_path / "views.sqlite")
 
 
 @pytest.fixture
@@ -106,11 +106,11 @@ def _fresh_app_db(tmp_path, monkeypatch):
 
 
 @pytest_asyncio.fixture
-async def gui_db():
-    """The engine of a freshly migrated `gui.sqlite`, the file the app opens."""
+async def views_db():
+    """The engine of a freshly migrated `views.sqlite`, the file the app opens."""
     from damnit_api.shared.settings import settings
 
-    async with gui.open_engine(settings.gui_db_path) as engine:
+    async with views.open_engine(settings.views_db_path) as engine:
         yield engine
 
 
