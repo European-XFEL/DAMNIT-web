@@ -1,4 +1,5 @@
 import io
+from dataclasses import dataclass
 
 import h5py
 import numpy as np
@@ -8,7 +9,7 @@ from PIL import Image
 from tsdownsample import M4Downsampler
 
 from .. import get_logger
-from ..shared.const import DamnitType
+from ..shared.const import DamnitType, PreviewReason
 from ..utils import b64image
 from .sqlite import get_damnit_path
 
@@ -24,17 +25,41 @@ UNSUPPORTED_TYPE_HINTS = {
 logger = get_logger()
 
 
-def get_preview_data(proposal, run_id, variable):  # noqa: C901
-    """Return the preview of one run's variable in `proposal`'s database.
+@dataclass(frozen=True)
+class Unavailable:
+    reason: PreviewReason
+    detail: str | None = None
+
+
+@dataclass(frozen=True)
+class Loaded:
+    data: object
+    dtype: DamnitType
+    attrs: dict | None = None
+
+
+def get_preview_data(proposal, run_id, variable):
+    """Return the preview of one run's variable, as `extracted_data` sends it.
 
     `run_id` is a `(proposal, run)` pair; a proposal of None reads the
     database's active proposal.
     """
+    preview = load_preview(proposal, run_id, variable)
+    if isinstance(preview, Unavailable):
+        return empty_preview(variable)
+
+    return standardize(
+        preview.data, name=variable, dtype=preview.dtype.value, attrs=preview.attrs
+    )
+
+
+def load_preview(proposal, run_id, variable):  # noqa: C901
+    """Read the preview of one run's variable, or the reason it has none."""
     path = get_damnit_path(str(proposal))
     try:
         var_data = Damnit(path)[*run_id, variable]
     except KeyError:
-        return empty_preview(variable)
+        return Unavailable(PreviewReason.MISSING)
 
     data = var_data.preview_data(data_fallback=False)
     if data is not None:
@@ -44,7 +69,7 @@ def get_preview_data(proposal, run_id, variable):  # noqa: C901
             var_data.type_hint()  # FIX: # pyright: ignore[reportAttributeAccessIssue]
         )
         if type_hint in UNSUPPORTED_TYPE_HINTS:
-            return empty_preview(variable)
+            return Unavailable(PreviewReason.UNSUPPORTED, type_hint.value)
 
         raw_size = read_raw_size(var_data)
         if raw_size > PREVIEW_LIMIT_BYTES:
@@ -56,7 +81,7 @@ def get_preview_data(proposal, run_id, variable):  # noqa: C901
                 raw_bytes=raw_size,
                 limit_bytes=PREVIEW_LIMIT_BYTES,
             )
-            return empty_preview(variable)
+            return too_large(raw_size)
 
         data = var_data.read()  # FIX: # pyright: ignore[reportAttributeAccessIssue]
 
@@ -77,7 +102,7 @@ def get_preview_data(proposal, run_id, variable):  # noqa: C901
     try:
         dtype = get_damnit_type(data, type_hint=type_hint)
     except ValueError:
-        return empty_preview(variable)
+        return Unavailable(PreviewReason.UNSUPPORTED)
 
     attrs = None
     match dtype:
@@ -91,7 +116,12 @@ def get_preview_data(proposal, run_id, variable):  # noqa: C901
             }
             data = get_png(data)
 
-    return standardize(data, name=variable, dtype=dtype.value, attrs=attrs)
+    return Loaded(data, dtype, attrs)
+
+
+def too_large(raw_size):
+    detail = f"{raw_size} bytes, over the limit of {PREVIEW_LIMIT_BYTES}"
+    return Unavailable(PreviewReason.TOO_LARGE, detail)
 
 
 def read_raw_size(var_data):

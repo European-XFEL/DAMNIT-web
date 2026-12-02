@@ -17,3 +17,9 @@ class DamnitType(Enum):
     ARRAY_2D = "array2d"
     IMAGE = "image"
     NUMPY = "numpy"
+
+
+class PreviewReason(Enum):
+    MISSING = "missing"
+    TOO_LARGE = "too_large"
+    UNSUPPORTED = "unsupported"
