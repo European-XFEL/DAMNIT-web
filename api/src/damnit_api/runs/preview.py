@@ -103,6 +103,8 @@ def load_preview(proposal, run_id, variable):  # noqa: C901
     # Masks come back as bool arrays, from read() as well, and plot as 0 and 1
     if isinstance(data, np.ndarray | xr.DataArray) and data.dtype == bool:
         data = data.astype(np.uint8)
+    if isinstance(data, np.ndarray | xr.DataArray) and not is_plottable(data.dtype):
+        return Unavailable(PreviewReason.UNSUPPORTED)
 
     try:
         dtype = get_damnit_type(data, type_hint=type_hint)
@@ -404,3 +406,10 @@ def standardize(data, *, name="default", dtype=None, attrs=None):
 
 def empty_preview(name):
     return standardize(None, name=name, dtype=DamnitType.NONE.value)
+
+
+def is_plottable(dtype):
+    """Return whether values of `dtype` plot as numbers: real numbers or bools."""
+    return any(
+        np.issubdtype(dtype, kind) for kind in (np.integer, np.floating, np.bool_)
+    )
