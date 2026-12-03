@@ -167,7 +167,10 @@ async def noauth_userinfo():
     if proposal_number:
         proposals = {_local_proposal_meta(proposal_number).semester: [proposal_number]}
 
-    return {**models.DEV_USER.model_dump(), "proposals_by_semester": proposals}
+    return models.User.model_validate({
+        **models.DEV_USER.model_dump(),
+        "proposals_by_semester": proposals,
+    })
 
 
 @noauth_router.post("/logout")

@@ -89,3 +89,11 @@ def test_a_signed_in_login_goes_straight_to_the_page(client):
 
     assert response.status_code == 307
     assert response.headers["location"] == PROPOSAL_PAGE
+
+
+@pytest.mark.asyncio
+async def test_userinfo_sends_the_semesters_under_the_old_key_too(local_client):
+    user = (await local_client.get("/oauth/userinfo")).json()
+
+    assert user["proposals_by_semester"] == {"197001": [999001]}
+    assert user["proposals_by_year_half"] == {"197001": [999001]}

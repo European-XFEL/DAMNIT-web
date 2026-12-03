@@ -10,6 +10,7 @@ from pydantic import (
     PrivateAttr,
     RootModel,
     ValidationError,
+    computed_field,
 )
 
 from .. import get_logger
@@ -84,6 +85,12 @@ class User(BaseUserInfo):
 
     _member_proposals: list[int] = PrivateAttr(default_factory=list)
     proposals_by_semester: ProposalsBySemester
+
+    # Kept one release for browsers still running a frontend that reads it.
+    @computed_field
+    @property
+    def proposals_by_year_half(self) -> ProposalsBySemester:
+        return self.proposals_by_semester
 
     @property
     def proposals(self) -> list[int]:
