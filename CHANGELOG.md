@@ -34,7 +34,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - A toolbar above each plot and the context file, as above the table.
 - Closing a tab returns to the previous tab.
 - Run tab title reads `Run 12`.
-- Every cycle expanded in the proposal list.
+- Every semester expanded in the proposal list.
 - One look for tooltips and popovers.
 - One typography across pages.
 
