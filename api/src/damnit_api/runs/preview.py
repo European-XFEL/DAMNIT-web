@@ -658,25 +658,21 @@ def encode(preview, *, name):
                 ),
             }
         case DamnitType.IMAGE:
-            return {
-                "dtype": preview.dtype.value,
-                "name": name,
-                "dims": ["y", "x"],
-                "shape": attrs["shape"],
-                "coords": None,
-                "attrs": attrs,
-                "data": data,
-            }
+            dims, shape = ["y", "x"], attrs["shape"]
         case _:
-            return {
-                "dtype": preview.dtype.value,
-                "name": name,
-                "dims": [],
-                "shape": [],
-                "coords": None,
-                "attrs": attrs,
-                "data": data.item() if isinstance(data, np.generic) else data,
-            }
+            dims, shape = [], []
+            if isinstance(data, np.generic):
+                data = data.item()
+
+    return {
+        "dtype": preview.dtype.value,
+        "name": name,
+        "dims": dims,
+        "shape": shape,
+        "coords": None,
+        "attrs": attrs,
+        "data": data,
+    }
 
 
 def encode_coord(values):
