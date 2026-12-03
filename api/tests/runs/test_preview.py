@@ -13,6 +13,7 @@ from damnit_api.runs.preview import (
     encode,
     encode_coord,
     read_header,
+    read_preview,
     read_preview_type,
 )
 from damnit_api.shared.const import DamnitType, PreviewReason
@@ -51,6 +52,23 @@ def test_a_run_with_no_run_file_has_no_such_variable(proposal_copy):
     preview = read_preview_type(999001, (999001, 1), "trace")
 
     assert preview == {"reason": "missing", "detail": None}
+
+
+@pytest.fixture
+def all_value_types(monkeypatch):
+    monkeypatch.setattr(
+        "damnit_api.runs.preview.get_damnit_path",
+        lambda proposal: str(ALL_VALUE_TYPES_DIR),
+    )
+
+
+@pytest.mark.usefixtures("all_value_types")
+def test_a_complex_explicit_preview_is_unsupported_in_both_reads():
+    header = read_preview_type(999001, (999001, 1), "complex_spectrum")
+    preview = read_preview(999001, (999001, 1), "complex_spectrum")
+
+    assert header == {"reason": "unsupported", "detail": None}
+    assert preview == {"reason": "unsupported", "detail": None}
 
 
 # -----------------------------------------------------------------------------
