@@ -141,15 +141,16 @@ export async function resolveOperation(
         const full = operationName === 'PreviewDataQuery'
 
         return resolved({
-          runs: ids.map((id, index) =>
+          runs: ids.map(({ run }, index) =>
             shapePreviewRun({
               database: proposal,
-              ...id,
+              proposal,
+              run,
               variable,
               cell: {
                 preview: shapePreview(saved[index] as ExamplePreview, {
                   full,
-                  computedAt: computedAtOf(data, { run: id.run, variable }),
+                  computedAt: computedAtOf(data, { run, variable }),
                 }),
               },
             })
