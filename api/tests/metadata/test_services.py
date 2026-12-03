@@ -10,8 +10,8 @@ from ..conftest import MYMDC_CASSETTE
 class GpfsMyMdCClientMock(MyMdCClientMock):
     """Gives the real folder of a proposal, where the cassette holds a relative one."""
 
-    async def _get_proposal_by_number(self, no):
-        proposal = await super()._get_proposal_by_number(no)
+    async def _get_proposal_by_number(self, number):
+        proposal = await super()._get_proposal_by_number(number)
         return proposal | {
             "def_proposal_path": "/gpfs/exfel/exp/FXE/201730/p900001/raw"
         }

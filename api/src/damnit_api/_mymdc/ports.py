@@ -41,12 +41,12 @@ class MyMdCPort(ABC):
         return _mymdc.CLIENT
 
     @abstractmethod
-    async def _get_proposal_by_number(self, no: ProposalNumber) -> dict: ...
+    async def _get_proposal_by_number(self, number: ProposalNumber) -> dict: ...
 
     @async_lru.alru_cache(ttl=60 * 60)  # TODO: remove
-    async def get_proposal_by_number(self, no: ProposalNumber) -> Proposal:
+    async def get_proposal_by_number(self, number: ProposalNumber) -> Proposal:
         """Get a proposal by its number."""
-        return Proposal.model_validate(await self._get_proposal_by_number(no))
+        return Proposal.model_validate(await self._get_proposal_by_number(number))
 
     @abstractmethod
     async def _get_user_by_id(self, id: UserId) -> dict: ...
