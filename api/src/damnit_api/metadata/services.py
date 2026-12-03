@@ -120,6 +120,7 @@ async def _fetch_proposal_meta(
         if pi:
             principal_investigator = pi.name
 
+    now = datetime.now(tz=UTC)
     return ProposalMetaBase(
         id=proposal.id,
         number=proposal.number,
@@ -133,12 +134,12 @@ async def _fetch_proposal_meta(
         damnit_path=str(damnit_path) if damnit_path else None,
         damnit_paths_searched=[str(p) for p in damnit_paths_searched],
         proposal_read_only=path_read_only,
-        damnit_path_last_check=datetime.now(tz=UTC),
+        damnit_path_last_check=now,
         embargo_ends_at=(
             datetime.fromisoformat(proposal.release_at) if proposal.release_at else None
         ),
         open_data=bool(proposal.flg_public),
-        details_read_at=datetime.now(tz=UTC),
+        details_read_at=now,
     )
 
 
