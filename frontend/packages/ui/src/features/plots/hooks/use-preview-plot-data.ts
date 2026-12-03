@@ -6,6 +6,7 @@ import { useAppSelector } from '#src/app/store/hooks'
 import type { PlotData, SingleRunKind } from '#src/features/plots/plots.types'
 import {
   CACHED_PREVIEWS_QUERY,
+  PREVIEW_CELL_TIME,
   type PreviewCell,
 } from '#src/features/plots/preview-plot.graphql'
 import type {
@@ -110,20 +111,20 @@ export function usePreviewPlotData({
   // The run's preview as the cache holds it, missing while a request found no
   // cell and none has come since, and left out while unknown.
   const previewOf = new Map<number, CellPreview>()
-  const withCell = new Set<number>()
+  const seen = new Map<number, number | null>()
   for (const cell of cached?.cachedCells ?? []) {
     const run = runOf.get(cell.id)
     if (run === undefined) {
       continue
     }
 
-    withCell.add(run)
+    seen.set(run, cell.computed_at ?? null)
     if (cell.preview) {
       previewOf.set(run, cell.preview)
     }
   }
   for (const run of missing) {
-    if (!withCell.has(run)) {
+    if (!seen.has(run)) {
       previewOf.set(run, MISSING)
     }
   }
@@ -149,7 +150,7 @@ export function usePreviewPlotData({
   const wantedKey = `${wanted.meta.join(',')}|${wanted.data.join(',')}`
   useEffect(() => {
     if (wanted.meta.length || wanted.data.length) {
-      update((state) => requestRuns(state, wanted))
+      update((state) => requestRuns(state, { wanted, seen }))
     }
     // Once per set of wanted runs and per state: `update` is a new function
     // every render.
@@ -157,14 +158,22 @@ export function usePreviewPlotData({
   }, [wantedKey, stateKey])
 
   const settle = (key: number, settled: Settled) => {
-    // A run answered with no cell has none on the server, so a cell the cache
-    // still holds for it is stale, and would hide that the run is missing.
+    // A run answered with no cell has none on the server, so the cell the cache
+    // held when asked is stale. A cell pushed since is newer than the answer.
+    const asked = requests.find((request) => request.key === key)?.seen
     client.cache.batch({
       update: (cache) => {
         for (const run of settled.missing) {
-          cache.evict({
-            id: cache.identify({ __typename: 'Cell', id: idOf(run) }),
+          const id = cache.identify({ __typename: 'Cell', id: idOf(run) })
+          const cell = cache.readFragment<{ computed_at?: number | null }>({
+            id,
+            fragment: PREVIEW_CELL_TIME,
+            // A meta request's cell has no time, and is still the one asked
+            returnPartialData: true,
           })
+          if (cell && asked?.get(run) === (cell.computed_at ?? null)) {
+            cache.evict({ id })
+          }
         }
       },
     })

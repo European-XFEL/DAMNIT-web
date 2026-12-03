@@ -27,7 +27,10 @@ function cellOf(preview: PreviewData | null): PreviewCell {
 
 // One request of `fields` for `runs`, which settles as request 0.
 function requested(fields: PreviewFields, runs: number[]): RunsState {
-  return requestRuns(EMPTY_RUNS, { meta: [], data: [], [fields]: runs })
+  return requestRuns(EMPTY_RUNS, {
+    wanted: { meta: [], data: [], [fields]: runs },
+    seen: new Map(),
+  })
 }
 
 test('a run with a preview is loaded, one with a null preview failed, and one with no cell or left out is missing', () => {
@@ -53,7 +56,10 @@ test('a request whose runs field failed, with null data, fails every run it aske
 test('metadata goes in one request, and data in requests of 50 runs', () => {
   const runs = times(120, (index) => index + 1)
 
-  const { requests } = requestRuns(EMPTY_RUNS, { meta: runs, data: runs })
+  const { requests } = requestRuns(EMPTY_RUNS, {
+    wanted: { meta: runs, data: runs },
+    seen: new Map(),
+  })
 
   expect(
     requests.map(({ key, fields, runs }) => ({
@@ -75,7 +81,10 @@ test('a request takes a key no earlier request had, even once that one settled',
     settled: { loaded: [1], failed: [], missing: [] },
   })
 
-  const { requests } = requestRuns(settled, { meta: [], data: [1] })
+  const { requests } = requestRuns(settled, {
+    wanted: { meta: [], data: [1] },
+    seen: new Map(),
+  })
 
   expect(requests.map(({ key }) => key)).toEqual([1])
 })

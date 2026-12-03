@@ -13,6 +13,8 @@ type PreviewRequest = {
   key: number
   fields: PreviewFields
   runs: number[]
+  // Each run's cached cell `computed_at` when asked, for the runs with a cell.
+  seen: ReadonlyMap<number, number | null>
 }
 
 export type RunsState = {
@@ -72,7 +74,13 @@ export function settledRuns(
 // Metadata goes in one request, and data in several.
 export function requestRuns(
   state: RunsState,
-  wanted: Record<PreviewFields, number[]>
+  {
+    wanted,
+    seen,
+  }: {
+    wanted: Record<PreviewFields, number[]>
+    seen: PreviewRequest['seen']
+  }
 ): RunsState {
   const batches = [
     ...(wanted.meta.length
@@ -91,6 +99,7 @@ export function requestRuns(
       ...batches.map((batch, index) => ({
         key: state.nextKey + index,
         ...batch,
+        seen,
       })),
     ],
     nextKey: state.nextKey + batches.length,

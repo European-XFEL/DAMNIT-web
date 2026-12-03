@@ -1,7 +1,7 @@
 import { ApolloClient, InMemoryCache } from '@apollo/client'
 import { times } from 'lodash-es'
 import { render } from 'vitest-browser-react'
-import { expect, test, vi } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 
 import { setupStore } from '#src/app/store/store'
 import { setProposalPending } from '#src/data/metadata/metadata.slice'
@@ -263,6 +263,36 @@ test('a run added to the plot asks the meta request for itself alone, not for ru
       .filter(({ fields }) => fields === 'meta')
       .map(({ runs }) => runs)
   ).toEqual([[1, 2], [3]])
+})
+
+test('a cell pushed while the meta request is out stays, though the request read its run as missing', async () => {
+  // The request reads run 2 before DAMNIT computes it, and later ones find it
+  let runTwoReads = 0
+  const { server, cache, wrapper } = setup({
+    previewFor: (run) => {
+      if (run === 2) {
+        runTwoReads += 1
+        return runTwoReads > 1 ? spectrumFor(run) : undefined
+      }
+
+      return spectrumFor(run)
+    },
+  })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+
+  const { preview } = await renderPreview([1, 2], wrapper)
+  expect(server.requests).toEqual([{ fields: 'meta', runs: [1, 2] }])
+
+  // DAMNIT computes run 2 meanwhile, and the push brings its cell
+  pushCell(cache, { run: 2, computedAt: 5000 })
+  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(10)
+
+  expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
 })
 
 test('a run with no such variable is asked for its metadata again once a push brings its cell', async () => {
