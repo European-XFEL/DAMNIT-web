@@ -184,7 +184,7 @@ async def check_user_may_view(
             "Access refused", proposal=proposal_number, user=user.preferred_username
         )
         msg = (
-            f"User not authorised for proposal {proposal_number}, or proposal does not "
+            f"User not authorized for proposal {proposal_number}, or proposal does not "
             "exist."
         )
         raise ForbiddenError(msg)

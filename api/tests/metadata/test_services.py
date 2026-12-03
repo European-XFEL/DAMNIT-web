@@ -268,7 +268,7 @@ async def test_outsider_check_requests_only_the_team_ids_without_login(mymdc):
 async def test_user_without_access_is_refused_before_any_mymdc_read(mymdc, user):
     user._accessible_proposals = []
 
-    with pytest.raises(ForbiddenError, match="not authorised for proposal 1234"):
+    with pytest.raises(ForbiddenError, match="not authorized for proposal 1234"):
         await check_user_may_write(mymdc, PROPOSAL, user)
 
     mymdc.fetch_user_proposals.assert_not_awaited()
