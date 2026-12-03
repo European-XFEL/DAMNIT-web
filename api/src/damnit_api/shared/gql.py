@@ -5,6 +5,7 @@ import numpy as np
 import orjson
 import strawberry
 from starlette.requests import HTTPConnection
+from strawberry.dataloader import DataLoader
 from strawberry.exceptions import ConnectionRejectionError
 from strawberry.fastapi import BaseContext, GraphQLRouter
 from strawberry.http import GraphQLHTTPResponse
@@ -20,7 +21,7 @@ from ..auth.dependencies import OAuthUserInfo
 from ..auth.models import User
 from ..metadata import gql as metadata
 from ..runs import types as run_types
-from ..runs.preview_pool import PreviewPool
+from ..runs.preview_pool import PreviewPool, new_preview_loader
 
 logger = get_logger()
 
@@ -84,6 +85,10 @@ class Context(BaseContext):
     # that memoize below take this lock before touching it.
     session_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     checked_proposals: set[str] = field(default_factory=set)
+    preview_loader: DataLoader = field(init=False)
+
+    def __post_init__(self):
+        self.preview_loader = new_preview_loader(self.preview_pool)
 
     async def get_user(self) -> User:
         """Resolve and memoize the full `User` for this request."""

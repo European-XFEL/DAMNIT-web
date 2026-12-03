@@ -9,12 +9,15 @@ type Cell {
   error: CellError
   computed_at: Timestamp
   summary: CellSummary!
+  preview: CellPreview
 }
 
 type CellError {
   message: String!
   cls: String!
 }
+
+union CellPreview = PreviewData | PreviewUnavailable
 
 type CellSummary {
   value: Any
@@ -53,6 +56,27 @@ scalar DateTime
 The `JSON` scalar type represents JSON values as specified by [ECMA-404](https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf).
 """
 scalar JSON @specifiedBy(url: "https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf")
+
+type PreviewData {
+  dtype: DamnitType!
+  name: String!
+  dims: [String!]!
+  shape: [Int!]!
+  coords: JSON
+  attrs: JSON
+  data: Any
+}
+
+enum PreviewReason {
+  missing
+  too_large
+  unsupported
+}
+
+type PreviewUnavailable {
+  reason: PreviewReason!
+  detail: String
+}
 
 type ProposalMeta {
   updated_at: DateTime
