@@ -234,10 +234,13 @@ def is_rgb(data):
     """
     return (
         isinstance(data, xr.DataArray | np.ndarray)
-        and data.ndim == 3
-        and data.shape[-1] in (3, 4)
+        and is_rgb_shape(data.shape)
         and data.dtype == np.uint8
     )
+
+
+def is_rgb_shape(shape):
+    return len(shape) == 3 and shape[-1] in (3, 4)
 
 
 # -----------------------------------------------------------------
@@ -259,15 +262,13 @@ def to_dataarray(array):
 
 
 def rename_dims(array):
-    match array.ndim:
-        case 1:
-            dims = ["index"]
-        case 2:
-            dims = ["y", "x"]
-        case _:
-            raise ValueError(NOT_SUPPORTED_MESSAGE)
+    if array.ndim not in (1, 2):
+        raise ValueError(NOT_SUPPORTED_MESSAGE)
 
-    renamed = {dim: dims[i] for i, dim in enumerate(array.dims) if dim == f"dim_{i}"}
+    names = default_dim_names(array.dims)
+    renamed = {
+        dim: name for dim, name in zip(array.dims, names, strict=True) if dim != name
+    }
     if renamed:
         array = array.rename(renamed)
     return array
@@ -521,21 +522,22 @@ def explicit_header(obj):
     """Return the header of a `.preview/` entry, or None where DAMNIT ignores it."""
     if isinstance(obj, h5py.Group):
         datasets = [d for d in obj.values() if isinstance(d, h5py.Dataset)]
-        if any(
-            d.ndim > 3 or (d.ndim == 3 and d.shape[-1] not in (3, 4)) for d in datasets
-        ):
+        if any(d.ndim >= 3 and not is_rgb_shape(d.shape) for d in datasets):
             return None
+
         dset = data_variable(obj)
         if dset.ndim == 0 or not is_plottable(dset.dtype):
             return None
+
         return array_header(dset)
 
     match type_hint_of(obj):
         case DataType.Series | DataType.PlotlyFigure as type_hint:
             return Unavailable(PreviewReason.UNSUPPORTED, type_hint.value)
 
-    is_rgb_shape = obj.ndim == 3 and obj.shape[-1] in (3, 4)
-    if not is_plottable(obj.dtype) or not (obj.ndim in (1, 2) or is_rgb_shape):
+    if not is_plottable(obj.dtype) or not (
+        obj.ndim in (1, 2) or is_rgb_shape(obj.shape)
+    ):
         return None
 
     return array_header(obj)
@@ -581,11 +583,11 @@ def array_header(dset, *, image=True):
 
     match len(shape):
         case 1:
-            return Header(DamnitType.ARRAY_1D, rename_header_dims(dims), shape)
+            return Header(DamnitType.ARRAY_1D, default_dim_names(dims), shape)
         case 2:
-            return Header(DamnitType.ARRAY_2D, rename_header_dims(dims), shape)
+            return Header(DamnitType.ARRAY_2D, default_dim_names(dims), shape)
         # PIL writes only uint8 pixels, and `load_preview` turns bool into uint8
-        case 3 if image and shape[-1] in (3, 4) and dset.dtype in (np.uint8, bool):
+        case 3 if image and is_rgb_shape(shape) and dset.dtype in (np.uint8, bool):
             return Header(DamnitType.IMAGE, ["y", "x"], shape[:2])
         case _:
             return Unavailable(PreviewReason.UNSUPPORTED)
@@ -599,7 +601,8 @@ def dim_name(dset, axis):
     return scales[0].name.rsplit("/", 1)[-1]
 
 
-def rename_header_dims(dims):
+def default_dim_names(dims):
+    """Return a 1-D or 2-D array's dims with xarray's `dim_0` names made readable."""
     defaults = ["index"] if len(dims) == 1 else ["y", "x"]
     return [defaults[i] if dim == f"dim_{i}" else dim for i, dim in enumerate(dims)]
 
