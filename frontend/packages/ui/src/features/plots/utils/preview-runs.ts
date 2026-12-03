@@ -120,9 +120,14 @@ function nextAnswered(
       }
 }
 
+type SettleRequestOptions = {
+  key: number
+  settled: Settled
+}
+
 export function settleRequest(
   state: RunsState,
-  { key, settled }: { key: number; settled: Settled }
+  { key, settled }: SettleRequestOptions
 ): RunsState {
   const request = state.requests.find((request) => request.key === key)
   if (!request) {
