@@ -162,8 +162,10 @@ async def test_a_row_another_process_stored_first_is_updated_not_inserted_twice(
         await engine.dispose()
 
     with closing(sqlite3.connect(path)) as connection:
-        rows = connection.execute("SELECT number, title FROM proposalmeta").fetchall()
-    assert rows == [(900001, details.title)]
+        rows = connection.execute(
+            "SELECT number, title, open_data, updated_at IS NOT NULL FROM proposalmeta"
+        ).fetchall()
+    assert rows == [(900001, details.title, 1, 1)]
 
 
 @pytest.mark.asyncio
