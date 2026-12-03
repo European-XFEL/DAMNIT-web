@@ -7,6 +7,8 @@ import type { PreviewReason } from '#src/features/plots/preview-plot.types'
 // plot over many runs draws as each request lands.
 const DATA_REQUEST_SIZE = 50
 
+const MAX_ATTEMPTS = 3
+
 export type PreviewFields = 'meta' | 'data'
 
 type PreviewRequest = {
@@ -25,7 +27,12 @@ export type RunsState = {
   done: Record<PreviewFields, ReadonlySet<number>>
   // Runs that came back with no cell, which the cache cannot hold.
   missing: ReadonlySet<number>
-  failed: ReadonlySet<number>
+  // Failed reads per run, counted until one answers.
+  attempts: ReadonlyMap<number, number>
+  // Runs that failed since the last retry, waiting for the retry clock.
+  waiting: ReadonlySet<number>
+  // How many times the retry clock fired, which sets its next wait.
+  retries: number
 }
 
 export const EMPTY_RUNS: RunsState = {
@@ -33,7 +40,9 @@ export const EMPTY_RUNS: RunsState = {
   nextKey: 0,
   done: { meta: new Set(), data: new Set() },
   missing: new Set(),
-  failed: new Set(),
+  attempts: new Map(),
+  waiting: new Set(),
+  retries: 0,
 }
 
 export type Settled = {
@@ -129,6 +138,35 @@ function nextDone(
       }
 }
 
+// A run that answers starts its next request on a fresh count.
+function nextAttempts(
+  attempts: RunsState['attempts'],
+  { loaded, failed, missing }: Settled
+): RunsState['attempts'] {
+  const next = new Map(attempts)
+  for (const run of [...loaded, ...missing]) {
+    next.delete(run)
+  }
+  for (const run of failed) {
+    next.set(run, (next.get(run) ?? 0) + 1)
+  }
+
+  return next
+}
+
+export const canTry = ({ attempts }: RunsState, run: number) =>
+  (attempts.get(run) ?? 0) < MAX_ATTEMPTS
+
+// The retry clock fired, so the waiting runs are wanted again.
+export function retryWaiting(state: RunsState): RunsState {
+  return { ...state, waiting: new Set(), retries: state.retries + 1 }
+}
+
+// Try again and a reconnect ask every failed run now, off the retry clock.
+export function resetAttempts(state: RunsState): RunsState {
+  return { ...state, attempts: new Map(), waiting: new Set(), retries: 0 }
+}
+
 type SettleRequestOptions = {
   key: number
   settled: Settled
@@ -148,7 +186,8 @@ export function settleRequest(
     requests: state.requests.filter((other) => other !== request),
     done: nextDone(state.done, { fields: request.fields, settled }),
     missing: add(remove(state.missing, settled.loaded), settled.missing),
-    failed: add(state.failed, settled.failed),
+    attempts: nextAttempts(state.attempts, settled),
+    waiting: add(state.waiting, settled.failed),
   }
 }
 

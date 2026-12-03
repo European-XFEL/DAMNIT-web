@@ -11,6 +11,7 @@ import {
   type TableDataResult,
 } from '#src/data/table/table-data.queries'
 import { usePreviewPlotData } from '#src/features/plots/hooks/use-preview-plot-data'
+import { countReconnect } from '#src/graphql/live-updates'
 import { typePolicies } from '#src/graphql/type-policies'
 import { serverCell } from '#tests/support/cells'
 import { withProviders } from '#tests/support/render'
@@ -238,6 +239,155 @@ test('a run whose variable is gone by its data request says so, and draws once a
   await vi.waitFor(() => {
     expect(tracedRuns(preview())).toEqual(['Run 1'])
   })
+})
+
+test('a run tries again on the retry clock, and after 3 tries is listed while the others draw', async () => {
+  const { server, wrapper } = setup({
+    fails: ({ run, fields }) => run === 2 && fields === 'data',
+  })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+
+  const { preview } = await renderPreview([1, 2, 3], wrapper)
+
+  // The first try, then one a second later and one two seconds after that
+  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(1000)
+  await vi.advanceTimersByTimeAsync(2000)
+  await vi.advanceTimersByTimeAsync(10)
+
+  expect(server.dataRequests()).toEqual([[1, 2, 3], [2], [2]])
+  expect(preview().failedRuns).toEqual([2])
+  expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 3'])
+  expect(preview().status).toBe('ready')
+})
+
+test('a preview whose every run failed 3 times has failed, and Try again asks again', async () => {
+  const { server, wrapper } = setup({ fails: () => true })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+
+  // Every try fails
+  const { preview } = await renderPreview([1], wrapper)
+  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(1000)
+  await vi.advanceTimersByTimeAsync(2000)
+  await vi.advanceTimersByTimeAsync(10)
+  expect(preview().status).toBe('failed')
+
+  // Try again
+  preview().retryFailed()
+  await vi.advanceTimersByTimeAsync(10)
+
+  expect(
+    server.requests.filter(({ fields }) => fields === 'meta')
+  ).toHaveLength(4)
+})
+
+test('a reconnect asks again for a run that failed 3 times', async () => {
+  const { server, wrapper } = setup({
+    fails: ({ run, fields, asked }) =>
+      run === 2 && fields === 'data' && asked <= 3,
+  })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+
+  // Run 2 fails 3 times
+  const { preview } = await renderPreview([1, 2], wrapper)
+  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(1000)
+  await vi.advanceTimersByTimeAsync(2000)
+  await vi.advanceTimersByTimeAsync(10)
+  expect(preview().failedRuns).toEqual([2])
+
+  // The live connection comes back
+  countReconnect()
+  await vi.advanceTimersByTimeAsync(10)
+
+  expect(server.dataRequests().at(-1)).toEqual([2])
+  expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
+})
+
+test('a run whose metadata loads after 2 failed reads still gets 3 tries at its data', async () => {
+  const { server, wrapper } = setup({
+    fails: ({ run, fields, asked }) =>
+      run === 2 && asked <= (fields === 'meta' ? 2 : 1),
+  })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+
+  const { preview } = await renderPreview([1, 2], wrapper)
+  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(1000)
+  await vi.advanceTimersByTimeAsync(2000)
+  await vi.advanceTimersByTimeAsync(4000)
+  await vi.advanceTimersByTimeAsync(10)
+
+  expect(server.dataRequests()).toEqual([[1], [2], [2]])
+  expect(preview().failedRuns).toEqual([])
+  expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
+})
+
+test('a run whose data never loads stops after 3 tries beside a run whose metadata never loads', async () => {
+  const { server, wrapper } = setup({
+    fails: ({ run, fields }) =>
+      (run === 1 && fields === 'meta') || (run === 2 && fields === 'data'),
+  })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+
+  const { preview } = await renderPreview([1, 2, 3], wrapper)
+  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(1000)
+  await vi.advanceTimersByTimeAsync(2000)
+  await vi.advanceTimersByTimeAsync(4000)
+  await vi.advanceTimersByTimeAsync(8000)
+
+  expect(server.dataRequests()).toEqual([[2, 3], [2], [2]])
+  expect(
+    server.requests.filter(({ fields }) => fields === 'meta')
+  ).toHaveLength(3)
+  expect(preview().failedRuns).toEqual([1, 2])
+  expect(preview().status).toBe('ready')
+})
+
+test('a run added while the retry clock runs, whose metadata fails once, is asked again', async () => {
+  const { wrapper } = setup({
+    fails: ({ run, fields, asked }) =>
+      asked === 1 &&
+      ((run === 2 && fields === 'data') || (run === 3 && fields === 'meta')),
+  })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+
+  // Run 2's data fails, which starts the retry clock
+  const { preview, showRuns } = await renderPreview([1, 2], wrapper)
+  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(10)
+
+  // Run 3 arrives, and its metadata fails before the clock fires
+  await showRuns([1, 2, 3])
+  await vi.advanceTimersByTimeAsync(10)
+
+  // The clock fires
+  await vi.advanceTimersByTimeAsync(1000)
+  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(10)
+
+  expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2', 'Run 3'])
+  expect(preview().status).toBe('ready')
 })
 
 test('a run added to the plot asks the meta request for itself alone, not for runs with metadata or missing before', async () => {

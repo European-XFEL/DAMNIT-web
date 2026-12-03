@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { useApolloClient, useQuery } from '@apollo/client/react'
+import { useApolloClient, useQuery, useReactiveVar } from '@apollo/client/react'
+import { useDidUpdate } from '@mantine/hooks'
 
 import { cellId } from '@damnit-frontend/shared/constants'
 import { useAppSelector } from '#src/app/store/hooks'
+import { reconnectCount, retryDelay } from '#src/graphql/live-updates'
 import type { PlotData, SingleRunKind } from '#src/features/plots/plots.types'
 import {
   CACHED_PREVIEWS_QUERY,
@@ -14,8 +16,11 @@ import type {
   PreviewData,
 } from '#src/features/plots/preview-plot.types'
 import {
+  canTry,
   EMPTY_RUNS,
   requestRuns,
+  resetAttempts,
+  retryWaiting,
   settleRequest,
   unavailableReason,
   type RunsState,
@@ -94,7 +99,7 @@ export function usePreviewPlotData({
   if (current !== keyed) {
     setKeyed(current)
   }
-  const { requests, done, missing, failed } = current.state
+  const { requests, done, missing, waiting, retries } = current.state
 
   const update = (change: (state: RunsState) => RunsState) =>
     setKeyed((previous) =>
@@ -132,7 +137,8 @@ export function usePreviewPlotData({
   const toDraw = isLine ? withData : withData.slice(0, 1)
 
   const requested = new Set(requests.flatMap((request) => request.runs))
-  const canAsk = (run: number) => !requested.has(run) && !failed.has(run)
+  const canAsk = (run: number) =>
+    !requested.has(run) && !waiting.has(run) && canTry(current.state, run)
   const withoutMeta = runs.filter((run) => !previewOf.has(run))
   // DAMNIT may have computed a run again since the cache took its reason, so a
   // plot asks once more as it opens, and shows the old reason meanwhile.
@@ -236,15 +242,45 @@ export function usePreviewPlotData({
     }
   }, [])
 
+  // A failed run tries again on the live-updates clock, up to 3 times in all.
+  const retrying = [...waiting].some((run) => canTry(current.state, run))
+  useEffect(() => {
+    if (!retrying) {
+      return
+    }
+
+    const timer = setTimeout(() => update(retryWaiting), retryDelay(retries))
+
+    return () => clearTimeout(timer)
+    // `update` is a new function every render, and would restart the clock.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [retrying, retries, stateKey])
+
+  const retryFailed = () => update(resetAttempts)
+
+  const reconnects = useReactiveVar(reconnectCount)
+  useDidUpdate(retryFailed, [reconnects])
+
   const drawn = toDraw.filter(({ preview }) => hasData(preview))
+
+  // The runs out of tries that the plot needs, for their metadata or data.
+  const needed = new Set([
+    ...withoutMeta,
+    ...toDraw.filter(({ preview }) => !hasData(preview)).map(({ run }) => run),
+  ])
+  const failedRuns = runs.filter(
+    (run) => needed.has(run) && !canTry(current.state, run)
+  )
 
   const loading =
     requests.some(({ runs }) => runs.some((run) => !rechecking.has(run))) ||
     wanted.data.length > 0 ||
-    withoutMeta.some((run) => !failed.has(run))
-  const nothingDrew =
-    !drawn.length && runs.some((run) => failed.has(run) && !rechecking.has(run))
-  const status = previewStatus({ loading, failed: nothingDrew })
+    retrying ||
+    withoutMeta.some((run) => canTry(current.state, run))
+  const status = previewStatus({
+    loading,
+    failed: failedRuns.length > 0 && !drawn.length,
+  })
 
   // Why a plot with no run to draw has nothing, once every run is known.
   const reasons = runs.flatMap((run) => {
@@ -273,5 +309,12 @@ export function usePreviewPlotData({
       }
     : NO_DATA
 
-  return { data: plotData, status, unavailable, singleRun }
+  return {
+    data: plotData,
+    status,
+    unavailable,
+    failedRuns,
+    retryFailed,
+    singleRun,
+  }
 }
