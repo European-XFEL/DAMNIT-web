@@ -71,16 +71,15 @@ export function settledRuns(
   return { loaded, failed, missing }
 }
 
+type RequestRunsOptions = {
+  wanted: Record<PreviewFields, number[]>
+  seen: PreviewRequest['seen']
+}
+
 // Metadata goes in one request, and data in several.
 export function requestRuns(
   state: RunsState,
-  {
-    wanted,
-    seen,
-  }: {
-    wanted: Record<PreviewFields, number[]>
-    seen: PreviewRequest['seen']
-  }
+  { wanted, seen }: RequestRunsOptions
 ): RunsState {
   const batches = [
     ...(wanted.meta.length
