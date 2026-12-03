@@ -82,6 +82,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - On the test host, the frontend mounts `/var/log/webserver` and no longer `frontend/certs`.
 - Proposal details in `proposals.sqlite`, set by `DW_API_PROPOSALS_DB_PATH`, in place of `dw_api.sqlite` and `DW_API_DB_PATH`.
 - `DAMNIT_WEB_VERSION` for every frontend build, set from `scripts/version.sh` as `frontend/README.md` shows. An image build stops without it.
+- A second container, `proposal-sync`, in the compose files, which mounts `./db` and `/gpfs`.
 
 ## [0.2.0] - 2026-01-22
 
