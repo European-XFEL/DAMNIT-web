@@ -90,6 +90,15 @@ def test_a_grid_of_text_is_unsupported_in_both_reads():
     assert preview == {"reason": "unsupported", "detail": None}
 
 
+@pytest.mark.usefixtures("all_value_types")
+def test_an_empty_text_array_is_unsupported_in_both_reads():
+    header = read_preview_type(999001, (999001, 1), "no_labels")
+    preview = read_preview(999001, (999001, 1), "no_labels")
+
+    assert header == {"reason": "unsupported", "detail": None}
+    assert preview == {"reason": "unsupported", "detail": None}
+
+
 # -----------------------------------------------------------------------------
 # Headers of plain datasets, as DAMNIT writes an ndarray
 
