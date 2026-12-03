@@ -1,20 +1,26 @@
+import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import httpx
 import pytest
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from damnit_api._mymdc.clients import MyMdCClientMock
 from damnit_api._mymdc.models import Proposal, User, UserProposals
 from damnit_api.auth.models import DEV_USER
 from damnit_api.auth.models import User as WebUser
+from damnit_api.databases import proposals
 from damnit_api.metadata.services import (
     _fetch_proposal_meta,
     _proposal_folder,
     _search_damnit_dir,
     check_user_may_write,
     is_proposal_writer,
+    upsert_proposal_meta,
 )
 from damnit_api.shared.errors import ForbiddenError
 from damnit_api.shared.settings import settings
@@ -130,6 +136,34 @@ async def test_the_details_say_when_the_embargo_ends_and_if_the_data_is_open(
 def test_a_proposal_mymdc_gives_an_empty_path_for_fails_with_a_value_error():
     with pytest.raises(ValueError, match="no path for proposal 900001"):
         _proposal_folder(900001, "")
+
+
+@pytest.mark.asyncio
+async def test_a_row_another_process_stored_first_is_updated_not_inserted_twice(
+    recorded_mymdc, tmp_path
+):
+    path = tmp_path / "proposals.sqlite"
+    await proposals.migrate(path)
+    details = await _fetch_proposal_meta(recorded_mymdc, 900001)
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute(
+            "INSERT INTO proposalmeta (id, number, cycle, instrument, path, title,"
+            " principal_investigator, proposal_read_only, open_data)"
+            " VALUES (?, 900001, '201730', 'FXE', '', 'Stale', 'X', 0, 0)",
+            (details.id,),
+        )
+
+    engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
+    try:
+        async with AsyncSession(engine) as session:
+            await upsert_proposal_meta(session, details)
+            await session.commit()
+    finally:
+        await engine.dispose()
+
+    with closing(sqlite3.connect(path)) as connection:
+        rows = connection.execute("SELECT number, title FROM proposalmeta").fetchall()
+    assert rows == [(900001, details.title)]
 
 
 @pytest.mark.asyncio

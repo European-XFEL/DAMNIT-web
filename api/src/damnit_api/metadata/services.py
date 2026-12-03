@@ -7,7 +7,10 @@ from typing import TYPE_CHECKING
 
 import httpx
 from anyio import Path as APath
+from sqlalchemy import func
+from sqlalchemy.dialects.sqlite import insert
 from sqlmodel import col, select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from .. import get_logger
 from ..runs.sqlite import DAMNIT_PATH
@@ -319,10 +322,32 @@ async def _get_proposal_meta(
         return result
 
     fetched = await _fetch_proposal_meta(client, proposal_number)
-    result = ProposalMeta(**fetched.model_dump())
-    session.add(result)
+    result = await upsert_proposal_meta(session, fetched)
     await session.commit()
     return result
+
+
+async def upsert_proposal_meta(
+    session: AsyncSession, details: ProposalMetaBase
+) -> ProposalMeta:
+    """Store `details` as its proposal's row, over any row another process stored
+    since this one looked. The caller commits."""
+    values = details.model_dump(exclude={"semester"})
+    statement = (
+        insert(ProposalMeta)
+        .values(values)
+        .on_conflict_do_update(
+            index_elements=["id"],
+            # An upsert skips the column's onupdate.
+            set_={**values, "updated_at": func.now()},
+        )
+        .returning(ProposalMeta)
+    )
+    result = await session.exec(
+        statement, execution_options={"populate_existing": True}
+    )
+
+    return result.scalar_one()
 
 
 def _chunks(list_, n=10):
@@ -359,14 +384,12 @@ async def _get_proposal_meta_many(
             *[_fetch_proposal_meta(client, number) for number in chunk],
             return_exceptions=True,
         )
-        new = [
-            ProposalMeta(**p.model_dump())
-            for p in new_fetched
-            if not isinstance(p, BaseException)
-        ]
-        session.add_all(new)
+        results.extend([
+            await upsert_proposal_meta(session, details)
+            for details in new_fetched
+            if not isinstance(details, BaseException)
+        ])
         await session.commit()
-        results.extend(new)
 
     return [p for p in results if all(f(p) for f in filters)]
 
