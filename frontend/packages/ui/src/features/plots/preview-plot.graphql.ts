@@ -93,11 +93,16 @@ export const PREVIEW_TIMES = buildPreviewDocuments({
   cellFields: 'computed_at',
 })
 
+type WritePreviewCellsOptions = {
+  fragment: DocumentNode
+  data: PreviewRunsResult
+}
+
 // Each answered cell alone, never through `runs`: that field is the table's
 // run list, which would gain the plot's runs with cells it cannot draw.
 export function writePreviewCells(
   cache: ApolloCache<unknown>,
-  { fragment, data }: { fragment: DocumentNode; data: PreviewRunsResult }
+  { fragment, data }: WritePreviewCellsOptions
 ) {
   // One broadcast for all of them: each write on its own re-reads every cell
   // the plot watches, 6.6 s in all for 1000 runs.
