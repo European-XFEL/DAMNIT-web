@@ -69,13 +69,7 @@ class MyMdCPort(ABC):
 
     @async_lru.alru_cache(ttl=60 * 60)  # TODO: remove
     async def get_user_proposals(self, id: UserId) -> UserProposals:
-        """Get all proposals associated with a user ID.
-
-        !!! todo
-
-            Request ITDM return this directly from `users/{id}/proposals` endpoint then
-            we can remove the grouping logic here
-        """
+        """Get all proposals associated with a user ID."""
         user_proposals = UserProposals.model_validate(
             await self._get_user_proposals(id)
         )
