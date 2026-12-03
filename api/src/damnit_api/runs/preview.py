@@ -32,6 +32,9 @@ class Unavailable:
     reason: PreviewReason
     detail: str | None = None
 
+    def as_dict(self):
+        return {"reason": self.reason.value, "detail": self.detail}
+
 
 @dataclass(frozen=True)
 class Loaded:
@@ -63,17 +66,15 @@ def read_preview(proposal, run_id, variable):
     """
     preview = load_preview(proposal, run_id, variable)
     if isinstance(preview, Unavailable):
-        return {"reason": preview.reason.value, "detail": preview.detail}
+        return preview.as_dict()
 
     return encode(preview, name=variable)
 
 
 def load_preview(proposal, run_id, variable):  # noqa: C901
     """Read the preview of one run's variable, or the reason it has none."""
-    path = get_damnit_path(str(proposal))
-    try:
-        var_data = Damnit(path)[*run_id, variable]
-    except KeyError:
+    var_data = find_variable(proposal, run_id, variable)
+    if var_data is None:
         return Unavailable(PreviewReason.MISSING)
 
     data = var_data.preview_data(data_fallback=False)
@@ -138,6 +139,15 @@ def load_preview(proposal, run_id, variable):  # noqa: C901
             data = get_png(data)
 
     return Loaded(data, dtype, attrs)
+
+
+def find_variable(proposal, run_id, variable):
+    """Return DAMNIT's record of one run's variable, or None when it has none."""
+    damnit = Damnit(get_damnit_path(str(proposal)))
+    try:
+        return damnit[*run_id, variable]
+    except KeyError:
+        return None
 
 
 def too_large(raw_size):
@@ -439,11 +449,9 @@ def read_preview_type(proposal, run_id, variable):
     It reads the run file's headers and no data, so a plot can type every run
     before it fetches any. Its rules follow what `load_preview` decides.
     """
-    path = get_damnit_path(str(proposal))
-    try:
-        var_data = Damnit(path)[*run_id, variable]
-    except KeyError:
-        return {"reason": PreviewReason.MISSING.value, "detail": None}
+    var_data = find_variable(proposal, run_id, variable)
+    if var_data is None:
+        return Unavailable(PreviewReason.MISSING).as_dict()
 
     with h5py.File(var_data.file) as file:
         header = read_header(
@@ -451,7 +459,7 @@ def read_preview_type(proposal, run_id, variable):
             var_data.name,  # FIX: # pyright: ignore[reportAttributeAccessIssue]
         )
     if isinstance(header, Unavailable):
-        return {"reason": header.reason.value, "detail": header.detail}
+        return header.as_dict()
 
     return {
         "dtype": header.dtype.value,
