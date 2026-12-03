@@ -160,12 +160,12 @@ noauth_router = APIRouter(prefix="/oauth", tags=["auth"])
 
 @noauth_router.get("/userinfo")
 async def noauth_userinfo():
-    from ..metadata.services import LOCAL_CYCLE, _local_proposal_number
+    from ..metadata.services import _local_proposal_meta, _local_proposal_number
 
     proposals = {}
     proposal_number = await _local_proposal_number()
     if proposal_number:
-        proposals = {LOCAL_CYCLE: [proposal_number]}
+        proposals = {_local_proposal_meta(proposal_number).semester: [proposal_number]}
 
     return {**models.DEV_USER.model_dump(), "proposals_by_semester": proposals}
 
