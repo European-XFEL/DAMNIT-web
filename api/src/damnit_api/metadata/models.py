@@ -6,7 +6,7 @@ from pydantic import computed_field
 from sqlmodel import JSON, Column, Field, SQLModel
 
 from .. import get_logger
-from .._db.models import CreatedAtMixin, UpdatedAtMixin
+from .._db.models import CreatedAtMixin, UpdatedAtMixin, UtcDateTime
 from ..shared.models import ProposalCycle, ProposalNumber
 
 logger = get_logger()
@@ -32,11 +32,11 @@ class ProposalMetaBase(SQLModel):
     )
 
     proposal_read_only: bool = False
-    damnit_path_last_check: datetime | None = None
+    damnit_path_last_check: datetime | None = Field(default=None, sa_type=UtcDateTime)
 
-    embargo_ends_at: datetime | None = None
+    embargo_ends_at: datetime | None = Field(default=None, sa_type=UtcDateTime)
     open_data: bool = False
-    details_read_at: datetime | None = None
+    details_read_at: datetime | None = Field(default=None, sa_type=UtcDateTime)
 
     @computed_field
     def year_half(self) -> str | None:
