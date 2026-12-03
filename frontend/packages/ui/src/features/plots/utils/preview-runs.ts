@@ -1,9 +1,6 @@
 import { chunk, partition } from 'lodash-es'
 
-import type {
-  PreviewRunsResult,
-  PreviewRunsVariables,
-} from '#src/features/plots/preview-plot.graphql'
+import type { PreviewRunsResult } from '#src/features/plots/preview-plot.graphql'
 import type { PreviewReason } from '#src/features/plots/preview-plot.types'
 
 // Each data request reads its runs one after another in the API's pool, so a
@@ -20,7 +17,7 @@ export type PreviewRequest = {
 
 export type RunsState = {
   requests: readonly PreviewRequest[]
-  // Never starts over, so no loader is reused for another request.
+  // Never starts over, so no two requests share a key.
   nextKey: number
   // Runs a request answered, which the cache may not have broadcast yet.
   answered: Record<PreviewFields, ReadonlySet<number>>
@@ -149,23 +146,4 @@ export function unavailableReason(
   const order: PreviewReason[] = ['too_large', 'unsupported', 'missing']
 
   return order.find((reason) => reasons.includes(reason)) ?? null
-}
-
-type PreviewRunsVariablesOptions = {
-  proposal: string
-  runs: number[]
-  variable: string
-}
-
-export function previewRunsVariables({
-  proposal,
-  runs,
-  variable,
-}: PreviewRunsVariablesOptions): PreviewRunsVariables {
-  return {
-    proposal,
-    ids: runs.map((run) => ({ proposal, run })),
-    per_page: runs.length,
-    variable,
-  }
 }
