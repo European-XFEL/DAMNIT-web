@@ -151,9 +151,10 @@ export function usePreviewPlotData({
     if (wanted.meta.length || wanted.data.length) {
       update((state) => requestRuns(state, wanted))
     }
-    // Once per set of wanted runs: `update` is a new function every render.
+    // Once per set of wanted runs and per state: `update` is a new function
+    // every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wantedKey])
+  }, [wantedKey, stateKey])
 
   const settle = (key: number, settled: Settled) => {
     // A run answered with no cell has none on the server, so a cell the cache
