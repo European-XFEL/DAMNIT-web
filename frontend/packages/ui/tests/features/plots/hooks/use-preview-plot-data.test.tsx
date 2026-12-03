@@ -264,6 +264,28 @@ test('a run tries again on the retry clock, and after 3 tries is listed while th
   expect(preview().status).toBe('ready')
 })
 
+test("a heatmap whose first run's data fails 3 times has failed, and asks no other run", async () => {
+  const { server, wrapper } = setup({
+    previewFor: heatmapFor,
+    fails: ({ run, fields }) => run === 4 && fields === 'data',
+  })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+
+  const { preview } = await renderPreview([4, 5, 6], wrapper)
+  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(1000)
+  await vi.advanceTimersByTimeAsync(2000)
+  await vi.advanceTimersByTimeAsync(10)
+
+  expect(server.dataRequests()).toEqual([[4], [4], [4]])
+  expect(tracedRuns(preview())).toEqual([])
+  expect(preview().failedRuns).toEqual([4])
+  expect(preview().status).toBe('failed')
+})
+
 test('a preview whose every run failed 3 times has failed, and Try again asks again', async () => {
   const { server, wrapper } = setup({ fails: () => true })
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
