@@ -9,7 +9,7 @@ const DATA_REQUEST_SIZE = 50
 
 export type PreviewFields = 'meta' | 'data'
 
-export type PreviewRequest = {
+type PreviewRequest = {
   key: number
   fields: PreviewFields
   runs: number[]
