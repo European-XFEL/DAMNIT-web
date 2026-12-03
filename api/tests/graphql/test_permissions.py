@@ -83,7 +83,7 @@ async def test_is_proposal_member_malformed_proposal():
 @pytest.mark.asyncio
 async def test_is_proposal_member_allowed(mocker):
     check = mocker.patch(
-        "damnit_api.auth.permissions._check_user_allowed",
+        "damnit_api.auth.permissions.check_user_may_view",
         new_callable=mocker.AsyncMock,
     )
     ctx = _context(user="resolved-user")
@@ -114,7 +114,7 @@ async def test_is_proposal_member_safe_upstream_error():
 @pytest.mark.asyncio
 async def test_is_proposal_member_forbidden(mocker):
     mocker.patch(
-        "damnit_api.auth.permissions._check_user_allowed",
+        "damnit_api.auth.permissions.check_user_may_view",
         new_callable=mocker.AsyncMock,
         side_effect=ForbiddenError("nope"),
     )
