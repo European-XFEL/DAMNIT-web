@@ -5,7 +5,7 @@ from strawberry.permission import BasePermission
 from strawberry.types import Info
 
 from .. import get_logger
-from ..metadata.services import check_user_may_view
+from ..metadata.services import check_user_may_view, check_user_may_write
 from ..shared.errors import ForbiddenError
 
 logger = get_logger()
@@ -26,7 +26,8 @@ class IsProposalViewer(BasePermission):
             # Permission check on a field without a database doesn't make sense, so
             # raise a specific error for these cases
             await logger.aerror(
-                "IsProposalViewer applied to a field without a `database` argument",
+                "Proposal permission applied to a field without a `database` argument",
+                permission=type(self).__name__,
                 field=getattr(info, "field_name", None),
             )
             msg = "Field is misconfigured for proposal authorization."
@@ -47,6 +48,9 @@ class IsProposalViewer(BasePermission):
 
         try:
             user = await info.context.get_user()
+            await self._check_user(proposal, user, info.context.mymdc)
+        except ForbiddenError:
+            return False
         except Exception as exc:
             # Do not respond with upstream errors directly, might contain internal
             # info that shouldn't be sent to client.
@@ -54,11 +58,18 @@ class IsProposalViewer(BasePermission):
             await logger.aexception(msg, proposal=proposal_str)
             raise StrawberryGraphQLError(msg) from exc
 
-        try:
-            await check_user_may_view(proposal, user)
-            return True
-        except ForbiddenError:
-            return False
+        return True
+
+    async def _check_user(self, proposal, user, client):
+        await check_user_may_view(proposal, user)
+
+
+class IsProposalWriter(IsProposalViewer):
+    message = "Writing to this proposal is forbidden."
+
+    async def _check_user(self, proposal, user, client):
+        await check_user_may_write(client, proposal, user)
 
 
 PROPOSAL_VIEW_PERMISSIONS = [IsAuthenticated, IsProposalViewer]
+PROPOSAL_WRITE_PERMISSIONS = [IsAuthenticated, IsProposalWriter]
