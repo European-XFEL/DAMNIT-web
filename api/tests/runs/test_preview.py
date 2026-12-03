@@ -1,4 +1,5 @@
 import base64
+import shutil
 
 import h5py
 import numpy as np
@@ -12,8 +13,11 @@ from damnit_api.runs.preview import (
     encode,
     encode_coord,
     read_header,
+    read_preview_type,
 )
 from damnit_api.shared.const import DamnitType, PreviewReason
+
+from ..conftest import ALL_VALUE_TYPES_DIR
 
 
 def test_a_coord_of_real_train_ids_decodes_to_the_same_ids():
@@ -29,6 +33,24 @@ def test_a_date_coord_comes_back_as_iso_text():
     dates = np.array(["2026-01-01T09:00", "2026-01-01T09:10"], dtype="datetime64[s]")
 
     assert encode_coord(dates) == ["2026-01-01T09:00:00", "2026-01-01T09:10:00"]
+
+
+@pytest.fixture
+def proposal_copy(tmp_path, monkeypatch):
+    """Return a copy of the mock proposal, which the preview reads in its place."""
+    damnit_dir = shutil.copytree(ALL_VALUE_TYPES_DIR, tmp_path / "damnit")
+    monkeypatch.setattr(
+        "damnit_api.runs.preview.get_damnit_path", lambda proposal: str(damnit_dir)
+    )
+    return damnit_dir
+
+
+def test_a_run_with_no_run_file_has_no_such_variable(proposal_copy):
+    (proposal_copy / "extracted_data" / "p999001_r1.h5").unlink()
+
+    preview = read_preview_type(999001, (999001, 1), "trace")
+
+    assert preview == {"reason": "missing", "detail": None}
 
 
 # -----------------------------------------------------------------------------
