@@ -5,8 +5,11 @@ Each folder under `tests/mock/proposals/` is one mock proposal, built by
 the real `runs.sqlite` and extracted data through the `runs` package.
 """
 
+import base64
+import json
 from concurrent.futures import ThreadPoolExecutor
 
+import numpy as np
 import pytest
 from damnit.api import VariableData
 
@@ -325,6 +328,241 @@ async def test_a_dataset_comes_back_with_no_data_and_is_never_read(
     # Reading the whole value is the cost, and the result looks the same with it.
     # The array's read shows that the spy sees the reads.
     assert [call.args[0].name for call in read.call_args_list] == ["pulse_energy"]
+
+
+# -----------------------------------------------------------------------------
+# A cell's preview
+
+TYPE_FIELDS = """
+    __typename
+    ... on PreviewData { dtype dims shape }
+    ... on PreviewUnavailable { reason detail }
+"""
+DATA_FIELDS = """
+    __typename
+    ... on PreviewData { dtype dims shape coords attrs data }
+    ... on PreviewUnavailable { reason detail }
+"""
+
+
+def preview_query(fields, *, runs=None, names=None):
+    ids = ""
+    if runs is not None:
+        ids = (
+            ", ids: ["
+            + ", ".join(f'{{proposal: "{PROPOSAL}", run: {run}}}' for run in runs)
+            + "]"
+        )
+    names_arg = "" if names is None else f"(names: {json.dumps(list(names))})"
+    return f"""
+        query {{
+          runs(database: {{proposal: "{PROPOSAL}"}}, per_page: 10{ids}) {{
+            run
+            cells{names_arg} {{ name preview {{ {fields} }} }}
+          }}
+        }}
+    """
+
+
+async def fetch_previews(client, fields, **kwargs):
+    """Fetch the previews of every run asked for, keyed by run and variable name."""
+    data = await post_query(client, preview_query(fields, **kwargs))
+
+    return {
+        run["run"]: {cell["name"]: cell["preview"] for cell in run["cells"]}
+        for run in data["runs"]
+    }
+
+
+def decode(text, dtype):
+    return np.frombuffer(base64.b64decode(text), dtype=dtype)
+
+
+async def test_a_cells_preview_comes_back_for_each_run_asked_for(local_client):
+    previews = await fetch_previews(
+        local_client, DATA_FIELDS, runs=[1, 3], names=["trace"]
+    )
+
+    run_1, run_3 = previews[1]["trace"], previews[3]["trace"]
+    assert run_1["dtype"] == "array1d"
+    assert run_1["shape"] == [200]
+    assert decode(run_1["data"], "<f8").shape == (200,)
+    assert not np.array_equal(
+        decode(run_1["data"], "<f8"), decode(run_3["data"], "<f8")
+    )
+
+
+async def test_a_line_keeps_its_train_ids_and_its_values_as_float64(
+    local_client,
+):
+    previews = await fetch_previews(
+        local_client, DATA_FIELDS, runs=[1], names=["pulse_energy"]
+    )
+
+    preview = previews[1]["pulse_energy"]
+    assert preview["dims"] == ["trainId"]
+    train_ids = decode(preview["coords"]["trainId"], "<f8")
+    assert train_ids.tolist() == list(range(1_001_000, 1_001_100))
+    assert 400 < decode(preview["data"], "<f8").mean() < 600
+
+
+async def test_a_heatmaps_nan_rows_stay_nan_and_its_color_range_comes_along(
+    local_client,
+):
+    previews = await fetch_previews(
+        local_client, DATA_FIELDS, runs=[1], names=["narrow_heatmap"]
+    )
+
+    heatmap = previews[1]["narrow_heatmap"]
+    assert heatmap["shape"] == [600, 20]
+    values = decode(heatmap["data"], "<f4").reshape(600, 20)
+    assert np.isnan(values[200:220]).all()
+    assert not np.isnan(values[199]).any()
+    assert len(heatmap["attrs"]["colormap_range"]) == 2
+
+
+async def test_missing_unsupported_and_too_large_previews_come_back_apart(
+    previews_in_a_thread, local_client, monkeypatch
+):
+    monkeypatch.setattr("damnit_api.runs.preview.PREVIEW_LIMIT_BYTES", 2000)
+
+    previews = await fetch_previews(
+        local_client,
+        DATA_FIELDS,
+        runs=[2],
+        names=["fit", "beam_stats", "detector_image"],
+    )
+
+    assert previews[2] == {
+        "fit": {
+            "__typename": "PreviewUnavailable",
+            "reason": "missing",
+            "detail": None,
+        },
+        "beam_stats": {
+            "__typename": "PreviewUnavailable",
+            "reason": "unsupported",
+            "detail": "dataset",
+        },
+        "detector_image": {
+            "__typename": "PreviewUnavailable",
+            "reason": "too_large",
+            "detail": "3072 bytes, over the limit of 2000",
+        },
+    }
+
+
+def fail_on_run_3(proposal, run_id, variable):
+    if run_id[1] == 3:
+        msg = "the worker died"
+        raise RuntimeError(msg)
+    return {"reason": "unsupported", "detail": None}
+
+
+async def test_a_preview_that_fails_to_read_is_null_while_the_other_runs_answer(
+    previews_in_a_thread, local_client, monkeypatch
+):
+    monkeypatch.setattr("damnit_api.runs.preview_pool.read_preview", fail_on_run_3)
+
+    response = await local_client.post(
+        "/graphql",
+        json={"query": preview_query(DATA_FIELDS, runs=[1, 3], names=["trace"])},
+    )
+
+    payload = response.json()
+    previews = {
+        run["run"]: run["cells"][0]["preview"] for run in payload["data"]["runs"]
+    }
+    assert previews == {
+        1: {
+            "__typename": "PreviewUnavailable",
+            "reason": "unsupported",
+            "detail": None,
+        },
+        3: None,
+    }
+    assert [error["message"] for error in payload["errors"]] == ["the worker died"]
+
+
+async def test_a_preview_with_no_data_selected_reads_only_the_headers(
+    previews_in_a_thread, local_client, mocker
+):
+    read = mocker.spy(VariableData, "read")
+    preview_data = mocker.spy(VariableData, "preview_data")
+
+    previews = await fetch_previews(
+        local_client, TYPE_FIELDS, runs=[1], names=["long_trace", "frame_stack"]
+    )
+
+    # The stored shape, where the data would come back downsampled to 10,000
+    assert previews[1]["long_trace"]["shape"] == [12_000]
+    assert previews[1]["frame_stack"]["dims"] == ["frame"]
+    # The answer cannot show a read that never ran, so the spies check for one
+    assert read.call_count == 0
+    assert preview_data.call_count == 0
+
+
+async def test_a_previews_data_carries_the_time_its_value_was_computed(local_client):
+    query = f"""
+        query {{
+          runs(
+            database: {{proposal: "{PROPOSAL}"}}
+            ids: [{{proposal: "{PROPOSAL}", run: 1}}]
+          ) {{
+            cells(names: ["trace"]) {{
+              computed_at
+              preview {{ ... on PreviewData {{ computed_at }} }}
+            }}
+          }}
+        }}
+    """
+
+    data = await post_query(local_client, query)
+
+    cell = data["runs"][0]["cells"][0]
+    assert cell["computed_at"] is not None
+    assert cell["preview"]["computed_at"] == cell["computed_at"]
+
+
+async def test_a_preview_selected_twice_reads_its_data_when_either_selects_it(
+    local_client,
+):
+    query = f"""
+        query {{
+          runs(
+            database: {{proposal: "{PROPOSAL}"}}
+            ids: [{{proposal: "{PROPOSAL}", run: 1}}]
+          ) {{
+            cells(names: ["trace"]) {{
+              preview {{ {TYPE_FIELDS} }}
+              preview {{ ... on PreviewData {{ data }} }}
+            }}
+          }}
+        }}
+    """
+
+    data = await post_query(local_client, query)
+
+    preview = data["runs"][0]["cells"][0]["preview"]
+    assert preview["dtype"] == "array1d"
+    assert preview["data"] is not None
+
+
+async def test_the_header_type_of_every_preview_matches_its_data_type(local_client):
+    headers = await fetch_previews(local_client, TYPE_FIELDS)
+    full = await fetch_previews(local_client, DATA_FIELDS)
+
+    def types(previews):
+        return {
+            (run, name): preview.get("dtype") or preview["reason"]
+            for run, cells in previews.items()
+            for name, preview in cells.items()
+        }
+
+    assert types(headers) == types(full)
+    assert types(full)[1, "shutter_open"] == "boolean"
+    assert types(full)[1, "labels"] == "string"
+    assert types(full)[1, "complex_spectrum"] == "unsupported"
 
 
 @pytest.mark.parametrize("damnit_dir", [NO_RUNS_DIR], ids=["no runs"])
