@@ -7,6 +7,7 @@ import {
   type ExamplePreview,
 } from '@damnit-frontend/shared/mocks'
 import type { PreviewUnavailable } from '#src/features/plots/preview-plot.types'
+import type { PreviewFields } from '#src/features/plots/utils/preview-runs'
 import {
   PREVIEW_DATA_QUERY_NAME,
   PREVIEW_META_QUERY_NAME,
@@ -16,7 +17,7 @@ import {
 // shapes for each request, or a reason it has none, which no example saves.
 export type SavedPreview = ExamplePreview | PreviewUnavailable
 
-const FIELDS: Partial<Record<string, 'meta' | 'data'>> = {
+const FIELDS: Partial<Record<string, PreviewFields>> = {
   [PREVIEW_META_QUERY_NAME]: 'meta',
   [PREVIEW_DATA_QUERY_NAME]: 'data',
 }
@@ -37,7 +38,7 @@ export type CreatePreviewServerOptions = {
   // Whether this read of the run fails, given how many times it was asked.
   fails?: (read: {
     run: number
-    fields: 'meta' | 'data'
+    fields: PreviewFields
     asked: number
   }) => boolean
 }
@@ -51,7 +52,7 @@ export function createPreviewServer({
   computedAtFor = () => null,
   fails = () => false,
 }: CreatePreviewServerOptions) {
-  const requests: { fields: 'meta' | 'data'; runs: number[] }[] = []
+  const requests: { fields: PreviewFields; runs: number[] }[] = []
   const asked = new Map<string, number>()
   let down = false
 
