@@ -210,7 +210,7 @@ export function recordReloadedTimes(
   return changed ? { key: recorded.key, times } : recorded
 }
 
-export function describeOutdatedRuns(runs: number[]) {
+function listRuns(runs: number[]) {
   const ranges: { first: number; last: number }[] = []
   for (const run of runs) {
     const previous = ranges.at(-1)
@@ -222,12 +222,19 @@ export function describeOutdatedRuns(runs: number[]) {
     ranges.push({ first: run, last: run })
   }
 
-  const single = runs.length === 1
-  const list = formatRunRanges(ranges)
+  return formatRunRanges(ranges)
+}
 
-  return single
-    ? `Run ${list} has newer data.`
-    : `Runs ${list} have newer data.`
+export function describeOutdatedRuns(runs: number[]) {
+  return runs.length === 1
+    ? `Run ${listRuns(runs)} has newer data.`
+    : `Runs ${listRuns(runs)} have newer data.`
+}
+
+export function describeFailedRuns(runs: number[]) {
+  return runs.length === 1
+    ? `Run ${listRuns(runs)} failed to load, after 3 tries.`
+    : `Runs ${listRuns(runs)} failed to load, after 3 tries.`
 }
 
 type DescribeHiddenRunsOptions = {
