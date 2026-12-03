@@ -5,7 +5,7 @@ from strawberry.types import Info
 from strawberry.types.nodes import SelectedField
 
 from .. import get_logger
-from ..auth.permissions import PROPOSAL_PERMISSIONS
+from ..auth.permissions import PROPOSAL_VIEW_PERMISSIONS
 from ..metadata.services import _get_proposal_meta, _update_proposal_meta
 from ..runs.sqlite import (
     async_active_proposal,
@@ -27,7 +27,7 @@ RUN_INFO_NAMES = frozenset(KNOWN_DTYPES) - {"proposal", "run"}
 async def _ensure_damnit_path(info: Info, proposal: str) -> None:
     """Ensure the proposal has a DAMNIT path, refreshing from MyMdC if needed.
 
-    Authorization is handled separately by IsProposalMember before this runs.
+    Authorization is handled separately by IsProposalViewer before this runs.
     """
     from ..shared.settings import settings
 
@@ -189,7 +189,7 @@ class Query:
     Defines the GraphQL queries for the Damnit API.
     """
 
-    @strawberry.field(permission_classes=PROPOSAL_PERMISSIONS)
+    @strawberry.field(permission_classes=PROPOSAL_VIEW_PERMISSIONS)
     async def runs(
         self,
         info: Info,
@@ -242,7 +242,7 @@ class Query:
             for c, pair in zip(cells, pairs, strict=True)
         ]
 
-    @strawberry.field(permission_classes=PROPOSAL_PERMISSIONS)
+    @strawberry.field(permission_classes=PROPOSAL_VIEW_PERMISSIONS)
     async def metadata(
         self,
         info: Info,
@@ -263,7 +263,7 @@ class Query:
     # this field once per run. A non-null field that raises propagates the null
     # up to the root, so a single unreadable run would take every other run in
     # the request down with it.
-    @strawberry.field(permission_classes=PROPOSAL_PERMISSIONS)
+    @strawberry.field(permission_classes=PROPOSAL_VIEW_PERMISSIONS)
     async def extracted_data(
         self,
         info: Info,
