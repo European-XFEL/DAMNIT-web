@@ -58,6 +58,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Proposals behind a `usr/` symlink.
 - Opening a proposal by URL before its DAMNIT data was found.
 - Proposal details after a MyMdC change.
+- Proposals starting July to September under the wrong semester in the proposal list.
 - State left over from the previous proposal.
 - Fewer "database is locked" errors in DAMNIT while DAMNIT-web reads.
 - Previews that froze the app for everyone, and slow first loads of preview plots over many runs.
