@@ -23,6 +23,7 @@ def _context(*, oauth_user: Any = "oauth", user: Any = "resolved-user") -> Any:
     return SimpleNamespace(
         oauth_user=oauth_user,
         get_user=AsyncMock(return_value=user),
+        mymdc="mymdc-client",
     )
 
 
