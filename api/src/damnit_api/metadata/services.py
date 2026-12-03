@@ -227,7 +227,7 @@ async def _get_proposal_meta_many(
 
     for chunk in _chunks(list(missing), n=10):
         new_fetched = await asyncio.gather(
-            *[_fetch_proposal_meta(client, no) for no in chunk],
+            *[_fetch_proposal_meta(client, number) for number in chunk],
             return_exceptions=True,
         )
         new = [
@@ -316,7 +316,7 @@ async def update_proposal_meta_many(
     results = []
     for chunk in _chunks(proposal_numbers, n=10):
         new_fetched = await asyncio.gather(
-            *[_update_proposal_meta(client, no, session) for no in chunk],
+            *[_update_proposal_meta(client, number, session) for number in chunk],
             return_exceptions=True,
         )
         results.extend([p for p in new_fetched if not isinstance(p, BaseException)])
