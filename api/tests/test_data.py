@@ -166,6 +166,11 @@ def test_to_dataarray_2d_dataarray_no_coords():
     )
 
 
+def test_to_dataarray_2d_dataarray_keeps_a_default_dim_whose_name_is_taken():
+    data = xr.DataArray(np.random.rand(4, 3)).rename(dim_0="x")
+    assert to_dataarray(data).dims == ("x", "dim_1")
+
+
 def test_to_dataarray_2d_dataarray_with_coords():
     data = xr.DataArray(
         np.random.rand(4, 3),

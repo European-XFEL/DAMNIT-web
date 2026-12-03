@@ -129,6 +129,20 @@ def test_a_text_coord_named_data_leaves_a_heatmap_in_both_reads(save_trace):
     assert preview["dtype"] == "array2d"
 
 
+def test_an_unnamed_dim_keeps_its_name_when_a_coord_is_named_index(save_trace):
+    save_trace(
+        xr.DataArray(
+            np.arange(3.0), dims="dim_0", coords={"index": ("dim_0", [9, 8, 7])}
+        )
+    )
+
+    header = read_preview_type(999001, (999001, 1), "trace")
+    preview = read_preview(999001, (999001, 1), "trace")
+
+    assert header["dims"] == ["dim_0"]
+    assert preview["dims"] == ["dim_0"]
+
+
 # -----------------------------------------------------------------------------
 # Headers of plain datasets, as DAMNIT writes an ndarray
 
