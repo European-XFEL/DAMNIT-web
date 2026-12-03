@@ -53,6 +53,15 @@ test('a query that sends no page gets the first 10 runs', async () => {
   expect(runs).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 })
 
+test('a preview query that asks for no runs is reported as unmocked', async () => {
+  const { resolved } = await resolveOperation('PreviewMetaQuery', {
+    variables: { proposal: PROPOSAL, variable: 'spectrum' },
+    source,
+  })
+
+  expect(resolved).toBe(false)
+})
+
 test('ids narrow the runs before paging', async () => {
   const ids = [12, 13].map((run) => ({ proposal: PROPOSAL, run }))
   const runs = await resolveRuns('SelectedRunQuery', { ids })

@@ -120,7 +120,13 @@ export async function resolveOperation(
       }
       case 'PreviewMetaQuery':
       case 'PreviewDataQuery': {
-        const ids = variables.ids as { proposal: string; run: number }[]
+        const ids = variables.ids as
+          { proposal: string; run: number }[] | undefined
+        // Every caller skips an empty run set, so a preview asking for no runs
+        // means the query drifted rather than the plot being empty.
+        if (!ids?.length) {
+          return unresolved(operationName)
+        }
         const variable = variables.variable as string
         const { data } = await source.runs(proposal)
         // A run with no example data throws MockDataNotFound and takes the
