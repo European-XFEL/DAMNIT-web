@@ -514,12 +514,28 @@ def image_header(dset):
 
 
 def dataset_header(dset):
-    if dset.ndim == 0 and h5py.check_string_dtype(dset.dtype) is not None:
-        return Header(DamnitType.STRING, [], [])
+    if is_text(dset):
+        return text_header(dset)
     if dset.ndim == 0:
         return scalar_header(dset.dtype)
 
     return array_header(dset)
+
+
+def is_text(dset):
+    return h5py.check_string_dtype(dset.dtype) is not None
+
+
+def text_header(dset):
+    """Return the header of a text dataset, typed as DAMNIT's `read()` returns it.
+
+    It reads a text array back as its first item, which is a string only in a
+    1-D array that has one.
+    """
+    if dset.ndim == 0 or (dset.ndim == 1 and len(dset) > 0):
+        return Header(DamnitType.STRING, [], [])
+
+    return Unavailable(PreviewReason.UNSUPPORTED)
 
 
 def explicit_header(obj):

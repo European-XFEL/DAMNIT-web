@@ -97,14 +97,6 @@ def test_a_float_array_of_three_channels_is_no_image(run_file):
     assert header == Unavailable(PreviewReason.UNSUPPORTED)
 
 
-def test_an_array_of_text_has_no_preview(run_file):
-    run_file.create_dataset("labels/data", data=["low", "high"])
-
-    header = read_header(run_file, "labels")
-
-    assert header == Unavailable(PreviewReason.UNSUPPORTED)
-
-
 def test_a_dataarray_of_datetimes_has_no_preview(tmp_path):
     path = tmp_path / "p1_r1.h5"
     times = np.array(["2026-01-01T09:00", "2026-01-01T09:10"], dtype="M8[ns]")
