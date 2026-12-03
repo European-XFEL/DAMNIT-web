@@ -83,7 +83,7 @@ class ProposalsBySemester(RootModel):
 class User(BaseUserInfo):
     """Full user information including list of proposals."""
 
-    _member_proposals: list[int] = PrivateAttr(default_factory=list)
+    _accessible_proposals: list[int] = PrivateAttr(default_factory=list)
     proposals_by_semester: ProposalsBySemester
 
     # Kept one release for browsers still running a frontend that reads it.
@@ -94,8 +94,8 @@ class User(BaseUserInfo):
 
     @property
     def proposals(self) -> list[int]:
-        """Proposals the user is a member of (raw MyMdC membership)."""
-        return self._member_proposals
+        """Proposals accessible to the user, as MyMdC lists them."""
+        return self._accessible_proposals
 
     @classmethod
     async def from_connection(
@@ -104,8 +104,8 @@ class User(BaseUserInfo):
         mymdc: MyMdCClient,
         session: DBSession,
     ) -> Self:
-        """Create a `User` from the request session, which contains a list of proposals
-        that the is a member of.
+        """Create a `User` from the request session, which contains the list of
+        proposals accessible to the user.
 
         !!! note
 
@@ -131,13 +131,13 @@ class User(BaseUserInfo):
         from ..metadata.services import _get_proposal_meta_many
 
         proposals = await mymdc.get_user_proposals(oauth.preferred_username)
-        member_proposals = [
+        accessible_proposals = [
             p.proposal_number for p in proposals.root if p.proposal_number is not None
         ]
 
         proposals_meta = await _get_proposal_meta_many(
             mymdc,
-            member_proposals,
+            accessible_proposals,
             session,
             only_with_damnit=True,  # filters metadata to proposals with a DAMNIT path
         )
@@ -157,6 +157,6 @@ class User(BaseUserInfo):
             "proposals_by_semester": proposals_by_semester,
         })
 
-        res._member_proposals = member_proposals
+        res._accessible_proposals = accessible_proposals
 
         return res

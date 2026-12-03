@@ -34,7 +34,7 @@ class Query:
 
         !!! warning
 
-            Proposals the user is not a member of are silently dropped from the result
+            Proposals not accessible to the user are silently dropped from the result
             rather than raising an error.
         """
         from ..shared.settings import settings
@@ -54,7 +54,7 @@ class Query:
         allowed_proposal_numbers = [n for n in proposal_numbers if n in user.proposals]
         if dropped := set(proposal_numbers) - set(allowed_proposal_numbers):
             await logger.ainfo(
-                "Dropping proposals the user is not a member of",
+                "Dropping proposals not accessible to the user",
                 proposals=sorted(dropped),
                 user=user.preferred_username,
             )
