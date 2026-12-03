@@ -537,3 +537,38 @@ test('a plot opened over a run with a cached reason asks its metadata again, and
     { fields: 'data', runs: [2] },
   ])
 })
+
+test('a cached reason whose metadata fails to load again stays, and the plot is not loading', async () => {
+  const { server, wrapper } = setup({
+    previewFor: () => ({
+      __typename: 'PreviewUnavailable',
+      reason: 'too_large',
+      detail: null,
+    }),
+    // Only the first opening reads run 1's metadata
+    fails: ({ asked }) => asked > 1,
+  })
+
+  // The first opening caches run 1's reason
+  const before = await renderPreview([1], wrapper)
+  await vi.waitFor(() => {
+    expect(before.preview().unavailable).toBe('too_large')
+  })
+  await before.screen.unmount()
+
+  // The next opening's read fails, and waits for the retry clock
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const { preview } = await renderPreview([1], wrapper)
+  await vi.advanceTimersByTimeAsync(10)
+
+  expect(server.requests).toEqual([
+    { fields: 'meta', runs: [1] },
+    { fields: 'meta', runs: [1] },
+  ])
+  expect(preview().unavailable).toBe('too_large')
+  expect(preview().failedRuns).toEqual([])
+  expect(preview().status).toBe('ready')
+})
