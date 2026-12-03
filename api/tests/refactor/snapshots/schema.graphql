@@ -65,6 +65,7 @@ type PreviewData {
   coords: JSON
   attrs: JSON
   data: Any
+  computed_at: Timestamp
 }
 
 enum PreviewReason {

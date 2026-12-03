@@ -106,6 +106,9 @@ class PreviewData:
     coords: JSON | None = None  # FIX: # pyright: ignore[reportInvalidTypeForm]
     attrs: JSON | None = None  # FIX: # pyright: ignore[reportInvalidTypeForm]
     data: Any | None = None
+    # When the value this was read from was computed, which a live push cannot
+    # move on as it moves the cell's own time
+    computed_at: Timestamp | None = None
 
 
 @strawberry.type
@@ -119,7 +122,7 @@ CellPreview = Annotated[
 ]
 
 
-def _to_cell_preview(preview):
+def _to_cell_preview(preview, *, computed_at):
     """Return the GraphQL type of a dict that `PreviewPool.read_preview` returns."""
     if "reason" in preview:
         return PreviewUnavailable(
@@ -134,6 +137,7 @@ def _to_cell_preview(preview):
         coords=preview.get("coords"),
         attrs=preview.get("attrs"),
         data=preview.get("data"),
+        computed_at=computed_at,
     )
 
 
@@ -177,7 +181,7 @@ class Cell:
         )
         key = (self._database, self._run_id, self.name, full)
         preview = await info.context.preview_loader.load(key)
-        return _to_cell_preview(preview)
+        return _to_cell_preview(preview, computed_at=self.computed_at)
 
 
 def _unwrap(entry):
