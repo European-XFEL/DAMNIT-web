@@ -76,6 +76,13 @@ def _force_mock_mymdc(monkeypatch):
     )
 
 
+@pytest.fixture
+def recorded_mymdc():
+    from damnit_api._mymdc.clients import MyMdCClientMock
+
+    return MyMdCClientMock(cassette_file=MYMDC_CASSETTE)
+
+
 @pytest.fixture(autouse=True)
 def _fresh_views_db(tmp_path, monkeypatch):
     """Keep every app started by a test out of the repo's `databases/views.sqlite`."""

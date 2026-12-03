@@ -127,6 +127,11 @@ async def _fetch_proposal_meta(
         damnit_paths_searched=[str(p) for p in damnit_paths_searched],
         proposal_read_only=path_read_only,
         damnit_path_last_check=datetime.now(tz=UTC),
+        embargo_ends_at=(
+            datetime.fromisoformat(proposal.release_at) if proposal.release_at else None
+        ),
+        open_data=bool(proposal.flg_public),
+        details_read_at=datetime.now(tz=UTC),
     )
 
 

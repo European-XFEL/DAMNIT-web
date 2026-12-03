@@ -115,6 +115,18 @@ async def test_only_amore_counts_as_the_damnit_folder(tmp_path):
     assert await _search_damnit_dir(tmp_path) == (amore, [amore])
 
 
+@pytest.mark.asyncio
+async def test_the_details_say_when_the_embargo_ends_and_if_the_data_is_open(
+    recorded_mymdc,
+):
+    meta = await _fetch_proposal_meta(recorded_mymdc, 900001)
+
+    assert str(meta.embargo_ends_at) == "2020-07-11 14:23:52+02:00"
+    assert meta.open_data is True
+    assert meta.details_read_at is not None
+    assert meta.details_read_at > datetime.now(tz=UTC) - timedelta(minutes=1)
+
+
 def test_a_proposal_mymdc_gives_an_empty_path_for_fails_with_a_value_error():
     with pytest.raises(ValueError, match="no path for proposal 900001"):
         _proposal_folder(900001, "")
