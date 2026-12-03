@@ -27,8 +27,8 @@ import styles from './proposals.module.css'
 
 const formatSemester = (semester: string) => {
   const year = semester.slice(0, 4)
-  const month = semester.slice(4, 6)
-  const period = month === '01' ? 'I' : 'II'
+  const half = semester.slice(4, 6)
+  const period = half === '01' ? 'I' : 'II'
   return `${year} - ${period}`
 }
 
