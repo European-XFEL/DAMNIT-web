@@ -11,7 +11,11 @@ from unittest.mock import AsyncMock
 import pytest
 from strawberry.exceptions import StrawberryGraphQLError
 
-from damnit_api.auth.permissions import IsAuthenticated, IsProposalViewer
+from damnit_api.auth.permissions import (
+    IsAuthenticated,
+    IsProposalViewer,
+    IsProposalWriter,
+)
 from damnit_api.shared.errors import ForbiddenError
 
 
@@ -125,3 +129,40 @@ async def test_is_proposal_viewer_forbidden(mocker):
         None, _info(_context()), database=database
     )
     assert result is False
+
+
+# -----------------------------------------------------------------------------
+# IsProposalWriter
+
+
+@pytest.mark.asyncio
+async def test_is_proposal_writer_allowed(mocker):
+    check = mocker.patch(
+        "damnit_api.auth.permissions.check_user_may_write",
+        new_callable=mocker.AsyncMock,
+    )
+    database = SimpleNamespace(proposal="p1234")
+
+    result = await IsProposalWriter().has_permission(
+        None, _info(_context(user="resolved-user")), database=database
+    )
+    assert result is True
+    check.assert_awaited_once_with("mymdc-client", 1234, "resolved-user")
+
+
+@pytest.mark.asyncio
+async def test_is_proposal_writer_safe_upstream_error(mocker):
+    mocker.patch(
+        "damnit_api.auth.permissions.check_user_may_write",
+        new_callable=mocker.AsyncMock,
+        side_effect=RuntimeError(
+            "https://in.xfel.eu/metadata/api/ sensitive error beep boop"
+        ),
+    )
+    database = SimpleNamespace(proposal="p1234")
+
+    with pytest.raises(StrawberryGraphQLError) as excinfo:
+        await IsProposalWriter().has_permission(
+            None, _info(_context()), database=database
+        )
+    assert "sensitive error beep boop" not in str(excinfo.value)
