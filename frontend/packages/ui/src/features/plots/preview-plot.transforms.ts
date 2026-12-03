@@ -1,5 +1,6 @@
 import { runKey } from '#src/data/table/table-data.transforms'
 import type { RunCells } from '#src/data/table/table-data.types'
+import { MAX_ATTEMPTS } from '#src/features/plots/utils/preview-runs'
 import { formatRunRanges } from '#src/utils/format'
 
 import type {
@@ -234,7 +235,7 @@ export function describeOutdatedRuns(runs: number[]) {
 export function describeFailedRuns(runs: number[]) {
   const noun = runs.length === 1 ? 'Run' : 'Runs'
 
-  return `${noun} ${listRuns(runs)} failed to load, after 3 tries.`
+  return `${noun} ${listRuns(runs)} failed to load, after ${MAX_ATTEMPTS} tries.`
 }
 
 type DescribeHiddenRunsOptions = {
