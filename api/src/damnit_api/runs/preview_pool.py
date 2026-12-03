@@ -5,6 +5,7 @@ from concurrent.futures import Executor, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 
 import structlog
+from strawberry.dataloader import DataLoader
 
 from .. import _logging, get_logger
 from ..shared import settings as settings_module
@@ -91,3 +92,25 @@ class PreviewPool:
 
     async def shutdown(self) -> None:
         await asyncio.to_thread(self._executor.shutdown, cancel_futures=True)
+
+
+def new_preview_loader(pool: PreviewPool) -> DataLoader:
+    """Return the request's loader of `Cell.preview`.
+
+    A key is `(database, run_id, variable, full)`, where `run_id` is a
+    `(proposal, run)` pair and `full` asks for the data and not only the
+    header. A read that raises fails its key alone.
+    It caches nothing: a websocket's context lasts its connection, through many
+    recomputes of one preview.
+    """
+
+    async def load(keys):
+        return await asyncio.gather(
+            *(
+                pool.read_preview(database, run_id, variable, full=full)
+                for database, run_id, variable, full in keys
+            ),
+            return_exceptions=True,
+        )
+
+    return DataLoader(load_fn=load, cache=False)
