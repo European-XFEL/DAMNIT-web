@@ -49,16 +49,15 @@ async def _local_proposal_number() -> int | None:
     return await async_active_proposal(DEFAULT_PROPOSAL)
 
 
-async def _fetch_proposal_meta(
-    client: "MyMdCClient", proposal_number: ProposalNumber
-) -> ProposalMetaBase:
-    """Get proposal metadata by proposal number, using the provided MyMdC Client."""
-    proposal = await client.get_proposal_by_number(proposal_number)
-    cycle = await client.get_cycle_by_id(proposal.instrument_cycle_id)
+def _proposal_folder(proposal_number: ProposalNumber, def_proposal_path: str) -> Path:
+    """The proposal's folder on GPFS, from MyMdC's `def_proposal_path`."""
+    if not def_proposal_path:
+        msg = f"MyMdC has no path for proposal {proposal_number}"
+        raise ValueError(msg)
 
     # This **should** always be the raw path,
     # e.g. `/gpfs/exfel/exp/SCS/202131/p900212/raw`
-    path_raw = Path(proposal.def_proposal_path)
+    path_raw = Path(def_proposal_path)
 
     if path_raw.parts[-1] != "raw":
         # Unless it's not
@@ -73,7 +72,16 @@ async def _fetch_proposal_meta(
             # TODO: better exception
             raise ValueError(msg)
 
-    path = _under_data_root(path_raw.parent)
+    return _under_data_root(path_raw.parent)
+
+
+async def _fetch_proposal_meta(
+    client: "MyMdCClient", proposal_number: ProposalNumber
+) -> ProposalMetaBase:
+    """Get proposal metadata by proposal number, using the provided MyMdC Client."""
+    proposal = await client.get_proposal_by_number(proposal_number)
+    cycle = await client.get_cycle_by_id(proposal.instrument_cycle_id)
+    path = _proposal_folder(proposal_number, proposal.def_proposal_path)
 
     try:
         path_read_only = (await APath(path).stat()).st_mode & 0o222 == 0
