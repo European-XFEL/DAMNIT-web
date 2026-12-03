@@ -1,0 +1,256 @@
+import { useEffect, useRef, useState } from 'react'
+import { useApolloClient, useQuery } from '@apollo/client/react'
+
+import { cellId } from '@damnit-frontend/shared/constants'
+import { useAppSelector } from '#src/app/store/hooks'
+import type { PlotData, SingleRunKind } from '#src/features/plots/plots.types'
+import {
+  CACHED_PREVIEWS_QUERY,
+  type PreviewCell,
+} from '#src/features/plots/preview-plot.graphql'
+import type {
+  CellPreview,
+  PreviewData,
+} from '#src/features/plots/preview-plot.types'
+import {
+  EMPTY_RUNS,
+  requestRuns,
+  settleRequest,
+  unavailableReason,
+  type RunsState,
+  type Settled,
+} from '#src/features/plots/utils/preview-runs'
+import { readPreviews } from '#src/features/plots/utils/read-previews'
+import {
+  toPlotMeta,
+  toPlotTrace,
+} from '#src/features/plots/utils/preview-traces'
+
+type UsePreviewPlotDataOptions = {
+  runs: number[]
+  variable: string
+  enabled: boolean
+}
+
+type PreviewStatusOptions = {
+  loading: boolean
+  failed: boolean
+}
+
+function previewStatus({ loading, failed }: PreviewStatusOptions) {
+  if (loading) {
+    return 'loading'
+  }
+
+  return failed ? 'failed' : 'ready'
+}
+
+const NO_DATA: PlotData = { traces: [], meta: { type: 'unsupported' } }
+const MISSING: CellPreview = {
+  __typename: 'PreviewUnavailable',
+  reason: 'missing',
+  detail: null,
+}
+
+const hasData = (preview: CellPreview | undefined): preview is PreviewData =>
+  preview?.__typename === 'PreviewData' && 'data' in preview
+
+// A plot first asks every run for its preview's metadata, from the headers,
+// then fetches data for the runs it draws: every run of a line, the first run
+// of anything else. The plot reads both kinds back from the cache, so it draws
+// what an earlier plot fetched.
+export function usePreviewPlotData({
+  runs: plotRuns,
+  variable,
+  enabled,
+}: UsePreviewPlotDataOptions) {
+  const proposal = useAppSelector((state) => state.metadata.proposal.value)
+  const client = useApolloClient()
+
+  const skip = !enabled || !proposal || !plotRuns.length
+  // A summary plot passes every run of the proposal and needs none of this
+  const runs = skip ? [] : plotRuns
+
+  // A plot draws only the open proposal's runs, whose database is that proposal
+  const idOf = (run: number) =>
+    cellId({ database: proposal, proposal, run, name: variable })
+  const runOf = new Map(runs.map((run) => [idOf(run), run]))
+  const { data: cached } = useQuery<{ cachedCells: PreviewCell[] }>(
+    CACHED_PREVIEWS_QUERY,
+    {
+      variables: { ids: [...runOf.keys()] },
+      fetchPolicy: 'cache-only',
+      returnPartialData: true,
+      skip,
+    }
+  )
+
+  // State of another proposal or variable starts over.
+  const stateKey = `${proposal}:${variable}`
+  const [keyed, setKeyed] = useState({ key: stateKey, state: EMPTY_RUNS })
+  const current =
+    keyed.key === stateKey
+      ? keyed
+      : {
+          key: stateKey,
+          state: { ...EMPTY_RUNS, nextKey: keyed.state.nextKey },
+        }
+  if (current !== keyed) {
+    setKeyed(current)
+  }
+  const { requests, done, missing, failed } = current.state
+
+  const update = (change: (state: RunsState) => RunsState) =>
+    setKeyed((previous) =>
+      previous.key === stateKey
+        ? { ...previous, state: change(previous.state) }
+        : previous
+    )
+
+  // The run's preview as the cache holds it, missing while a request found no
+  // cell and none has come since, and left out while unknown.
+  const previewOf = new Map<number, CellPreview>()
+  const withCell = new Set<number>()
+  for (const cell of cached?.cachedCells ?? []) {
+    const run = runOf.get(cell.id)
+    if (run === undefined) {
+      continue
+    }
+
+    withCell.add(run)
+    if (cell.preview) {
+      previewOf.set(run, cell.preview)
+    }
+  }
+  for (const run of missing) {
+    if (!withCell.has(run)) {
+      previewOf.set(run, MISSING)
+    }
+  }
+
+  const withData = runs.flatMap((run) => {
+    const preview = previewOf.get(run)
+    return preview?.__typename === 'PreviewData' ? [{ run, preview }] : []
+  })
+  const isLine = withData[0]?.preview.dtype === 'array1d'
+  const toDraw = isLine ? withData : withData.slice(0, 1)
+
+  const requested = new Set(requests.flatMap((request) => request.runs))
+  const canAsk = (run: number) => !requested.has(run) && !failed.has(run)
+  const withoutMeta = runs.filter((run) => !previewOf.has(run))
+  const wanted = {
+    meta: withoutMeta.filter((run) => canAsk(run) && !done.meta.has(run)),
+    data: toDraw
+      .filter(({ preview }) => !hasData(preview))
+      .map(({ run }) => run)
+      .filter((run) => canAsk(run) && !done.data.has(run)),
+  }
+
+  const wantedKey = `${wanted.meta.join(',')}|${wanted.data.join(',')}`
+  useEffect(() => {
+    if (wanted.meta.length || wanted.data.length) {
+      update((state) => requestRuns(state, wanted))
+    }
+    // Once per set of wanted runs: `update` is a new function every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantedKey])
+
+  const settle = (key: number, settled: Settled) => {
+    // A run answered with no cell has none on the server, so a cell the cache
+    // still holds for it is stale, and would hide that the run is missing.
+    client.cache.batch({
+      update: (cache) => {
+        for (const run of settled.missing) {
+          cache.evict({
+            id: cache.identify({ __typename: 'Cell', id: idOf(run) }),
+          })
+        }
+      },
+    })
+    update((state) => settleRequest(state, { key, settled }))
+  }
+
+  // Each request goes out once. A request the state drops unsettled, or one
+  // still out when the plot closes, is aborted, which frees the queue.
+  const sent = useRef(new Map<number, AbortController>())
+  useEffect(() => {
+    const open = new Set(requests.map(({ key }) => key))
+    for (const [key, controller] of sent.current) {
+      if (!open.has(key)) {
+        controller.abort()
+        sent.current.delete(key)
+      }
+    }
+
+    for (const { key, fields, runs: asked } of requests) {
+      if (sent.current.has(key)) {
+        continue
+      }
+
+      const controller = new AbortController()
+      sent.current.set(key, controller)
+      void readPreviews(client, {
+        proposal,
+        fields,
+        runs: asked,
+        variable,
+        signal: controller.signal,
+      }).then((settled) => {
+        if (settled) {
+          sent.current.delete(key)
+          settle(key, settled)
+        }
+      })
+    }
+    // `settle` is new every render, and its request's render holds the right one
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requests])
+
+  useEffect(() => {
+    const controllers = sent.current
+    return () => {
+      for (const controller of controllers.values()) {
+        controller.abort()
+      }
+      controllers.clear()
+    }
+  }, [])
+
+  const drawn = toDraw.filter(({ preview }) => hasData(preview))
+
+  const loading =
+    requests.length > 0 ||
+    wanted.data.length > 0 ||
+    withoutMeta.some((run) => !failed.has(run))
+  const nothingDrew = !drawn.length && runs.some((run) => failed.has(run))
+  const status = previewStatus({ loading, failed: nothingDrew })
+
+  // Why a plot with no run to draw has nothing, once every run is known.
+  const reasons = runs.flatMap((run) => {
+    const preview = previewOf.get(run)
+    return preview?.__typename === 'PreviewUnavailable' ? [preview.reason] : []
+  })
+  const unavailable =
+    reasons.length === runs.length ? unavailableReason(reasons) : null
+
+  // An image or a heatmap leaves out its other runs with data.
+  const plotMeta = drawn.length ? toPlotMeta(drawn[0].preview) : null
+  const hiddenCount = withData.length - toDraw.length
+  const kind: SingleRunKind | null =
+    plotMeta?.type === 'image' || plotMeta?.type === 'heatmap'
+      ? plotMeta.type
+      : null
+  const singleRun =
+    kind && hiddenCount > 0 ? { kind, run: drawn[0].run, hiddenCount } : null
+
+  const plotData = plotMeta
+    ? {
+        traces: drawn.map(({ run, preview }) =>
+          toPlotTrace(preview, { run: String(run) })
+        ),
+        meta: plotMeta,
+      }
+    : NO_DATA
+
+  return { data: plotData, status, unavailable, singleRun }
+}

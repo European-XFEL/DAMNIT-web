@@ -1,0 +1,293 @@
+import { ApolloClient, InMemoryCache } from '@apollo/client'
+import { times } from 'lodash-es'
+import { render } from 'vitest-browser-react'
+import { expect, test, vi } from 'vitest'
+
+import { setupStore } from '#src/app/store/store'
+import { setProposalPending } from '#src/data/metadata/metadata.slice'
+import {
+  CACHED_RUNS_QUERY,
+  TABLE_DATA_QUERY,
+  type TableDataResult,
+} from '#src/data/table/table-data.queries'
+import { usePreviewPlotData } from '#src/features/plots/hooks/use-preview-plot-data'
+import { typePolicies } from '#src/graphql/type-policies'
+import { serverCell } from '#tests/support/cells'
+import { withProviders } from '#tests/support/render'
+import {
+  createPreviewServer,
+  type CreatePreviewServerOptions,
+  type SavedPreview,
+} from '#tests/support/previews'
+
+const PROPOSAL = '6996'
+const VARIABLE = 'spectrum'
+
+const spectrumFor = (run: number): SavedPreview => ({
+  dtype: 'array1d',
+  name: VARIABLE,
+  data: [run, run + 1],
+  dims: ['pulse'],
+  coords: { pulse: [0, 1] },
+})
+
+const heatmapFor = (run: number): SavedPreview => ({
+  dtype: 'array2d',
+  name: VARIABLE,
+  data: [
+    [run, 0],
+    [0, run],
+  ],
+  dims: ['y', 'x'],
+  coords: { y: [0, 1], x: [0, 1] },
+})
+
+function setup(options: Partial<CreatePreviewServerOptions> = {}) {
+  const store = setupStore()
+  store.dispatch(setProposalPending(PROPOSAL))
+  const server = createPreviewServer({
+    proposal: PROPOSAL,
+    variable: VARIABLE,
+    previewFor: spectrumFor,
+    ...options,
+  })
+  const cache = new InMemoryCache({ typePolicies })
+  const client = new ApolloClient({ cache, link: server.link })
+
+  return { server, cache, wrapper: withProviders({ store, client }) }
+}
+
+type Preview = ReturnType<typeof usePreviewPlotData>
+
+type HarnessProps = {
+  runs: number[]
+  enabled: boolean
+  onRender: (preview: Preview) => void
+}
+
+function Harness({ runs, enabled, onRender }: HarnessProps) {
+  const preview = usePreviewPlotData({ runs, variable: VARIABLE, enabled })
+  onRender(preview)
+
+  return null
+}
+
+async function renderPreview(
+  runs: number[],
+  wrapper: ReturnType<typeof withProviders>,
+  { enabled = true } = {}
+) {
+  const result: { current: Preview | null } = { current: null }
+  const harness = (runs: number[]) => (
+    <Harness
+      runs={runs}
+      enabled={enabled}
+      onRender={(preview) => {
+        result.current = preview
+      }}
+    />
+  )
+  const screen = await render(harness(runs), { wrapper })
+
+  return {
+    screen,
+    preview: () => result.current!,
+    showRuns: (runs: number[]) => screen.rerender(harness(runs)),
+  }
+}
+
+type PushCellOptions = {
+  run: number
+  computedAt: number
+}
+
+// A live push of one run's cell, as the subscription writes it.
+function pushCell(cache: InMemoryCache, { run, computedAt }: PushCellOptions) {
+  const cell = serverCell({
+    database: PROPOSAL,
+    proposal: PROPOSAL,
+    run,
+    name: VARIABLE,
+    value: run,
+    dtype: 'array',
+  })
+  cache.writeQuery({
+    query: TABLE_DATA_QUERY,
+    variables: { proposal: PROPOSAL },
+    data: {
+      runs: [
+        {
+          __typename: 'DamnitRun',
+          database: PROPOSAL,
+          proposal: PROPOSAL,
+          run,
+          cells: [{ ...cell, computed_at: computedAt }],
+        },
+      ],
+    },
+  })
+}
+
+const tracedRuns = (preview: Preview) =>
+  preview.data.traces.map((trace) => trace.z?.name ?? trace.y?.name)
+
+test('a line asks every run for its metadata, then draws every run', async () => {
+  const { server, wrapper } = setup()
+
+  const { preview } = await renderPreview([1, 2, 3], wrapper)
+
+  await vi.waitFor(() => {
+    expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2', 'Run 3'])
+  })
+  expect(server.requests).toEqual([
+    { fields: 'meta', runs: [1, 2, 3] },
+    { fields: 'data', runs: [1, 2, 3] },
+  ])
+  expect(preview().data.traces[0].y?.value).toEqual([1, 2])
+})
+
+test("a plot adds none of its runs to the table's run list", async () => {
+  const { cache, wrapper } = setup()
+
+  const { preview } = await renderPreview([1, 2], wrapper)
+  await vi.waitFor(() => {
+    expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
+  })
+
+  const table = cache.readQuery<TableDataResult>({
+    query: CACHED_RUNS_QUERY,
+    variables: { proposal: PROPOSAL },
+    returnPartialData: true,
+  })
+  expect(table?.runs ?? []).toEqual([])
+})
+
+test('a heatmap over many runs fetches the data of the one run it draws', async () => {
+  const { server, wrapper } = setup({ previewFor: heatmapFor })
+
+  const { preview } = await renderPreview([4, 5, 6], wrapper)
+
+  await vi.waitFor(() => {
+    expect(tracedRuns(preview())).toEqual(['Run 4'])
+  })
+  expect(server.dataRequests()).toEqual([[4]])
+  expect(preview().singleRun).toEqual({
+    kind: 'heatmap',
+    run: 4,
+    hiddenCount: 2,
+  })
+})
+
+test('a line over more than 50 runs fetches its data 50 runs a request', async () => {
+  const { server, wrapper } = setup()
+  const runs = times(120, (index) => index + 1)
+
+  const { preview } = await renderPreview(runs, wrapper)
+
+  await vi.waitFor(() => {
+    expect(preview().data.traces).toHaveLength(120)
+  })
+  expect(server.dataRequests().map((runs) => runs.length)).toEqual([50, 50, 20])
+})
+
+test('a disabled preview sends nothing', async () => {
+  const { server, wrapper } = setup()
+
+  const disabled = await renderPreview([1, 2], wrapper, { enabled: false })
+  // An enabled one draws, so the server would have seen the other's requests
+  const enabled = await renderPreview([3], wrapper)
+  await vi.waitFor(() => {
+    expect(tracedRuns(enabled.preview())).toEqual(['Run 3'])
+  })
+
+  expect(disabled.preview().status).toBe('ready')
+  expect(server.requests).toEqual([
+    { fields: 'meta', runs: [3] },
+    { fields: 'data', runs: [3] },
+  ])
+})
+
+test('runs with no such variable say so', async () => {
+  const { server, wrapper } = setup({ previewFor: () => undefined })
+
+  const { preview } = await renderPreview([1, 2], wrapper)
+
+  await vi.waitFor(() => {
+    expect(preview().unavailable).toBe('missing')
+  })
+  expect(preview().status).toBe('ready')
+  expect(server.dataRequests()).toEqual([])
+})
+
+test('a run whose variable is gone by its data request says so, and draws once a push brings it back', async () => {
+  let asked = 0
+  const { cache, wrapper } = setup({
+    // The meta request finds the variable, a reprocess removes it before the
+    // data request, and another brings it back
+    previewFor: (run) => (++asked === 2 ? undefined : spectrumFor(run)),
+  })
+
+  // The variable is gone
+  const { preview } = await renderPreview([1], wrapper)
+  await vi.waitFor(() => {
+    expect(preview().unavailable).toBe('missing')
+  })
+  expect(preview().status).toBe('ready')
+
+  // A push brings its cell back
+  pushCell(cache, { run: 1, computedAt: 5000 })
+  await vi.waitFor(() => {
+    expect(tracedRuns(preview())).toEqual(['Run 1'])
+  })
+})
+
+test('a run added to the plot asks the meta request for itself alone, not for runs with metadata or missing before', async () => {
+  const { server, wrapper } = setup({
+    previewFor: (run) => (run === 2 ? undefined : spectrumFor(run)),
+  })
+
+  // Run 1 draws, and run 2 has no such variable
+  const { preview, showRuns } = await renderPreview([1, 2], wrapper)
+  await vi.waitFor(() => {
+    expect(tracedRuns(preview())).toEqual(['Run 1'])
+  })
+
+  // Run 3 arrives
+  await showRuns([1, 2, 3])
+  await vi.waitFor(() => {
+    expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 3'])
+  })
+
+  expect(
+    server.requests
+      .filter(({ fields }) => fields === 'meta')
+      .map(({ runs }) => runs)
+  ).toEqual([[1, 2], [3]])
+})
+
+test('a run with no such variable is asked for its metadata again once a push brings its cell', async () => {
+  const computed = new Set([1])
+  const { server, cache, wrapper } = setup({
+    previewFor: (run) => (computed.has(run) ? spectrumFor(run) : undefined),
+  })
+
+  // Run 2 has no such variable yet
+  const { preview } = await renderPreview([1, 2], wrapper)
+  await vi.waitFor(() => {
+    expect(tracedRuns(preview())).toEqual(['Run 1'])
+  })
+
+  // DAMNIT computes it, and the push brings its cell
+  computed.add(2)
+  pushCell(cache, { run: 2, computedAt: 5000 })
+
+  await vi.waitFor(() => {
+    expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
+  })
+  expect(
+    server.requests
+      .filter(({ fields }) => fields === 'meta')
+      .map(({ runs }) => runs)
+  ).toEqual([[1, 2], [2]])
+  expect(preview().status).toBe('ready')
+})
