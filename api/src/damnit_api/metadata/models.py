@@ -12,6 +12,14 @@ from ..shared.models import ProposalCycle, ProposalNumber
 logger = get_logger()
 
 
+def semester_of(start_date: datetime | None) -> str | None:
+    """`YYYY01` for a start before July, `YYYY02` from July."""
+    if start_date is None:
+        return None
+
+    return f"{start_date.year}{'01' if start_date.month < 7 else '02'}"
+
+
 class ProposalMetaBase(SQLModel):
     """Proposal Metadata."""
 
@@ -40,11 +48,7 @@ class ProposalMetaBase(SQLModel):
 
     @computed_field
     def year_half(self) -> str | None:
-        if self.start_date is None:
-            return None
-
-        year_month = self.start_date.strftime("%Y%m")
-        return str(year_month[:4] + ("01" if year_month[4] < "07" else "02"))
+        return semester_of(self.start_date)
 
 
 class ProposalMeta(ProposalMetaBase, CreatedAtMixin, UpdatedAtMixin, table=True): ...
