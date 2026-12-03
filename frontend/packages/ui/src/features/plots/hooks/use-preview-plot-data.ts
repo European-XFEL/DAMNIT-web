@@ -53,8 +53,7 @@ const MISSING: CellPreview = {
   detail: null,
 }
 
-const hasData = (preview: CellPreview | undefined): preview is PreviewData =>
-  preview?.__typename === 'PreviewData' && 'data' in preview
+const hasData = (preview: PreviewData) => 'data' in preview
 
 // A plot first asks every run for its preview's metadata, from the headers,
 // then fetches data for the runs it draws: every run of a line, the first run
