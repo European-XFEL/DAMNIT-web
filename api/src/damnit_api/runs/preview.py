@@ -142,11 +142,15 @@ def load_preview(proposal, run_id, variable):  # noqa: C901
 
 
 def find_variable(proposal, run_id, variable):
-    """Return DAMNIT's record of one run's variable, or None when it has none."""
+    """Return DAMNIT's record of one run's variable, or None when it has none.
+
+    A run with no run file yet, such as one with only a value typed by hand, has
+    none: DAMNIT opens the file to list a run's variables.
+    """
     damnit = Damnit(get_damnit_path(str(proposal)))
     try:
         return damnit[*run_id, variable]
-    except KeyError:
+    except (KeyError, FileNotFoundError):
         return None
 
 
