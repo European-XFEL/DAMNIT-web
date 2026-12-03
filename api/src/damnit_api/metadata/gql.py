@@ -17,15 +17,9 @@ if TYPE_CHECKING:
 logger = get_logger()
 
 
-@st_pydantic.type(model=models.ProposalMeta, all_fields=True)
+@st_pydantic.type(model=models.ProposalMeta, all_fields=True, include_computed=True)
 class ProposalMeta:
     """Proposal metadata."""
-
-    # NOTE: pydantic computed fields not included by default
-    @strawberry.field
-    def semester(self) -> str | None:
-        # all_fields=True adds start_date as the type is built, which pyright misses.
-        return models.semester_of(self.start_date)  # pyright: ignore[reportAttributeAccessIssue]
 
 
 @strawberry.type
