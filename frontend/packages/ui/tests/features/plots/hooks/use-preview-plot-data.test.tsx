@@ -1,7 +1,7 @@
 import { ApolloClient, InMemoryCache } from '@apollo/client'
 import { times } from 'lodash-es'
 import { render } from 'vitest-browser-react'
-import { expect, onTestFinished, test, vi } from 'vitest'
+import { describe, expect, onTestFinished, test, vi } from 'vitest'
 
 import { setupStore } from '#src/app/store/store'
 import { setProposalPending } from '#src/data/metadata/metadata.slice'
@@ -132,469 +132,481 @@ function pushCell(cache: InMemoryCache, { run, computedAt }: PushCellOptions) {
 const tracedRuns = (preview: Preview) =>
   preview.data.traces.map((trace) => trace.z?.name ?? trace.y?.name)
 
-test('a line asks every run for its metadata, then draws every run', async () => {
-  const { server, wrapper } = setup()
+describe('opening a plot', () => {
+  test('a line asks every run for its metadata, then draws every run', async () => {
+    const { server, wrapper } = setup()
 
-  const { preview } = await renderPreview([1, 2, 3], wrapper)
+    const { preview } = await renderPreview([1, 2, 3], wrapper)
 
-  await vi.waitFor(() => {
-    expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2', 'Run 3'])
-  })
-  expect(server.requests).toEqual([
-    { fields: 'meta', runs: [1, 2, 3] },
-    { fields: 'data', runs: [1, 2, 3] },
-  ])
-  expect(preview().data.traces[0].y?.value).toEqual([1, 2])
-})
-
-test("a plot adds none of its runs to the table's run list", async () => {
-  const { cache, wrapper } = setup()
-
-  const { preview } = await renderPreview([1, 2], wrapper)
-  await vi.waitFor(() => {
-    expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
+    await vi.waitFor(() => {
+      expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2', 'Run 3'])
+    })
+    expect(server.requests).toEqual([
+      { fields: 'meta', runs: [1, 2, 3] },
+      { fields: 'data', runs: [1, 2, 3] },
+    ])
+    expect(preview().data.traces[0].y?.value).toEqual([1, 2])
   })
 
-  const table = cache.readQuery<TableDataResult>({
-    query: CACHED_RUNS_QUERY,
-    variables: { proposal: PROPOSAL },
-    returnPartialData: true,
-  })
-  expect(table?.runs ?? []).toEqual([])
-})
+  test("a plot adds none of its runs to the table's run list", async () => {
+    const { cache, wrapper } = setup()
 
-test('a heatmap over many runs fetches the data of the one run it draws', async () => {
-  const { server, wrapper } = setup({ previewFor: heatmapFor })
+    const { preview } = await renderPreview([1, 2], wrapper)
+    await vi.waitFor(() => {
+      expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
+    })
 
-  const { preview } = await renderPreview([4, 5, 6], wrapper)
-
-  await vi.waitFor(() => {
-    expect(tracedRuns(preview())).toEqual(['Run 4'])
-  })
-  expect(server.dataRequests()).toEqual([[4]])
-  expect(preview().singleRun).toEqual({
-    kind: 'heatmap',
-    run: 4,
-    hiddenCount: 2,
-  })
-})
-
-test('a line over more runs than one request holds draws every run', async () => {
-  const { wrapper } = setup()
-  const runs = times(120, (index) => index + 1)
-
-  const { preview } = await renderPreview(runs, wrapper)
-
-  await vi.waitFor(() => {
-    expect(preview().data.traces).toHaveLength(120)
-  })
-})
-
-test('a disabled preview sends nothing', async () => {
-  const { server, wrapper } = setup()
-
-  const disabled = await renderPreview([1, 2], wrapper, { enabled: false })
-  // An enabled one draws, so the server would have seen the other's requests
-  const enabled = await renderPreview([3], wrapper)
-  await vi.waitFor(() => {
-    expect(tracedRuns(enabled.preview())).toEqual(['Run 3'])
+    const table = cache.readQuery<TableDataResult>({
+      query: CACHED_RUNS_QUERY,
+      variables: { proposal: PROPOSAL },
+      returnPartialData: true,
+    })
+    expect(table?.runs ?? []).toEqual([])
   })
 
-  expect(disabled.preview().status).toBe('ready')
-  expect(server.requests).toEqual([
-    { fields: 'meta', runs: [3] },
-    { fields: 'data', runs: [3] },
-  ])
-})
+  test('a heatmap over many runs fetches the data of the one run it draws', async () => {
+    const { server, wrapper } = setup({ previewFor: heatmapFor })
 
-test('runs with no such variable say so', async () => {
-  const { server, wrapper } = setup({ previewFor: () => undefined })
+    const { preview } = await renderPreview([4, 5, 6], wrapper)
 
-  const { preview } = await renderPreview([1, 2], wrapper)
-
-  await vi.waitFor(() => {
-    expect(preview().unavailable).toBe('missing')
-  })
-  expect(preview().status).toBe('ready')
-  expect(server.dataRequests()).toEqual([])
-})
-
-test('a run whose variable is gone by its data request says so, and draws once a push brings it back', async () => {
-  let asked = 0
-  const { cache, wrapper } = setup({
-    // The meta request finds the variable, a reprocess removes it before the
-    // data request, and another brings it back
-    previewFor: (run) => (++asked === 2 ? undefined : spectrumFor(run)),
+    await vi.waitFor(() => {
+      expect(tracedRuns(preview())).toEqual(['Run 4'])
+    })
+    expect(server.dataRequests()).toEqual([[4]])
+    expect(preview().singleRun).toEqual({
+      kind: 'heatmap',
+      run: 4,
+      hiddenCount: 2,
+    })
   })
 
-  // The variable is gone
-  const { preview } = await renderPreview([1], wrapper)
-  await vi.waitFor(() => {
-    expect(preview().unavailable).toBe('missing')
-  })
-  expect(preview().status).toBe('ready')
+  test('a line over more runs than one request holds draws every run', async () => {
+    const { wrapper } = setup()
+    const runs = times(120, (index) => index + 1)
 
-  // A push brings its cell back
-  pushCell(cache, { run: 1, computedAt: 5000 })
-  await vi.waitFor(() => {
-    expect(tracedRuns(preview())).toEqual(['Run 1'])
+    const { preview } = await renderPreview(runs, wrapper)
+
+    await vi.waitFor(() => {
+      expect(preview().data.traces).toHaveLength(120)
+    })
+  })
+
+  test('a disabled preview sends nothing', async () => {
+    const { server, wrapper } = setup()
+
+    const disabled = await renderPreview([1, 2], wrapper, { enabled: false })
+    // An enabled one draws, so the server would have seen the other's requests
+    const enabled = await renderPreview([3], wrapper)
+    await vi.waitFor(() => {
+      expect(tracedRuns(enabled.preview())).toEqual(['Run 3'])
+    })
+
+    expect(disabled.preview().status).toBe('ready')
+    expect(server.requests).toEqual([
+      { fields: 'meta', runs: [3] },
+      { fields: 'data', runs: [3] },
+    ])
+  })
+
+  test('runs with no such variable say so', async () => {
+    const { server, wrapper } = setup({ previewFor: () => undefined })
+
+    const { preview } = await renderPreview([1, 2], wrapper)
+
+    await vi.waitFor(() => {
+      expect(preview().unavailable).toBe('missing')
+    })
+    expect(preview().status).toBe('ready')
+    expect(server.dataRequests()).toEqual([])
   })
 })
 
-test('a run tries again on the retry clock, and after 3 tries is listed while the others draw', async () => {
-  const { server, wrapper } = setup({
-    fails: ({ run, fields }) => run === 2 && fields === 'data',
-  })
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
+describe('waiting out failed reads', () => {
+  test('a run tries again on the retry clock, and after 3 tries is listed while the others draw', async () => {
+    const { server, wrapper } = setup({
+      fails: ({ run, fields }) => run === 2 && fields === 'data',
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
 
-  const { preview } = await renderPreview([1, 2, 3], wrapper)
+    const { preview } = await renderPreview([1, 2, 3], wrapper)
 
-  // The first try, then one a second later and one two seconds after that
-  await vi.advanceTimersByTimeAsync(10)
-  await vi.advanceTimersByTimeAsync(1000)
-  await vi.advanceTimersByTimeAsync(2000)
-  await vi.advanceTimersByTimeAsync(10)
+    // The first try, then one a second later and one two seconds after that
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(2000)
+    await vi.advanceTimersByTimeAsync(10)
 
-  expect(server.dataRequests()).toEqual([[1, 2, 3], [2], [2]])
-  expect(preview().failedRuns).toEqual([2])
-  expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 3'])
-  expect(preview().status).toBe('ready')
-})
-
-test("a heatmap whose first run's data fails 3 times has failed, and asks no other run", async () => {
-  const { server, wrapper } = setup({
-    previewFor: heatmapFor,
-    fails: ({ run, fields }) => run === 4 && fields === 'data',
-  })
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
-
-  const { preview } = await renderPreview([4, 5, 6], wrapper)
-  await vi.advanceTimersByTimeAsync(10)
-  await vi.advanceTimersByTimeAsync(1000)
-  await vi.advanceTimersByTimeAsync(2000)
-  await vi.advanceTimersByTimeAsync(10)
-
-  expect(server.dataRequests()).toEqual([[4], [4], [4]])
-  expect(tracedRuns(preview())).toEqual([])
-  expect(preview().failedRuns).toEqual([4])
-  expect(preview().status).toBe('failed')
-})
-
-test('a preview whose every run failed 3 times has failed, and Try again asks again', async () => {
-  const { server, wrapper } = setup({ fails: () => true })
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
-
-  // Every try fails
-  const { preview } = await renderPreview([1], wrapper)
-  await vi.advanceTimersByTimeAsync(10)
-  await vi.advanceTimersByTimeAsync(1000)
-  await vi.advanceTimersByTimeAsync(2000)
-  await vi.advanceTimersByTimeAsync(10)
-  expect(preview().status).toBe('failed')
-
-  // Try again
-  preview().retryFailed()
-  await vi.advanceTimersByTimeAsync(10)
-
-  expect(
-    server.requests.filter(({ fields }) => fields === 'meta')
-  ).toHaveLength(4)
-})
-
-test('a reconnect asks again for a run that failed 3 times', async () => {
-  const { server, wrapper } = setup({
-    fails: ({ run, fields, asked }) =>
-      run === 2 && fields === 'data' && asked <= 3,
-  })
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
-
-  // Run 2 fails 3 times
-  const { preview } = await renderPreview([1, 2], wrapper)
-  await vi.advanceTimersByTimeAsync(10)
-  await vi.advanceTimersByTimeAsync(1000)
-  await vi.advanceTimersByTimeAsync(2000)
-  await vi.advanceTimersByTimeAsync(10)
-  expect(preview().failedRuns).toEqual([2])
-
-  // The live connection comes back
-  countReconnect()
-  await vi.advanceTimersByTimeAsync(10)
-
-  expect(server.dataRequests().at(-1)).toEqual([2])
-  expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
-})
-
-test('a run whose metadata loads after 2 failed reads still gets 3 tries at its data', async () => {
-  const { server, wrapper } = setup({
-    fails: ({ run, fields, asked }) =>
-      run === 2 && asked <= (fields === 'meta' ? 2 : 1),
-  })
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
-
-  const { preview } = await renderPreview([1, 2], wrapper)
-  await vi.advanceTimersByTimeAsync(10)
-  await vi.advanceTimersByTimeAsync(1000)
-  await vi.advanceTimersByTimeAsync(2000)
-  await vi.advanceTimersByTimeAsync(4000)
-  await vi.advanceTimersByTimeAsync(10)
-
-  expect(server.dataRequests()).toEqual([[1], [2], [2]])
-  expect(preview().failedRuns).toEqual([])
-  expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
-})
-
-test('a run whose data never loads stops after 3 tries beside a run whose metadata never loads', async () => {
-  const { server, wrapper } = setup({
-    fails: ({ run, fields }) =>
-      (run === 1 && fields === 'meta') || (run === 2 && fields === 'data'),
-  })
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
-
-  const { preview } = await renderPreview([1, 2, 3], wrapper)
-  await vi.advanceTimersByTimeAsync(10)
-  await vi.advanceTimersByTimeAsync(1000)
-  await vi.advanceTimersByTimeAsync(2000)
-  await vi.advanceTimersByTimeAsync(4000)
-  await vi.advanceTimersByTimeAsync(8000)
-
-  expect(server.dataRequests()).toEqual([[2, 3], [2], [2]])
-  expect(
-    server.requests.filter(({ fields }) => fields === 'meta')
-  ).toHaveLength(3)
-  expect(preview().failedRuns).toEqual([1, 2])
-  expect(preview().status).toBe('ready')
-})
-
-test('a run added while the retry clock runs, whose metadata fails once, is asked again', async () => {
-  const { wrapper } = setup({
-    fails: ({ run, fields, asked }) =>
-      asked === 1 &&
-      ((run === 2 && fields === 'data') || (run === 3 && fields === 'meta')),
-  })
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
-
-  // Run 2's data fails, which starts the retry clock
-  const { preview, showRuns } = await renderPreview([1, 2], wrapper)
-  await vi.advanceTimersByTimeAsync(10)
-  await vi.advanceTimersByTimeAsync(10)
-
-  // Run 3 arrives, and its metadata fails before the clock fires
-  await showRuns([1, 2, 3])
-  await vi.advanceTimersByTimeAsync(10)
-
-  // The clock fires
-  await vi.advanceTimersByTimeAsync(1000)
-  await vi.advanceTimersByTimeAsync(10)
-  await vi.advanceTimersByTimeAsync(10)
-
-  expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2', 'Run 3'])
-  expect(preview().status).toBe('ready')
-})
-
-test('a run added to the plot asks the meta request for itself alone, not for runs with metadata or missing before', async () => {
-  const { server, wrapper } = setup({
-    previewFor: (run) => (run === 2 ? undefined : spectrumFor(run)),
-  })
-
-  // Run 1 draws, and run 2 has no such variable
-  const { preview, showRuns } = await renderPreview([1, 2], wrapper)
-  await vi.waitFor(() => {
-    expect(tracedRuns(preview())).toEqual(['Run 1'])
-  })
-
-  // Run 3 arrives
-  await showRuns([1, 2, 3])
-  await vi.waitFor(() => {
+    expect(server.dataRequests()).toEqual([[1, 2, 3], [2], [2]])
+    expect(preview().failedRuns).toEqual([2])
     expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 3'])
+    expect(preview().status).toBe('ready')
   })
 
-  expect(
-    server.requests
-      .filter(({ fields }) => fields === 'meta')
-      .map(({ runs }) => runs)
-  ).toEqual([[1, 2], [3]])
-})
+  test("a heatmap whose first run's data fails 3 times has failed, and asks no other run", async () => {
+    const { server, wrapper } = setup({
+      previewFor: heatmapFor,
+      fails: ({ run, fields }) => run === 4 && fields === 'data',
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
 
-test('a cell pushed while the meta request is out stays, though the request read its run as missing', async () => {
-  // The request reads run 2 before DAMNIT computes it, and later ones find it
-  let runTwoReads = 0
-  const { server, cache, wrapper } = setup({
-    previewFor: (run) => {
-      if (run === 2) {
-        runTwoReads += 1
-        return runTwoReads > 1 ? spectrumFor(run) : undefined
-      }
+    const { preview } = await renderPreview([4, 5, 6], wrapper)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(2000)
+    await vi.advanceTimersByTimeAsync(10)
 
-      return spectrumFor(run)
-    },
-  })
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  onTestFinished(() => {
-    vi.useRealTimers()
+    expect(server.dataRequests()).toEqual([[4], [4], [4]])
+    expect(tracedRuns(preview())).toEqual([])
+    expect(preview().failedRuns).toEqual([4])
+    expect(preview().status).toBe('failed')
   })
 
-  const { preview } = await renderPreview([1, 2], wrapper)
-  expect(server.requests).toEqual([{ fields: 'meta', runs: [1, 2] }])
+  test('a preview whose every run failed 3 times has failed, and Try again asks again', async () => {
+    const { server, wrapper } = setup({ fails: () => true })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
 
-  // DAMNIT computes run 2 meanwhile, and the push brings its cell
-  pushCell(cache, { run: 2, computedAt: 5000 })
-  await vi.advanceTimersByTimeAsync(10)
-  await vi.advanceTimersByTimeAsync(10)
-  await vi.advanceTimersByTimeAsync(10)
+    // Every try fails
+    const { preview } = await renderPreview([1], wrapper)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(2000)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(preview().status).toBe('failed')
 
-  expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
-})
+    // Try again
+    preview().retryFailed()
+    await vi.advanceTimersByTimeAsync(10)
 
-test('a run with no such variable is asked for its metadata again once a push brings its cell', async () => {
-  const computed = new Set([1])
-  const { server, cache, wrapper } = setup({
-    previewFor: (run) => (computed.has(run) ? spectrumFor(run) : undefined),
+    expect(
+      server.requests.filter(({ fields }) => fields === 'meta')
+    ).toHaveLength(4)
   })
 
-  // Run 2 has no such variable yet
-  const { preview } = await renderPreview([1, 2], wrapper)
-  await vi.waitFor(() => {
-    expect(tracedRuns(preview())).toEqual(['Run 1'])
-  })
+  test('a reconnect asks again for a run that failed 3 times', async () => {
+    const { server, wrapper } = setup({
+      fails: ({ run, fields, asked }) =>
+        run === 2 && fields === 'data' && asked <= 3,
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
 
-  // DAMNIT computes it, and the push brings its cell
-  computed.add(2)
-  pushCell(cache, { run: 2, computedAt: 5000 })
+    // Run 2 fails 3 times
+    const { preview } = await renderPreview([1, 2], wrapper)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(2000)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(preview().failedRuns).toEqual([2])
 
-  await vi.waitFor(() => {
+    // The live connection comes back
+    countReconnect()
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(server.dataRequests().at(-1)).toEqual([2])
     expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
   })
-  expect(
-    server.requests
-      .filter(({ fields }) => fields === 'meta')
-      .map(({ runs }) => runs)
-  ).toEqual([[1, 2], [2]])
-  expect(preview().status).toBe('ready')
-})
 
-test('a preview dates its data by the newest time fetched over the runs it draws', async () => {
-  const { wrapper } = setup({ computedAtFor: (run) => run * 1000 })
+  test('a run whose metadata loads after 2 failed reads still gets 3 tries at its data', async () => {
+    const { server, wrapper } = setup({
+      fails: ({ run, fields, asked }) =>
+        run === 2 && asked <= (fields === 'meta' ? 2 : 1),
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
 
-  const { preview } = await renderPreview([1, 2], wrapper)
+    const { preview } = await renderPreview([1, 2], wrapper)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(2000)
+    await vi.advanceTimersByTimeAsync(4000)
+    await vi.advanceTimersByTimeAsync(10)
 
-  await vi.waitFor(() => {
-    expect(preview().computedAt).toBe(2000)
+    expect(server.dataRequests()).toEqual([[1], [2], [2]])
+    expect(preview().failedRuns).toEqual([])
+    expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
+  })
+
+  test('a run whose data never loads stops after 3 tries beside a run whose metadata never loads', async () => {
+    const { server, wrapper } = setup({
+      fails: ({ run, fields }) =>
+        (run === 1 && fields === 'meta') || (run === 2 && fields === 'data'),
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+
+    const { preview } = await renderPreview([1, 2, 3], wrapper)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(2000)
+    await vi.advanceTimersByTimeAsync(4000)
+    await vi.advanceTimersByTimeAsync(8000)
+
+    expect(server.dataRequests()).toEqual([[2, 3], [2], [2]])
+    expect(
+      server.requests.filter(({ fields }) => fields === 'meta')
+    ).toHaveLength(3)
+    expect(preview().failedRuns).toEqual([1, 2])
+    expect(preview().status).toBe('ready')
   })
 })
 
-test('a plot that opens on data an earlier plot fetched is outdated where a push moved the run on since', async () => {
-  const { cache, wrapper } = setup({ computedAtFor: () => 1000 })
+describe('adding runs to a plot', () => {
+  test('a run added while the retry clock runs, whose metadata fails once, is asked again', async () => {
+    const { wrapper } = setup({
+      fails: ({ run, fields, asked }) =>
+        asked === 1 &&
+        ((run === 2 && fields === 'data') || (run === 3 && fields === 'meta')),
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
 
-  // An earlier plot fetches both runs, then closes
-  const first = await renderPreview([1, 2], wrapper)
-  await vi.waitFor(() => {
-    expect(first.preview().data.traces).toHaveLength(2)
+    // Run 2's data fails, which starts the retry clock
+    const { preview, showRuns } = await renderPreview([1, 2], wrapper)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(10)
+
+    // Run 3 arrives, and its metadata fails before the clock fires
+    await showRuns([1, 2, 3])
+    await vi.advanceTimersByTimeAsync(10)
+
+    // The clock fires
+    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2', 'Run 3'])
+    expect(preview().status).toBe('ready')
   })
-  await first.screen.unmount()
 
-  // A push moves run 2's cell on
-  pushCell(cache, { run: 2, computedAt: 5000 })
+  test('a run added to the plot asks the meta request for itself alone, not for runs with metadata or missing before', async () => {
+    const { server, wrapper } = setup({
+      previewFor: (run) => (run === 2 ? undefined : spectrumFor(run)),
+    })
 
-  // A new plot draws the cached data
-  const { preview } = await renderPreview([1, 2], wrapper)
-  await vi.waitFor(() => {
-    expect(preview().data.traces).toHaveLength(2)
+    // Run 1 draws, and run 2 has no such variable
+    const { preview, showRuns } = await renderPreview([1, 2], wrapper)
+    await vi.waitFor(() => {
+      expect(tracedRuns(preview())).toEqual(['Run 1'])
+    })
+
+    // Run 3 arrives
+    await showRuns([1, 2, 3])
+    await vi.waitFor(() => {
+      expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 3'])
+    })
+
+    expect(
+      server.requests
+        .filter(({ fields }) => fields === 'meta')
+        .map(({ runs }) => runs)
+    ).toEqual([[1, 2], [3]])
   })
-
-  expect(preview().outdated).toEqual([2])
-  expect(preview().computedAt).toBe(1000)
 })
 
-test('a run computed again since its data was fetched is outdated, and Reload fetches it alone', async () => {
-  const times = new Map([
-    [1, 1000],
-    [2, 1000],
-  ])
-  const { server, cache, wrapper } = setup({
-    computedAtFor: (run) => times.get(run) ?? null,
-  })
-  // Both runs draw
-  const { preview } = await renderPreview([1, 2], wrapper)
-  await vi.waitFor(() => {
-    expect(preview().data.traces).toHaveLength(2)
+describe('watching runs change', () => {
+  test('a run whose variable is gone by its data request says so, and draws once a push brings it back', async () => {
+    let asked = 0
+    const { cache, wrapper } = setup({
+      // The meta request finds the variable, a reprocess removes it before the
+      // data request, and another brings it back
+      previewFor: (run) => (++asked === 2 ? undefined : spectrumFor(run)),
+    })
+
+    // The variable is gone
+    const { preview } = await renderPreview([1], wrapper)
+    await vi.waitFor(() => {
+      expect(preview().unavailable).toBe('missing')
+    })
+    expect(preview().status).toBe('ready')
+
+    // A push brings its cell back
+    pushCell(cache, { run: 1, computedAt: 5000 })
+    await vi.waitFor(() => {
+      expect(tracedRuns(preview())).toEqual(['Run 1'])
+    })
   })
 
-  // A push moves run 2's cell on
-  times.set(2, 5000)
-  pushCell(cache, { run: 2, computedAt: 5000 })
-  await vi.waitFor(() => {
+  test('a cell pushed while the meta request is out stays, though the request read its run as missing', async () => {
+    // The request reads run 2 before DAMNIT computes it, and later ones find it
+    let runTwoReads = 0
+    const { server, cache, wrapper } = setup({
+      previewFor: (run) => {
+        if (run === 2) {
+          runTwoReads += 1
+          return runTwoReads > 1 ? spectrumFor(run) : undefined
+        }
+
+        return spectrumFor(run)
+      },
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+
+    // The plot opens, and its meta request goes out for both runs
+    const { preview } = await renderPreview([1, 2], wrapper)
+    expect(server.requests).toEqual([{ fields: 'meta', runs: [1, 2] }])
+
+    // DAMNIT computes run 2 meanwhile, and the push brings its cell
+    pushCell(cache, { run: 2, computedAt: 5000 })
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
+  })
+
+  test('a run with no such variable is asked for its metadata again once a push brings its cell', async () => {
+    const computed = new Set([1])
+    const { server, cache, wrapper } = setup({
+      previewFor: (run) => (computed.has(run) ? spectrumFor(run) : undefined),
+    })
+
+    // Run 2 has no such variable yet
+    const { preview } = await renderPreview([1, 2], wrapper)
+    await vi.waitFor(() => {
+      expect(tracedRuns(preview())).toEqual(['Run 1'])
+    })
+
+    // DAMNIT computes it, and the push brings its cell
+    computed.add(2)
+    pushCell(cache, { run: 2, computedAt: 5000 })
+
+    await vi.waitFor(() => {
+      expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
+    })
+    expect(
+      server.requests
+        .filter(({ fields }) => fields === 'meta')
+        .map(({ runs }) => runs)
+    ).toEqual([[1, 2], [2]])
+    expect(preview().status).toBe('ready')
+  })
+})
+
+describe('reloading newer data', () => {
+  test('a preview dates its data by the newest time fetched over the runs it draws', async () => {
+    const { wrapper } = setup({ computedAtFor: (run) => run * 1000 })
+
+    const { preview } = await renderPreview([1, 2], wrapper)
+
+    await vi.waitFor(() => {
+      expect(preview().computedAt).toBe(2000)
+    })
+  })
+
+  test('a plot that opens on data an earlier plot fetched is outdated where a push moved the run on since', async () => {
+    const { cache, wrapper } = setup({ computedAtFor: () => 1000 })
+
+    // An earlier plot fetches both runs, then closes
+    const first = await renderPreview([1, 2], wrapper)
+    await vi.waitFor(() => {
+      expect(first.preview().data.traces).toHaveLength(2)
+    })
+    await first.screen.unmount()
+
+    // A push moves run 2's cell on
+    pushCell(cache, { run: 2, computedAt: 5000 })
+
+    // A new plot draws the cached data
+    const { preview } = await renderPreview([1, 2], wrapper)
+    await vi.waitFor(() => {
+      expect(preview().data.traces).toHaveLength(2)
+    })
+
     expect(preview().outdated).toEqual([2])
+    expect(preview().computedAt).toBe(1000)
   })
 
-  // Reload
-  preview().reload()
+  test('a run computed again since its data was fetched is outdated, and Reload fetches it alone', async () => {
+    const times = new Map([
+      [1, 1000],
+      [2, 1000],
+    ])
+    const { server, cache, wrapper } = setup({
+      computedAtFor: (run) => times.get(run) ?? null,
+    })
 
-  await vi.waitFor(() => {
+    // Both runs draw
+    const { preview } = await renderPreview([1, 2], wrapper)
+    await vi.waitFor(() => {
+      expect(preview().data.traces).toHaveLength(2)
+    })
+
+    // A push moves run 2's cell on
+    times.set(2, 5000)
+    pushCell(cache, { run: 2, computedAt: 5000 })
+    await vi.waitFor(() => {
+      expect(preview().outdated).toEqual([2])
+    })
+
+    // Reload
+    preview().reload()
+
+    await vi.waitFor(() => {
+      expect(preview().outdated).toEqual([])
+    })
+    expect(server.dataRequests().at(-1)).toEqual([2])
+    expect(preview().computedAt).toBe(5000)
+  })
+
+  test('a reload that fails tries again on the retry clock, keeping the old trace meanwhile', async () => {
+    const times = new Map([
+      [1, 1000],
+      [2, 1000],
+    ])
+    const { server, cache, wrapper } = setup({
+      computedAtFor: (run) => times.get(run) ?? null,
+      fails: ({ run, fields, asked }) =>
+        run === 2 && fields === 'data' && asked === 2,
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+
+    // Both runs draw, then a push moves run 2's cell on
+    const { preview } = await renderPreview([1, 2], wrapper)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(10)
+    times.set(2, 5000)
+    pushCell(cache, { run: 2, computedAt: 5000 })
+    await vi.advanceTimersByTimeAsync(10)
+    expect(preview().outdated).toEqual([2])
+
+    // Reload, whose first try fails
+    preview().reload()
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
+    expect(preview().reloading).toBe(true)
+
+    // The clock fires
+    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(server.dataRequests()).toEqual([[1, 2], [2], [2]])
     expect(preview().outdated).toEqual([])
+    expect(preview().reloading).toBe(false)
   })
-  expect(server.dataRequests().at(-1)).toEqual([2])
-  expect(preview().computedAt).toBe(5000)
-})
-
-test('a reload that fails tries again on the retry clock, keeping the old trace meanwhile', async () => {
-  const times = new Map([
-    [1, 1000],
-    [2, 1000],
-  ])
-  const { server, cache, wrapper } = setup({
-    computedAtFor: (run) => times.get(run) ?? null,
-    fails: ({ run, fields, asked }) =>
-      run === 2 && fields === 'data' && asked === 2,
-  })
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
-
-  // Both runs draw, then a push moves run 2's cell on
-  const { preview } = await renderPreview([1, 2], wrapper)
-  await vi.advanceTimersByTimeAsync(10)
-  await vi.advanceTimersByTimeAsync(10)
-  times.set(2, 5000)
-  pushCell(cache, { run: 2, computedAt: 5000 })
-  await vi.advanceTimersByTimeAsync(10)
-  expect(preview().outdated).toEqual([2])
-
-  // Reload, whose first try fails
-  preview().reload()
-  await vi.advanceTimersByTimeAsync(10)
-  await vi.advanceTimersByTimeAsync(10)
-  expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
-  expect(preview().reloading).toBe(true)
-
-  // The clock fires
-  await vi.advanceTimersByTimeAsync(1000)
-  await vi.advanceTimersByTimeAsync(10)
-
-  expect(server.dataRequests()).toEqual([[1, 2], [2], [2]])
-  expect(preview().outdated).toEqual([])
-  expect(preview().reloading).toBe(false)
 })
 
 test('a plot opened over a run with a cached reason asks its metadata again, and draws it once it has data', async () => {
