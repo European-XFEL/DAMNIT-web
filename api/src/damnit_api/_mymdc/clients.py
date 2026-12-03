@@ -1,10 +1,12 @@
 """Async MyMdC Clients."""
 
 import datetime as dt
+import time
 from collections.abc import AsyncGenerator
 from typing import Any
 from urllib.parse import urlsplit
 
+import anyio
 import httpx
 import orjson
 import yaml
@@ -98,14 +100,36 @@ class MyMdCAuth(httpx.Auth, MyMdCHTTPSettings):
 
 
 class MyMdCClientAsync(httpx.AsyncClient, ports.MyMdCPort):
-    """Client for the MyMdC API."""
+    """Client for the MyMdC API, its API requests at least `request_gap` s apart.
+    The token request is not spaced. A request waits for its slot outside httpx's
+    timeout, so the last of n queued requests starts about n gaps after the first."""
 
-    def __init__(self, auth: MyMdCAuth) -> None:
+    def __init__(self, auth: MyMdCAuth, request_gap: float = 0) -> None:
         logger.debug("Creating MyMdC client", auth=auth)
 
         api_url = str(auth.base_url).rstrip("/") + "/api/"
+        self._mymdc_auth = auth
+        self._request_gap = request_gap
+        self._last_start = -request_gap
+        self._lock = anyio.Lock()
 
         super().__init__(auth=auth, base_url=api_url)
+
+    async def send(self, request: httpx.Request, **kwargs) -> httpx.Response:
+        # httpx runs auth before its request hooks, so wait here and check the token
+        # after the wait: it cannot expire while the request waits
+        if self._request_gap > 0:
+            async with self._lock:
+                delay = self._last_start + self._request_gap - time.monotonic()
+                if delay > 0:
+                    await anyio.sleep(delay)
+
+                await self._mymdc_auth.acquire_token()
+
+                # Stamped after the token check, so a cancelled waiter holds no slot
+                self._last_start = time.monotonic()
+
+        return await super().send(request, **kwargs)
 
     async def _get_proposal_by_number(self, number: models.ProposalNumber):
         response = await self.get(f"proposals/by_number/{number}")
