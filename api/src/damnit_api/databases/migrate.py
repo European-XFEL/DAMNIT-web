@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 # Request connections keep sqlite3's 5 s.
 _MIGRATION_LOCK_WAIT = 60  # s
 
+_ALEMBIC_ENV = Path(__file__).parent / "alembic_env"
+
 
 class ForeignKeyError(RuntimeError):
     pass
@@ -52,7 +54,10 @@ def _upgrade(connection: Connection, migrations: Path) -> None:
 
 def _run_alembic(connection: Connection, migrations: Path) -> None:
     config = Config()
-    config.set_main_option("script_location", str(migrations))
+    config.set_main_option("script_location", str(_ALEMBIC_ENV))
+    # One location: "os" would split a path holding ":" on Linux
+    config.set_main_option("path_separator", "newline")
+    config.set_main_option("version_locations", str(migrations / "versions"))
     config.attributes["connection"] = connection
     command.upgrade(config, "head")
 

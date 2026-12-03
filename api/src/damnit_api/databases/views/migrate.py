@@ -3,11 +3,8 @@
 from pathlib import Path
 
 from .. import migrate as runner
-from ..migrate import ForeignKeyError
 
 MIGRATIONS = Path(__file__).parent / "migrations"
-
-__all__ = ["MIGRATIONS", "ForeignKeyError", "migrate"]
 
 
 async def migrate(path: Path) -> None:

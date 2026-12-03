@@ -8,7 +8,8 @@ from contextlib import closing
 import pytest
 
 from damnit_api.databases import views
-from damnit_api.databases.views.migrate import MIGRATIONS, ForeignKeyError
+from damnit_api.databases.migrate import ForeignKeyError
+from damnit_api.databases.views.migrate import MIGRATIONS
 
 # The package's `migrate` function shadows the submodule of that name.
 migrate_module = importlib.import_module("damnit_api.databases.views.migrate")
