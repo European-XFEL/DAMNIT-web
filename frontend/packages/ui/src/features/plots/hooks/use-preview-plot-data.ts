@@ -114,7 +114,6 @@ export function usePreviewPlotData({
   // The run's preview as the cache holds it, missing while a request found no
   // cell and none has come since, and left out while unknown.
   const previewOf = new Map<number, CellPreview>()
-  const computedAtOf = new Map<number, number>()
   const seen = new Map<number, number | null>()
   for (const cell of cached?.cachedCells ?? []) {
     const run = runOf.get(cell.id)
@@ -125,9 +124,6 @@ export function usePreviewPlotData({
     seen.set(run, cell.computed_at ?? null)
     if (cell.preview) {
       previewOf.set(run, cell.preview)
-    }
-    if (cell.computed_at != null) {
-      computedAtOf.set(run, cell.computed_at)
     }
   }
   for (const run of missing) {
@@ -304,7 +300,7 @@ export function usePreviewPlotData({
 
   const computedAt =
     max(drawn.flatMap(({ preview }) => preview.computed_at ?? [])) ?? null
-  const outdated = outdatedRuns({ drawn, computedAtOf })
+  const outdated = outdatedRuns({ drawn, computedAtOf: seen })
 
   // A reload that fails tries again on the retry clock, keeping the old trace.
   // A run no longer drawn is not asked again, so it ends its reload.

@@ -222,11 +222,9 @@ export function settleRequest(
 type OutdatedRunsOptions = {
   drawn: { run: number; preview: PreviewData }[]
   // Each run's cell as it stands now, which a live push moves on.
-  computedAtOf: ReadonlyMap<number, number>
+  computedAtOf: ReadonlyMap<number, number | null>
 }
 
-// The drawn runs, in run order, whose cell has moved past the time of the value
-// their data was read from.
 export function outdatedRuns({
   drawn,
   computedAtOf,
@@ -235,7 +233,7 @@ export function outdatedRuns({
     const time = computedAtOf.get(run)
     const read = preview.computed_at
 
-    return read != null && time !== undefined && time > read ? [run] : []
+    return read != null && time != null && time > read ? [run] : []
   })
 }
 
