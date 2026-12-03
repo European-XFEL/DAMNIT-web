@@ -91,17 +91,17 @@ def load_preview(proposal, run_id, variable):  # noqa: C901
         if type_hint in UNSUPPORTED_TYPE_HINTS:
             return Unavailable(PreviewReason.UNSUPPORTED, type_hint.value)
 
-        raw_size = read_raw_size(var_data)
-        if raw_size > PREVIEW_LIMIT_BYTES:
+        size = read_raw_size(var_data)
+        if size > PREVIEW_LIMIT_BYTES:
             logger.warning(
                 "Preview refused: array too large",
                 proposal=proposal,
                 run_id=run_id,
                 variable=variable,
-                raw_bytes=raw_size,
+                raw_bytes=size,
                 limit_bytes=PREVIEW_LIMIT_BYTES,
             )
-            return too_large(raw_size)
+            return too_large(size)
 
         data = var_data.read()  # FIX: # pyright: ignore[reportAttributeAccessIssue]
 
@@ -150,8 +150,8 @@ def find_variable(proposal, run_id, variable):
         return None
 
 
-def too_large(raw_size):
-    detail = f"{raw_size} bytes, over the limit of {PREVIEW_LIMIT_BYTES}"
+def too_large(raw_bytes):
+    detail = f"{raw_bytes} bytes, over the limit of {PREVIEW_LIMIT_BYTES}"
     return Unavailable(PreviewReason.TOO_LARGE, detail)
 
 
