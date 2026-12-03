@@ -226,9 +226,9 @@ function listRuns(runs: number[]) {
 }
 
 export function describeOutdatedRuns(runs: number[]) {
-  return runs.length === 1
-    ? `Run ${listRuns(runs)} has newer data.`
-    : `Runs ${listRuns(runs)} have newer data.`
+  const [noun, verb] = runs.length === 1 ? ['Run', 'has'] : ['Runs', 'have']
+
+  return `${noun} ${listRuns(runs)} ${verb} newer data.`
 }
 
 export function describeFailedRuns(runs: number[]) {
