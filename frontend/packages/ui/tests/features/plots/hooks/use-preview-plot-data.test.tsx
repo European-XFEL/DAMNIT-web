@@ -320,3 +320,48 @@ test('a run with no such variable is asked for its metadata again once a push br
   ).toEqual([[1, 2], [2]])
   expect(preview().status).toBe('ready')
 })
+
+test('a plot opened over a run with a cached reason asks its metadata again, and draws it once it has data', async () => {
+  // A context bug made run 2 unsupported, until DAMNIT computed it again
+  let fixed = false
+  const { server, wrapper } = setup({
+    previewFor: (run) =>
+      run === 2 && !fixed
+        ? {
+            __typename: 'PreviewUnavailable',
+            reason: 'unsupported',
+            detail: null,
+          }
+        : spectrumFor(run),
+  })
+
+  // The first opening caches run 2's reason
+  const before = await renderPreview([1, 2], wrapper)
+  await vi.waitFor(() => {
+    expect(tracedRuns(before.preview())).toEqual(['Run 1'])
+  })
+  await before.screen.unmount()
+
+  // The next opening shows the old reason while it asks again
+  fixed = true
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const { preview } = await renderPreview([2], wrapper)
+  expect(server.requests.at(-1)).toEqual({ fields: 'meta', runs: [2] })
+  expect(preview().unavailable).toBe('unsupported')
+  expect(preview().status).toBe('ready')
+
+  // Run 2 now has data
+  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(10)
+  expect(tracedRuns(preview())).toEqual(['Run 2'])
+  expect(server.requests).toEqual([
+    { fields: 'meta', runs: [1, 2] },
+    { fields: 'data', runs: [1] },
+    { fields: 'meta', runs: [2] },
+    { fields: 'data', runs: [2] },
+  ])
+})

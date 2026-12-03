@@ -134,8 +134,23 @@ export function usePreviewPlotData({
   const requested = new Set(requests.flatMap((request) => request.runs))
   const canAsk = (run: number) => !requested.has(run) && !failed.has(run)
   const withoutMeta = runs.filter((run) => !previewOf.has(run))
+  // DAMNIT may have computed a run again since the cache took its reason, so a
+  // plot asks once more as it opens, and shows the old reason meanwhile.
+  const rechecking = new Set(
+    runs.filter(
+      (run) =>
+        seen.has(run) &&
+        previewOf.get(run)?.__typename === 'PreviewUnavailable' &&
+        !done.meta.has(run)
+    )
+  )
   const wanted = {
-    meta: withoutMeta.filter((run) => canAsk(run) && !done.meta.has(run)),
+    meta: runs.filter(
+      (run) =>
+        (!previewOf.has(run) || rechecking.has(run)) &&
+        canAsk(run) &&
+        !done.meta.has(run)
+    ),
     data: toDraw
       .filter(({ preview }) => !hasData(preview))
       .map(({ run }) => run)
@@ -224,10 +239,11 @@ export function usePreviewPlotData({
   const drawn = toDraw.filter(({ preview }) => hasData(preview))
 
   const loading =
-    requests.length > 0 ||
+    requests.some(({ runs }) => runs.some((run) => !rechecking.has(run))) ||
     wanted.data.length > 0 ||
     withoutMeta.some((run) => !failed.has(run))
-  const nothingDrew = !drawn.length && runs.some((run) => failed.has(run))
+  const nothingDrew =
+    !drawn.length && runs.some((run) => failed.has(run) && !rechecking.has(run))
   const status = previewStatus({ loading, failed: nothingDrew })
 
   // Why a plot with no run to draw has nothing, once every run is known.
