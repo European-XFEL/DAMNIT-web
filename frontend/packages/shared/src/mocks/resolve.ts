@@ -130,9 +130,8 @@ export async function resolveOperation(
 
         const variable = variables.variable as string
         const { data } = await source.runs(proposal)
-        // A run with no example data throws MockDataNotFound and takes the
-        // whole request down as drift. That is deliberate: answering it as
-        // missing is the quiet drift this mock exists to catch.
+        // A run with no example data throws MockDataNotFound, failing the
+        // request as drift: answered as missing, the drift would go unseen.
         const saved = await Promise.all(
           ids.map(({ run }) =>
             source.extractedData({ proposal, run, variable })
