@@ -63,9 +63,28 @@ def all_value_types(monkeypatch):
 
 
 @pytest.mark.usefixtures("all_value_types")
+def test_a_text_array_previews_as_its_first_string_in_both_reads():
+    header = read_preview_type(999001, (999001, 1), "labels")
+    preview = read_preview(999001, (999001, 1), "labels")
+
+    assert header == {"dtype": "string", "name": "labels", "dims": [], "shape": []}
+    assert preview["dtype"] == "string"
+    assert preview["data"] == "low"
+
+
+@pytest.mark.usefixtures("all_value_types")
 def test_a_complex_explicit_preview_is_unsupported_in_both_reads():
     header = read_preview_type(999001, (999001, 1), "complex_spectrum")
     preview = read_preview(999001, (999001, 1), "complex_spectrum")
+
+    assert header == {"reason": "unsupported", "detail": None}
+    assert preview == {"reason": "unsupported", "detail": None}
+
+
+@pytest.mark.usefixtures("all_value_types")
+def test_a_grid_of_text_is_unsupported_in_both_reads():
+    header = read_preview_type(999001, (999001, 1), "label_grid")
+    preview = read_preview(999001, (999001, 1), "label_grid")
 
     assert header == {"reason": "unsupported", "detail": None}
     assert preview == {"reason": "unsupported", "detail": None}
