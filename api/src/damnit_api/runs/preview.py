@@ -530,7 +530,7 @@ def explicit_header(obj):
             return None
 
         dset = data_variable(obj)
-        if dset.ndim == 0 or not is_plottable(dset.dtype):
+        if dset.ndim == 0 or not damnit_keeps_preview(dset.dtype):
             return None
 
         return array_header(dset)
@@ -539,7 +539,7 @@ def explicit_header(obj):
         case DataType.Series | DataType.PlotlyFigure as type_hint:
             return Unavailable(PreviewReason.UNSUPPORTED, type_hint.value)
 
-    if not is_plottable(obj.dtype) or not (
+    if not damnit_keeps_preview(obj.dtype) or not (
         obj.ndim in (1, 2) or is_rgb_shape(obj.shape)
     ):
         return None
@@ -614,6 +614,12 @@ def default_dim_names(dims):
     """Return a 1-D or 2-D array's dims with xarray's `dim_0` names made readable."""
     defaults = ["index"] if len(dims) == 1 else ["y", "x"]
     return [defaults[i] if dim == f"dim_{i}" else dim for i, dim in enumerate(dims)]
+
+
+def damnit_keeps_preview(dtype):
+    """Return whether DAMNIT keeps an explicit preview of `dtype`, even one that
+    does not plot, such as a complex array."""
+    return is_plottable(dtype) or np.issubdtype(dtype, np.complexfloating)
 
 
 def is_plottable(dtype):
