@@ -23,7 +23,7 @@ class ProposalMeta:
 
     # NOTE: pydantic computed fields not included by default
     @strawberry.field
-    def year_half(self) -> str | None:
+    def semester(self) -> str | None:
         # all_fields=True adds start_date as the type is built, which pyright misses.
         return models.semester_of(self.start_date)  # pyright: ignore[reportAttributeAccessIssue]
 

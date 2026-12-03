@@ -10,8 +10,8 @@
     'number': 6996,
     'principal_investigator': 'User 1271',
     'proposal_read_only': False,
+    'semester': '202401',
     'title': 'LTP - MHz XPCS enabled studies of dynamics, interactions and aggregation phenomena in protein solutions (derived from 3348)',
-    'year_half': '202401',
   })
 # ---
 # name: test_metadata_query_wire_shape_unchanged

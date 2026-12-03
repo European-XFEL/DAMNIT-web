@@ -47,7 +47,7 @@ class ProposalMetaBase(SQLModel):
     details_read_at: datetime | None = Field(default=None, sa_type=UtcDateTime)
 
     @computed_field
-    def year_half(self) -> str | None:
+    def semester(self) -> str | None:
         return semester_of(self.start_date)
 
 

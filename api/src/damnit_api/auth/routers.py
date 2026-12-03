@@ -167,7 +167,7 @@ async def noauth_userinfo():
     if proposal_number:
         proposals = {LOCAL_CYCLE: [proposal_number]}
 
-    return {**models.DEV_USER.model_dump(), "proposals_by_year_half": proposals}
+    return {**models.DEV_USER.model_dump(), "proposals_by_semester": proposals}
 
 
 @noauth_router.post("/logout")

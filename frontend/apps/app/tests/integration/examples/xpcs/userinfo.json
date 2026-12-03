@@ -3,7 +3,7 @@
   "username": "e2e",
   "name": "E2E Test User",
   "email": "e2e@xfel.eu",
-  "proposals_by_year_half": {
+  "proposals_by_semester": {
     "202401": [6996]
   }
 }

@@ -13,13 +13,13 @@ import type {
 } from '@damnit-frontend/shared/mocks'
 
 // Wire shape returned by GET /oauth/userinfo (the app renames
-// proposals_by_year_half -> proposals).
+// proposals_by_semester -> proposals).
 type UserInfoWire = {
   uid: number
   username: string
   name: string
   email: string
-  proposals_by_year_half: Record<string, number[]>
+  proposals_by_semester: Record<string, number[]>
 }
 
 // Response objects for the ProposalMetadata GraphQL query.
@@ -138,7 +138,7 @@ export const numberVars = Object.keys(XPCS.meta.variables).filter(
 // semester buckets. The mock rejects any proposal outside this set, and
 // openProposal checks the target against it.
 export function accessibleProposals(example: Example): number[] {
-  return Object.values(example.userInfo.proposals_by_year_half).flat()
+  return Object.values(example.userInfo.proposals_by_semester).flat()
 }
 
 // Run 1 fails in three ways, one per status-card kind: xgm_intensity errors on
@@ -454,10 +454,9 @@ export const xpcsWithGroups: Example = {
 // across a few. It keeps 6996 (so the dashboard link still works) and adds the
 // real XFEL example proposals 700002/700003/700004.
 //
-// Grouping and the semester label come from the proposals_by_year_half key.
+// Grouping and the semester label come from the proposals_by_semester key.
 // Don't read the semester off start_date or damnit_path: the real paths and
-// dates won't always line up with the semester a proposal sits under. (The app
-// calls this key a "cycle", but it's really the semester.)
+// dates won't always line up with the semester a proposal sits under.
 //
 // 6996 and 700004 share the 202401 semester, so the sub-table has two rows to
 // sort: 6996 is May 30, 700004 is May 31, and start_date-desc puts 700004 first.
@@ -495,7 +494,7 @@ export const xpcsWithProposals: Example = {
   ...XPCS,
   userInfo: {
     ...XPCS.userInfo,
-    proposals_by_year_half: {
+    proposals_by_semester: {
       '202401': [6996, 700004],
       '202350': [700003],
       '202150': [700002],

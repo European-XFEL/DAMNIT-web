@@ -25,9 +25,9 @@ import { type AvailableProposals } from '#src/types'
 
 import styles from './proposals.module.css'
 
-const formatRunCycle = (date: string) => {
-  const year = date.slice(0, 4)
-  const month = date.slice(4, 6)
+const formatSemester = (semester: string) => {
+  const year = semester.slice(0, 4)
+  const month = semester.slice(4, 6)
   const period = month === '01' ? 'I' : 'II'
   return `${year} - ${period}`
 }
@@ -60,22 +60,24 @@ const ExpandedCell = memo(function ExpandedCell({
 
 /*
  * -----------------------------
- *   CycleCell Component
+ *   SemesterCell Component
  * -----------------------------
  */
 
-type CycleCellProps = {
-  cycle: string
+type SemesterCellProps = {
+  semester: string
 }
 
 // A semester row is always expanded.
-const CycleCell = memo(function CycleCell({ cycle }: CycleCellProps) {
+const SemesterCell = memo(function SemesterCell({
+  semester,
+}: SemesterCellProps) {
   return (
     <Group gap={0}>
       <ExpandedCell isExpanded />
       <Group component="span" ml={10} gap={6}>
         <IconCalendarEvent className={styles.icon} stroke={1.5} />
-        <span>{formatRunCycle(cycle)}</span>
+        <span>{formatSemester(semester)}</span>
       </Group>
     </Group>
   )
@@ -311,25 +313,25 @@ type ProposalsProps = {
 }
 
 const Proposals = ({ proposals }: ProposalsProps) => {
-  const cycles = orderBy(Object.keys(proposals), Number, 'desc')
+  const semesters = orderBy(Object.keys(proposals), Number, 'desc')
 
   return (
     <DataTable
       withTableBorder
       withColumnBorders
       highlightOnHover
-      idAccessor="cycle"
+      idAccessor="semester"
       columns={[
         {
-          accessor: 'cycle',
+          accessor: 'semester',
           title: <ProposalHeader />,
           noWrap: true,
-          render: ({ cycle }) => <CycleCell cycle={cycle} />,
+          render: ({ semester }) => <SemesterCell semester={semester} />,
         },
       ]}
-      records={cycles.map((cycle) => ({
-        cycle,
-        proposals: proposals[cycle],
+      records={semesters.map((semester) => ({
+        semester,
+        proposals: proposals[semester],
       }))}
       rowExpansion={{
         trigger: 'always',

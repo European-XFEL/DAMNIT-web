@@ -11,9 +11,8 @@ export type WithTypeName<T> = T & {
   __typename: string
 }
 
-// The proposals available to a user, keyed by cycle.
 export type AvailableProposals = {
-  [cycle: string]: number[]
+  [semester: string]: number[]
 }
 
 // Summary plots chart one variable against another across runs; preview plots

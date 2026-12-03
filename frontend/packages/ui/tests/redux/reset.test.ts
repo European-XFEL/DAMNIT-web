@@ -14,13 +14,13 @@ import { setupStore } from '#src/app/store/store'
 
 // upsertQueryData pipes the value through transformResponse, so the fixture
 // feeds the wire shape. Handing it a UserInfo instead leaves proposals
-// undefined, since transformResponse reads proposals_by_year_half.
+// undefined, since transformResponse reads proposals_by_semester.
 const user = {
   uid: 1,
   username: 'alovelace',
   name: 'Ada Lovelace',
   email: 'ada@example.org',
-  proposals_by_year_half: { '202401': [6996] },
+  proposals_by_semester: { '202401': [6996] },
 } as unknown as UserInfo
 
 // Every slice the store owns except the two RTK Query caches, read off the

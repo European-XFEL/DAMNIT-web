@@ -81,7 +81,7 @@ GET_USER_PROPOSALS_QUERY = """
           proposal_read_only
           damnit_path
           damnit_paths_searched
-          year_half
+          semester
         }
       }
     }
