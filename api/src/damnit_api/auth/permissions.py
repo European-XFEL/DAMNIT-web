@@ -18,7 +18,7 @@ class IsAuthenticated(BasePermission):
         return info.context is not None and info.context.oauth_user is not None
 
 
-class IsProposalMember(BasePermission):
+class IsProposalViewer(BasePermission):
     message = "Access to this proposal is forbidden."
 
     async def has_permission(self, source, info: Info, **kwargs) -> bool:
@@ -26,7 +26,7 @@ class IsProposalMember(BasePermission):
             # Permission check on a field without a database doesn't make sense, so
             # raise a specific error for these cases
             await logger.aerror(
-                "IsProposalMember applied to a field without a `database` argument",
+                "IsProposalViewer applied to a field without a `database` argument",
                 field=getattr(info, "field_name", None),
             )
             msg = "Field is misconfigured for proposal authorization."
@@ -61,4 +61,4 @@ class IsProposalMember(BasePermission):
             return False
 
 
-PROPOSAL_PERMISSIONS = [IsAuthenticated, IsProposalMember]
+PROPOSAL_VIEW_PERMISSIONS = [IsAuthenticated, IsProposalViewer]
