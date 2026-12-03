@@ -554,13 +554,18 @@ def data_variable(group):
     datasets = {n: d for n, d in group.items() if isinstance(d, h5py.Dataset)}
     coords = set()
     for dset in datasets.values():
-        coords.update(str(dset.attrs.get("coordinates", "")).split())
+        coords.update(coord_names(dset))
     candidates = [
         d
         for n, d in datasets.items()
         if n not in coords and d.attrs.get("CLASS") != b"DIMENSION_SCALE"
     ]
     return max(candidates or datasets.values(), key=lambda d: d.ndim)
+
+
+def coord_names(dset):
+    """Return the coords a netCDF dataset names in its `coordinates` attribute."""
+    return str(dset.attrs.get("coordinates", "")).split()
 
 
 def scalar_header(dtype):
