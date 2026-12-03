@@ -454,9 +454,8 @@ export const xpcsWithGroups: Example = {
 // across a few. It keeps 6996 (so the dashboard link still works) and adds the
 // real XFEL example proposals 700002/700003/700004.
 //
-// Grouping and the semester label come from the proposals_by_semester key.
-// Don't read the semester off start_date or damnit_path: the real paths and
-// dates won't always line up with the semester a proposal sits under.
+// The API works each proposals_by_semester key out from the start date. The
+// folder in damnit_path is MyMdC's cycle, such as 202350, and not a semester.
 //
 // 6996 and 700004 share the 202401 semester, so the sub-table has two rows to
 // sort: 6996 is May 30, 700004 is May 31, and start_date-desc puts 700004 first.
@@ -496,8 +495,8 @@ export const xpcsWithProposals: Example = {
     ...XPCS.userInfo,
     proposals_by_semester: {
       '202401': [6996, 700004],
-      '202350': [700003],
-      '202150': [700002],
+      '202301': [700003],
+      '202102': [700002],
     },
   },
   proposalMetadata: homeProposals,
