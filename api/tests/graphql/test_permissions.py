@@ -49,8 +49,11 @@ async def test_is_authenticated_no_context():
 async def test_is_authenticated_no_oauth_user():
     perm = IsAuthenticated()
     info = _info(_context(oauth_user=None))
+
+    # Refused
     assert await perm.has_permission(None, info) is False
 
+    # Answered with its code
     with pytest.raises(StrawberryGraphQLError, match="required") as excinfo:
         perm.on_unauthorized()
     assert excinfo.value.extensions == {"code": 401}
@@ -138,9 +141,11 @@ async def test_is_proposal_viewer_forbidden(mocker):
     perm = IsProposalViewer()
     database = SimpleNamespace(proposal="1234")
 
+    # Refused
     result = await perm.has_permission(None, _info(_context()), database=database)
     assert result is False
 
+    # Answered with its code
     with pytest.raises(StrawberryGraphQLError, match="Access to") as excinfo:
         perm.on_unauthorized()
     assert excinfo.value.extensions == {"code": 403}
@@ -175,9 +180,11 @@ async def test_is_proposal_writer_forbidden(mocker):
     perm = IsProposalWriter()
     database = SimpleNamespace(proposal="1234")
 
+    # Refused
     result = await perm.has_permission(None, _info(_context()), database=database)
     assert result is False
 
+    # Answered with its code
     with pytest.raises(StrawberryGraphQLError, match="Writing to") as excinfo:
         perm.on_unauthorized()
     assert excinfo.value.extensions == {"code": 403}
