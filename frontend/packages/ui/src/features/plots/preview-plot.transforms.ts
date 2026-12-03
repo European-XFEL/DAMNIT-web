@@ -1,5 +1,6 @@
 import { runKey } from '#src/data/table/table-data.transforms'
 import type { RunCells } from '#src/data/table/table-data.types'
+import { formatRunRanges } from '#src/utils/format'
 
 import type {
   PlotMeta,
@@ -209,10 +210,6 @@ export function recordReloadedTimes(
   return changed ? { key: recorded.key, times } : recorded
 }
 
-// "1 to 3, 5 and 9", with no comma before the "and", as the run count joins
-// its runs.
-const listFormat = new Intl.ListFormat('en-GB')
-
 export function describeOutdatedRuns(runs: number[]) {
   const ranges: { first: number; last: number }[] = []
   for (const run of runs) {
@@ -226,11 +223,7 @@ export function describeOutdatedRuns(runs: number[]) {
   }
 
   const single = runs.length === 1
-  const list = listFormat.format(
-    ranges.map(({ first, last }) =>
-      first === last ? String(first) : `${first} to ${last}`
-    )
-  )
+  const list = formatRunRanges(ranges)
 
   return single
     ? `Run ${list} has newer data.`

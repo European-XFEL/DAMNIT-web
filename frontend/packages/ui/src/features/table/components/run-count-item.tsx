@@ -8,12 +8,7 @@ import { describeRetry } from '#src/graphql/live-updates'
 import { useShownAfter } from '#src/hooks/use-shown-after'
 import type { LoadErrors } from '#src/features/table/types/table.types'
 import { describeLoadErrors } from '#src/features/table/utils/load-errors'
-
-const numberFormat = new Intl.NumberFormat('en')
-
-function formatRunCount(count: number) {
-  return `${numberFormat.format(count)} ${count === 1 ? 'run' : 'runs'}`
-}
+import { formatRunCount } from '#src/utils/format'
 
 type RunCountItemProps = {
   runs: RunId[]
