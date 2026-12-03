@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import httpx
 from anyio import Path as APath
 from sqlmodel import col, select
 
@@ -230,8 +231,8 @@ async def is_proposal_writer(
     if login in _team_logins(proposal):
         return True
 
-    # A lookup that fails, such as a deleted local contact, decides nothing while
-    # another role already matches the login
+    # A failed lookup, such as a timeout, decides nothing while another role matches.
+    # A 404, such as for a deleted local contact, says that role is not this login.
     results = await asyncio.gather(
         *(
             client.get_user_by_id(user_id)
@@ -243,7 +244,11 @@ async def is_proposal_writer(
     if any(found.uid == login for found in users):
         return True
 
-    errors = [error for error in results if isinstance(error, BaseException)]
+    errors = [
+        error
+        for error in results
+        if isinstance(error, BaseException) and not _is_not_found(error)
+    ]
     if errors:
         raise errors[0]
 
@@ -259,6 +264,13 @@ def _is_released_or_public(embargo_ends_at: datetime | None, open_data: bool) ->
         return False
 
     return embargo_ends_at <= datetime.now(tz=UTC)
+
+
+def _is_not_found(error: BaseException) -> bool:
+    """Whether MyMdC answered 404, so the user asked for does not exist."""
+    return (
+        isinstance(error, httpx.HTTPStatusError) and error.response.status_code == 404
+    )
 
 
 def _team_logins(proposal: "Proposal") -> set[str]:
