@@ -70,13 +70,13 @@ def _fixture_data_root(monkeypatch):
 
     !!! warning
 
-        `find_proposal` globs the module-level `DATA_ROOT_DIR` constant at call
-        time; patching it is the whole seam. Temporary exception to the
-        no-internals rule until the path locator becomes injectable (ADR-006).
+        `find_proposal` reads `settings.data_root` at call time, so patching it
+        is enough. Temporary exception to the no-internals rule until the path
+        locator becomes injectable.
     """
-    from damnit_api import utils
+    from damnit_api.shared.settings import settings
 
-    monkeypatch.setattr(utils, "DATA_ROOT_DIR", str(DATA_ROOT.resolve()))
+    monkeypatch.setattr(settings, "data_root", DATA_ROOT.resolve())
 
 
 @pytest_asyncio.fixture
