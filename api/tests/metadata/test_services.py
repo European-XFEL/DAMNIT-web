@@ -63,6 +63,13 @@ def _not_found(user_id):
     )
 
 
+def _server_error(user_id):
+    request = httpx.Request("GET", f"https://in.xfel.eu/metadata/api/users/{user_id}")
+    return httpx.HTTPStatusError(
+        f"503 for users/{user_id}", request=request, response=httpx.Response(503)
+    )
+
+
 @pytest.fixture
 def user():
     """A web user the proposal is accessible to."""
@@ -183,7 +190,7 @@ async def test_pi_missing_from_users_ids_writes_after_the_release_date(mymdc):
 async def test_pi_writes_while_the_local_contact_lookup_fails(mymdc):
     def get_user_by_id(user_id):
         if user_id == CONTACT_ID:
-            raise _not_found(user_id)
+            raise _server_error(user_id)
 
         return _mymdc_user(LOGIN if user_id == PI_ID else "someone-else")
 
@@ -222,6 +229,20 @@ async def test_user_without_access_is_refused_before_any_mymdc_read(mymdc, user)
 @pytest.mark.asyncio
 async def test_outsider_is_refused_after_the_release_date(mymdc, user):
     mymdc.fetch_proposal_by_number.return_value = _proposal(release_at=PAST)
+
+    with pytest.raises(ForbiddenError, match="may not write to proposal 1234"):
+        await check_user_may_write(mymdc, PROPOSAL, user)
+
+
+@pytest.mark.asyncio
+async def test_outsider_is_refused_when_a_role_user_no_longer_exists(mymdc, user):
+    def get_user_by_id(user_id):
+        if user_id == CONTACT_ID:
+            raise _not_found(user_id)
+
+        return _mymdc_user("someone-else")
+
+    mymdc.get_user_by_id.side_effect = get_user_by_id
 
     with pytest.raises(ForbiddenError, match="may not write to proposal 1234"):
         await check_user_may_write(mymdc, PROPOSAL, user)
@@ -308,13 +329,13 @@ async def test_mymdc_failure_is_not_a_refusal(mymdc, user):
 async def test_failed_role_lookup_is_not_a_refusal_when_no_role_matches(mymdc, user):
     def get_user_by_id(user_id):
         if user_id == CONTACT_ID:
-            raise _not_found(user_id)
+            raise _server_error(user_id)
 
         return _mymdc_user("someone-else")
 
     mymdc.get_user_by_id.side_effect = get_user_by_id
 
-    with pytest.raises(httpx.HTTPStatusError, match="users/3"):
+    with pytest.raises(httpx.HTTPStatusError, match="503 for users/3"):
         await check_user_may_write(mymdc, PROPOSAL, user)
 
 
