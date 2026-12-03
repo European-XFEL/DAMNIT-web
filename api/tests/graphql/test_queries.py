@@ -9,7 +9,7 @@ import pytest_asyncio
 from damnit.backend.db import DamnitDB
 from sqlalchemy import text
 
-from damnit_api.runs.preview_pool import PreviewPool
+from damnit_api.runs.preview_pool import PreviewPool, new_preview_loader
 from damnit_api.runs.sqlite import (
     DAMNIT_PATH,
     DatabaseSessionManager,
@@ -653,7 +653,7 @@ async def preview_context():
     """A context whose preview pool reads in a thread of this process, where the
     `find_proposal` mock of `two_proposal_db` reaches."""
     pool = PreviewPool(lambda: ThreadPoolExecutor(1))
-    yield SimpleNamespace(preview_pool=pool)
+    yield SimpleNamespace(preview_pool=pool, preview_loader=new_preview_loader(pool))
     await pool.shutdown()
 
 
@@ -690,6 +690,34 @@ async def test_extracted_data_with_id_reads_the_guest_runs_own_file(
     )
     assert result.errors is None
     assert len(result.data["extracted_data"]["data"]) == 3
+
+
+@pytest.mark.asyncio
+async def test_a_guest_runs_cell_preview_reads_the_guest_runs_own_file(
+    graphql_schema, two_proposal_files, preview_context
+):
+    query = """
+        query ($proposal: String, $ids: [RunIdInput!]) {
+          runs(database: { proposal: $proposal }, ids: $ids) {
+            proposal
+            cells(names: ["alpha"]) { preview { ... on PreviewData { shape } } }
+          }
+        }
+    """
+    ids = [{"proposal": "888888", "run": 1}, {"proposal": two_proposal_files, "run": 1}]
+
+    result = await graphql_schema.execute(
+        query,
+        variable_values={"proposal": two_proposal_files, "ids": ids},
+        context_value=preview_context,
+    )
+
+    assert result.errors is None
+    shapes = {
+        run["proposal"]: run["cells"][0]["preview"]["shape"]
+        for run in result.data["runs"]
+    }
+    assert shapes == {"888888": [5], two_proposal_files: [3]}
 
 
 # -----------------------------------------------------------------------------
