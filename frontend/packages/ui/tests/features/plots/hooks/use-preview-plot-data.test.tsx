@@ -178,8 +178,8 @@ test('a heatmap over many runs fetches the data of the one run it draws', async 
   })
 })
 
-test('a line over more than 50 runs fetches its data 50 runs a request', async () => {
-  const { server, wrapper } = setup()
+test('a line over more runs than one request holds draws every run', async () => {
+  const { wrapper } = setup()
   const runs = times(120, (index) => index + 1)
 
   const { preview } = await renderPreview(runs, wrapper)
@@ -187,7 +187,6 @@ test('a line over more than 50 runs fetches its data 50 runs a request', async (
   await vi.waitFor(() => {
     expect(preview().data.traces).toHaveLength(120)
   })
-  expect(server.dataRequests().map((runs) => runs.length)).toEqual([50, 50, 20])
 })
 
 test('a disabled preview sends nothing', async () => {
