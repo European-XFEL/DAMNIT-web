@@ -16,6 +16,7 @@ from damnit_api.auth.models import User as WebUser
 from damnit_api.databases import proposals
 from damnit_api.metadata.services import (
     _fetch_proposal_meta,
+    _get_proposal_meta_many,
     _proposal_folder,
     _search_damnit_dir,
     check_user_may_write,
@@ -166,6 +167,36 @@ async def test_a_row_another_process_stored_first_is_updated_not_inserted_twice(
             "SELECT number, title, open_data, updated_at IS NOT NULL FROM proposalmeta"
         ).fetchall()
     assert rows == [(900001, details.title, 1, 1)]
+
+
+@pytest.mark.asyncio
+async def test_start_after_with_a_zone_keeps_the_proposals_that_start_later(
+    recorded_mymdc, tmp_path
+):
+    path = tmp_path / "proposals.sqlite"
+    await proposals.migrate(path)
+    engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
+
+    async def numbers_after(start_after):
+        async with AsyncSession(engine, expire_on_commit=False) as session:
+            rows = await _get_proposal_meta_many(
+                recorded_mymdc,
+                [900001],
+                session,
+                only_with_damnit=False,
+                start_after=start_after,
+            )
+        return [row.number for row in rows]
+
+    # 900001 starts on 2017-07-04 at 14:23:52 in Hamburg, 12:23:52 UTC
+    try:
+        # First read, from MyMdC
+        assert await numbers_after(datetime(2017, 7, 4, 12, tzinfo=UTC)) == [900001]
+
+        # Second read, from the stored row
+        assert await numbers_after(datetime(2017, 7, 4, 12, 30, tzinfo=UTC)) == []
+    finally:
+        await engine.dispose()
 
 
 @pytest.mark.asyncio

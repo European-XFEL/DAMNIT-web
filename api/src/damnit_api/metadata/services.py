@@ -4,6 +4,7 @@ import asyncio
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo
 
 import httpx
 from anyio import Path as APath
@@ -25,6 +26,9 @@ if TYPE_CHECKING:
     from .._mymdc.clients import MyMdCClient
     from .._mymdc.models import Proposal
     from ..auth.dependencies import User
+
+
+MYMDC_ZONE = ZoneInfo("Europe/Berlin")
 
 
 def _local_proposal_meta(proposal_number: ProposalNumber) -> ProposalMeta:
@@ -371,6 +375,9 @@ async def _get_proposal_meta_many(
         filters.append(lambda p: p.damnit_path is not None)
 
     if start_after:
+        if start_after.tzinfo:
+            # SQLite keeps start_date as MyMdC's local time, with no zone.
+            start_after = start_after.astimezone(MYMDC_ZONE).replace(tzinfo=None)
         filters.append(lambda p: p.start_date and p.start_date >= start_after)
 
     results = list((await session.exec(statement)).all())
