@@ -124,9 +124,8 @@ export function toPlotMeta(value: PreviewData): PlotMeta {
       value satisfies never
   }
 
-  // Only the attributes the plot declares. `attrs` also carries whatever the
-  // context file left on the array, and spreading it whole put a single run's
-  // arbitrary metadata on a plot that draws every run.
+  // `attrs` also carries whatever the context file left on the array, which
+  // would put one run's metadata on a plot that draws every run.
   const colormapRange = value.attrs?.colormap_range
 
   return {
