@@ -1,11 +1,10 @@
-import sqlite3
-from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import httpx
 import pytest
+import pytest_asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -109,6 +108,17 @@ class GpfsMyMdCClientMock(MyMdCClientMock):
         }
 
 
+@pytest_asyncio.fixture
+async def engine(tmp_path):
+    """An async engine on a new, migrated `proposals.sqlite`."""
+    path = tmp_path / "proposals.sqlite"
+    await proposals.migrate(path)
+
+    engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
+    yield engine
+    await engine.dispose()
+
+
 @pytest.mark.asyncio
 async def test_only_amore_counts_as_the_damnit_folder(tmp_path):
     amore = tmp_path / "usr/Shared/amore"
@@ -141,42 +151,33 @@ def test_a_proposal_mymdc_gives_an_empty_path_for_fails_with_a_value_error():
 
 @pytest.mark.asyncio
 async def test_a_row_another_process_stored_first_is_updated_not_inserted_twice(
-    recorded_mymdc, tmp_path
+    recorded_mymdc, engine
 ):
-    path = tmp_path / "proposals.sqlite"
-    await proposals.migrate(path)
     details = await _fetch_proposal_meta(recorded_mymdc, 900001)
-    with closing(sqlite3.connect(path)) as connection, connection:
-        connection.execute(
+    async with engine.begin() as connection:
+        await connection.exec_driver_sql(
             "INSERT INTO proposalmeta (id, number, cycle, instrument, path, title,"
             " principal_investigator, proposal_read_only, open_data)"
             " VALUES (?, 900001, '201730', 'FXE', '', 'Stale', 'X', 0, 0)",
             (details.id,),
         )
 
-    engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
-    try:
-        async with AsyncSession(engine) as session:
-            await upsert_proposal_meta(session, details)
-            await session.commit()
-    finally:
-        await engine.dispose()
+    async with AsyncSession(engine) as session:
+        await upsert_proposal_meta(session, details)
+        await session.commit()
 
-    with closing(sqlite3.connect(path)) as connection:
-        rows = connection.execute(
+    async with engine.connect() as connection:
+        result = await connection.exec_driver_sql(
             "SELECT number, title, open_data, updated_at IS NOT NULL FROM proposalmeta"
-        ).fetchall()
+        )
+        rows = result.fetchall()
     assert rows == [(900001, details.title, 1, 1)]
 
 
 @pytest.mark.asyncio
 async def test_start_after_with_a_zone_keeps_the_proposals_that_start_later(
-    recorded_mymdc, tmp_path
+    recorded_mymdc, engine
 ):
-    path = tmp_path / "proposals.sqlite"
-    await proposals.migrate(path)
-    engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
-
     async def numbers_after(start_after):
         async with AsyncSession(engine, expire_on_commit=False) as session:
             rows = await _get_proposal_meta_many(
@@ -189,14 +190,11 @@ async def test_start_after_with_a_zone_keeps_the_proposals_that_start_later(
         return [row.number for row in rows]
 
     # 900001 starts on 2017-07-04 at 14:23:52 in Hamburg, 12:23:52 UTC
-    try:
-        # First read, from MyMdC
-        assert await numbers_after(datetime(2017, 7, 4, 12, tzinfo=UTC)) == [900001]
+    # First read, from MyMdC
+    assert await numbers_after(datetime(2017, 7, 4, 12, tzinfo=UTC)) == [900001]
 
-        # Second read, from the stored row
-        assert await numbers_after(datetime(2017, 7, 4, 12, 30, tzinfo=UTC)) == []
-    finally:
-        await engine.dispose()
+    # Second read, from the stored row
+    assert await numbers_after(datetime(2017, 7, 4, 12, 30, tzinfo=UTC)) == []
 
 
 @pytest.mark.asyncio
