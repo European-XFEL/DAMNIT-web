@@ -213,7 +213,7 @@ async def test_is_proposal_writer_safe_upstream_error(mocker):
 
 
 @pytest.fixture
-def web_app(monkeypatch, _fresh_app_db):
+def web_app(monkeypatch):
     """The app as the central site runs it, started, since startup adds the routes."""
 
     async def noop_bootstrap(_settings):

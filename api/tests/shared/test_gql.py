@@ -36,7 +36,7 @@ def mymdc_down(mocker):
 
 
 @pytest.fixture
-def app(monkeypatch, _fresh_app_db):
+def app(monkeypatch):
     async def noop_bootstrap(_settings):
         pass
 

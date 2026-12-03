@@ -80,7 +80,7 @@ def _fixture_data_root(monkeypatch):
 
 
 @pytest_asyncio.fixture
-async def e2e_client(vcr, _fresh_app_db):
+async def e2e_client(vcr):
     """HTTPX client for the ASGI app.
 
     Depends on the `vcr` fixture so the cassette is active while the lifespan runs. App
