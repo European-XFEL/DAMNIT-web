@@ -1,6 +1,6 @@
-"""A preview aliases one root field per run, so a single request resolves up
-to 50 of them concurrently against one shared `AsyncSession`. These tests pin
-that the request-scoped work each resolver needs runs exactly once.
+"""A query's root fields resolve side by side on one shared `AsyncSession`.
+These tests pin that the request-scoped work each resolver needs runs exactly
+once.
 """
 
 import asyncio

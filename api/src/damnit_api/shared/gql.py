@@ -79,11 +79,9 @@ class Context(BaseContext):
     session: DBSession
     preview_pool: PreviewPool
     _user: User | None = None
-    # One request can resolve many root fields at once (a preview aliases
-    # `extracted_data` once per run), and they all share the session above.
-    # SQLAlchemy forbids concurrent use of a single session, so the paths that
-    # memoize below take this lock before touching it. Each memoized answer then
-    # costs one serialization rather than one lookup per field.
+    # A query's root fields resolve side by side, and they all share the session
+    # above. SQLAlchemy forbids concurrent use of a single session, so the paths
+    # that memoize below take this lock before touching it.
     session_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     checked_proposals: set[str] = field(default_factory=set)
 

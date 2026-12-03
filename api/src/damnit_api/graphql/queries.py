@@ -35,9 +35,8 @@ async def _ensure_damnit_path(info: Info, proposal: str) -> None:
         return
 
     context = info.context
-    # Every aliased field in a preview request asks about the same proposal, so
-    # take the session lock once and remember the answer instead of running the
-    # same lookup concurrently on a session that cannot be shared.
+    # A query's root fields resolve side by side on one session, which cannot be
+    # shared, so they take the lock and remember the answer for the next field.
     async with context.session_lock:
         if proposal in context.checked_proposals:
             return
