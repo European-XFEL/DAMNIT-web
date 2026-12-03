@@ -61,7 +61,7 @@ class MyMdCPort(ABC):
 
     @async_lru.alru_cache(ttl=60 * 60)  # TODO: remove
     async def get_cycle_by_id(self, id: int) -> InstrumentCycle:
-        """Get a user by their (MyMdC) ID."""
+        """Get an instrument cycle by its ID."""
         return InstrumentCycle.model_validate(await self._get_cycle_by_id(id))
 
     @abstractmethod
