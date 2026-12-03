@@ -6,13 +6,14 @@ from strawberry.types import Info
 
 from .. import get_logger
 from ..metadata.services import check_user_may_view, check_user_may_write
-from ..shared.errors import ForbiddenError
+from ..shared.errors import ForbiddenError, UnauthenticatedError
 
 logger = get_logger()
 
 
 class IsAuthenticated(BasePermission):
     message = "Authentication required."
+    error_extensions = {"code": UnauthenticatedError.code}  # noqa: RUF012  # Strawberry reads it per class
 
     async def has_permission(self, source, info: Info, **kwargs) -> bool:
         return info.context is not None and info.context.oauth_user is not None
@@ -20,6 +21,7 @@ class IsAuthenticated(BasePermission):
 
 class IsProposalViewer(BasePermission):
     message = "Access to this proposal is forbidden."
+    error_extensions = {"code": ForbiddenError.code}  # noqa: RUF012  # Strawberry reads it per class
 
     async def has_permission(self, source, info: Info, **kwargs) -> bool:
         if "database" not in kwargs:

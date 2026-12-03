@@ -47,8 +47,13 @@ async def test_is_authenticated_no_context():
 
 @pytest.mark.asyncio
 async def test_is_authenticated_no_oauth_user():
+    perm = IsAuthenticated()
     info = _info(_context(oauth_user=None))
-    assert await IsAuthenticated().has_permission(None, info) is False
+    assert await perm.has_permission(None, info) is False
+
+    with pytest.raises(StrawberryGraphQLError, match="required") as excinfo:
+        perm.on_unauthorized()
+    assert excinfo.value.extensions == {"code": 401}
 
 
 @pytest.mark.asyncio
@@ -119,6 +124,8 @@ async def test_is_proposal_viewer_safe_upstream_error():
     with pytest.raises(StrawberryGraphQLError) as excinfo:
         await IsProposalViewer().has_permission(None, _info(ctx), database=database)
     assert "sensitive error beep boop" not in str(excinfo.value)
+    # With no code, a client tries again rather than reading a refusal
+    assert not excinfo.value.extensions
 
 
 @pytest.mark.asyncio
@@ -128,12 +135,15 @@ async def test_is_proposal_viewer_forbidden(mocker):
         new_callable=mocker.AsyncMock,
         side_effect=ForbiddenError("nope"),
     )
+    perm = IsProposalViewer()
     database = SimpleNamespace(proposal="1234")
 
-    result = await IsProposalViewer().has_permission(
-        None, _info(_context()), database=database
-    )
+    result = await perm.has_permission(None, _info(_context()), database=database)
     assert result is False
+
+    with pytest.raises(StrawberryGraphQLError, match="Access to") as excinfo:
+        perm.on_unauthorized()
+    assert excinfo.value.extensions == {"code": 403}
 
 
 # -----------------------------------------------------------------------------
@@ -153,6 +163,24 @@ async def test_is_proposal_writer_allowed(mocker):
     )
     assert result is True
     check.assert_awaited_once_with("mymdc-client", 1234, "resolved-user")
+
+
+@pytest.mark.asyncio
+async def test_is_proposal_writer_forbidden(mocker):
+    mocker.patch(
+        "damnit_api.auth.permissions.check_user_may_write",
+        new_callable=mocker.AsyncMock,
+        side_effect=ForbiddenError("nope"),
+    )
+    perm = IsProposalWriter()
+    database = SimpleNamespace(proposal="1234")
+
+    result = await perm.has_permission(None, _info(_context()), database=database)
+    assert result is False
+
+    with pytest.raises(StrawberryGraphQLError, match="Writing to") as excinfo:
+        perm.on_unauthorized()
+    assert excinfo.value.extensions == {"code": 403}
 
 
 @pytest.mark.asyncio
