@@ -111,9 +111,8 @@ type NextDoneOptions = {
   settled: Settled
 }
 
-// A missing run gets its metadata again once its cell is back, and its data
-// again once it has metadata. Until then its data counts as done: the cache
-// may still show the stale cell.
+// A missing run gets its metadata again once its cell is back, then its data.
+// Until then its data counts as done, as the cache may show a stale cell.
 function nextDone(
   { meta, data }: RunsState['done'],
   { fields, settled }: NextDoneOptions
