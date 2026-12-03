@@ -5,7 +5,7 @@ from strawberry.permission import BasePermission
 from strawberry.types import Info
 
 from .. import get_logger
-from ..metadata.services import _check_user_allowed
+from ..metadata.services import check_user_may_view
 from ..shared.errors import ForbiddenError
 
 logger = get_logger()
@@ -55,7 +55,7 @@ class IsProposalMember(BasePermission):
             raise StrawberryGraphQLError(msg) from exc
 
         try:
-            await _check_user_allowed(proposal, user)
+            await check_user_may_view(proposal, user)
             return True
         except ForbiddenError:
             return False
