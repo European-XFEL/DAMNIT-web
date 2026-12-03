@@ -284,7 +284,7 @@ def rename_dims(array):
     if array.ndim not in (1, 2):
         raise ValueError(NOT_SUPPORTED_MESSAGE)
 
-    names = default_dim_names(array.dims)
+    names = default_dim_names(array.dims, array.coords)
     renamed = {
         dim: name for dim, name in zip(array.dims, names, strict=True) if dim != name
     }
@@ -620,12 +620,13 @@ def array_header(dset, *, image=True):
     shape = [dset.shape[i] for i in kept]
     # A plain array's dims are numbered after the squeeze, as xarray numbers them
     dims = [dim_name(dset, axis) or f"dim_{i}" for i, axis in enumerate(kept)]
+    coords = coord_names(dset)
 
     match len(shape):
         case 1:
-            return Header(DamnitType.ARRAY_1D, default_dim_names(dims), shape)
+            return Header(DamnitType.ARRAY_1D, default_dim_names(dims, coords), shape)
         case 2:
-            return Header(DamnitType.ARRAY_2D, default_dim_names(dims), shape)
+            return Header(DamnitType.ARRAY_2D, default_dim_names(dims, coords), shape)
         # PIL writes only uint8 pixels, and `load_preview` turns bool into uint8
         case 3 if image and is_rgb_shape(shape) and dset.dtype in (np.uint8, bool):
             return Header(DamnitType.IMAGE, ["y", "x"], shape[:2])
@@ -641,10 +642,17 @@ def dim_name(dset, axis):
     return scales[0].name.rsplit("/", 1)[-1]
 
 
-def default_dim_names(dims):
-    """Return a 1-D or 2-D array's dims with xarray's `dim_0` names made readable."""
+def default_dim_names(dims, coords):
+    """Return a 1-D or 2-D array's dims with xarray's `dim_0` names made readable.
+
+    A readable name that a dim or a coord already has is left unused.
+    """
     defaults = ["index"] if len(dims) == 1 else ["y", "x"]
-    return [defaults[i] if dim == f"dim_{i}" else dim for i, dim in enumerate(dims)]
+    taken = {*dims, *coords}
+    return [
+        defaults[i] if dim == f"dim_{i}" and defaults[i] not in taken else dim
+        for i, dim in enumerate(dims)
+    ]
 
 
 def damnit_keeps_preview(dtype):
