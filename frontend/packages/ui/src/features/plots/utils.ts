@@ -97,8 +97,7 @@ type PlotRunIdsOptions = {
   selection?: string[]
 }
 
-// A plot names runs by number only, so it leaves out a guest proposal's run:
-// charting one needs its identity in `extracted_data`, which previews lack.
+// A plot names runs by number only, so it leaves out a guest proposal's run.
 export function plotRunIds(
   allRuns: RunId[],
   { proposal, selection }: PlotRunIdsOptions

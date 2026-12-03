@@ -1,15 +1,18 @@
 import { useMemo, useState } from 'react'
 import { Code, Image, rem, Skeleton, Stack, Text } from '@mantine/core'
 import cx from 'clsx'
+import { isEqual } from 'lodash-es'
 
 import { useAppSelector } from '#src/app/store/hooks'
 import { ViewStatus } from '#src/components/statuses/view-status'
 import { useTableMeta } from '#src/data/table/use-table-meta'
 import ComputedItem from '#src/features/plots/components/computed-item'
 import FailedPlotAlert from '#src/features/plots/components/failed-plot-alert'
+import FailedRunsItem from '#src/features/plots/components/failed-runs-item'
 import RunLimitItem from '#src/features/plots/components/run-limit-item'
 import SingleRunItem from '#src/features/plots/components/single-run-item'
 import { useGrowPopup } from '#src/features/plots/hooks/use-grow-popup'
+import { usePreviewPlotData } from '#src/features/plots/hooks/use-preview-plot-data'
 import type { Size } from '#src/utils/popup'
 import UnableToDisplayAlert from '#src/components/feedback/unable-to-display-alert'
 import type { PlotSpec } from '#src/types'
@@ -17,15 +20,38 @@ import type { PlotSpec } from '#src/types'
 import Plot from './plot'
 import classes from './plot.module.css'
 import { PREVIEW_RUN_LIMIT } from './plots.constants'
-import PreviewChunkLoader from './preview-chunk-loader'
+import type { PreviewReason } from './preview-plot.types'
 import { useSummaryPlotData } from './use-summary-plot-data'
-import { usePreviewPlotData } from './use-preview-plot-data'
 import { plotRunIds } from './utils'
 
 // The own width stays in rem, as Mantine's w gave it, so a popup grown to the
 // figure by popupSizeForPlot still fits it.
 function figureVars([height, width]: [number, number]) {
   return { '--own-width': rem(width), '--ratio': width / height }
+}
+
+const UNAVAILABLE_TEXT: Record<PreviewReason, string> = {
+  missing: 'None of its runs has this variable.',
+  too_large: 'Its data is too large to plot.',
+  unsupported: "The plot can't be displayed because the value is unsupported.",
+}
+
+// When the cap left runs out, a reason true only of the runs read names them.
+// It then does not read as true of every run.
+const CAPPED_TEXT: Partial<Record<PreviewReason, string>> = {
+  missing: `None of the first ${PREVIEW_RUN_LIMIT} runs has this variable.`,
+  too_large: `The data of the first ${PREVIEW_RUN_LIMIT} runs is too large to plot.`,
+}
+
+// A plot with no run of the open proposal has no reason to give
+function unavailableText(reason: PreviewReason | null, leftOut: number) {
+  if (reason === null) {
+    return 'None of its runs has data that can be plotted.'
+  }
+
+  const capped = leftOut > 0 ? CAPPED_TEXT[reason] : undefined
+
+  return capped ?? UNAVAILABLE_TEXT[reason]
 }
 
 type PlotContainerProps = {
@@ -57,9 +83,9 @@ function PlotContainer({ plot, popupFrame }: PlotContainerProps) {
   const {
     data: previewData,
     status,
-    chunks,
-    markChunkFailed,
-    retryFailedChunks,
+    unavailable,
+    failedRuns,
+    retryFailed,
     singleRun,
     computedAt: previewComputedAt,
     outdated,
@@ -87,28 +113,27 @@ function PlotContainer({ plot, popupFrame }: PlotContainerProps) {
   }
   const retrying = showsFailed && status === 'loading'
 
+  // The Not loaded item stays the same way, with the runs its retry asks for
+  const [heldFailedRuns, setHeldFailedRuns] = useState<number[]>([])
+  if (failedRuns.length && !isEqual(failedRuns, heldFailedRuns)) {
+    setHeldFailedRuns(failedRuns)
+  }
+  if (!failedRuns.length && status !== 'loading' && heldFailedRuns.length) {
+    setHeldFailedRuns([])
+  }
+
+  // A drawn value of an unknown dtype has no reason, but is unsupported
+  const reason = unavailable ?? (traces.length ? 'unsupported' : null)
+
   return (
     <Stack align="flex-start" justify="flex-start">
-      {chunks.map(({ key, runs }) => (
-        <PreviewChunkLoader
-          key={key}
-          proposal={proposal}
-          runs={runs}
-          variable={plot.variables[0]}
-          onFailed={markChunkFailed}
-        />
-      ))}
       {!traces.length && showsFailed ? (
-        <FailedPlotAlert retrying={retrying} onRetry={retryFailedChunks} />
+        <FailedPlotAlert retrying={retrying} onRetry={retryFailed} />
       ) : (!traces.length && status === 'loading') || waiting ? (
         <Skeleton className={cx(classes.frame, classes.wide)} radius="xl" />
-      ) : !traces.length ? (
+      ) : !traces.length || meta.type === 'unsupported' ? (
         <UnableToDisplayAlert title="Unable to display the plot">
-          <Text size="sm">
-            {leftOut > 0
-              ? `None of the first ${PREVIEW_RUN_LIMIT} runs has data that can be plotted.`
-              : 'None of its runs has data that can be plotted.'}
-          </Text>
+          <Text size="sm">{unavailableText(reason, leftOut)}</Text>
         </UnableToDisplayAlert>
       ) : meta.type === 'image' ? (
         <Image
@@ -121,13 +146,7 @@ function PlotContainer({ plot, popupFrame }: PlotContainerProps) {
         <UnableToDisplayAlert title="Unable to display the plot">
           <Text size="sm">
             {"The plot can't be displayed because the value is a scalar "}
-            <Code>{traces[0].data?.value as string}</Code>.
-          </Text>
-        </UnableToDisplayAlert>
-      ) : meta.type === 'unsupported' ? (
-        <UnableToDisplayAlert title="Unable to display the plot">
-          <Text size="sm">
-            {"The plot can't be displayed because the value is unsupported."}
+            <Code>{String(traces[0].data?.value)}</Code>.
           </Text>
         </UnableToDisplayAlert>
       ) : (
@@ -136,11 +155,18 @@ function PlotContainer({ plot, popupFrame }: PlotContainerProps) {
       <ViewStatus>
         {singleRun && <SingleRunItem {...singleRun} />}
         {leftOut > 0 && <RunLimitItem total={runNumbers.length} />}
+        {traces.length > 0 && heldFailedRuns.length > 0 && (
+          <FailedRunsItem
+            runs={heldFailedRuns}
+            onRetry={retryFailed}
+            retrying={!failedRuns.length}
+          />
+        )}
         {computedAt !== null && (
           <ComputedItem
             time={computedAt}
             outdated={outdated}
-            onReload={() => void reload()}
+            onReload={reload}
             reloading={reloading}
           />
         )}

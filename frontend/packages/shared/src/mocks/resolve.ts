@@ -4,10 +4,13 @@ import { sortBy } from 'lodash-es'
 import {
   runNumber,
   shapeMetadata,
+  shapePreview,
+  shapePreviewRun,
   shapeTableData,
   unmockedOperationError,
+  type ExamplePreview,
 } from './shape'
-import type { Runs } from './types'
+import type { RunData, Runs } from './types'
 
 // Thrown by a data source when the requested example data does not exist, so
 // the resolver reports the operation as unmocked drift instead of a hard error.
@@ -64,14 +67,13 @@ export function previewRunFields(query: string) {
 }
 
 type ResolveOperationOptions = {
-  query: string
   variables: Record<string, unknown>
   source: MockDataSource
 }
 
 export async function resolveOperation(
   operationName: string,
-  { query, variables, source }: ResolveOperationOptions
+  { variables, source }: ResolveOperationOptions
 ): Promise<Resolution> {
   const proposal = variables.proposal as string
 
@@ -116,30 +118,36 @@ export async function resolveOperation(
           })
         )
       }
+      case 'PreviewMetaQuery':
       case 'PreviewDataQuery': {
-        const fields = previewRunFields(query)
-        // Every caller skips an empty run set, so a preview asking for no runs
-        // means the builder drifted rather than the plot being empty.
-        if (!fields.length) {
-          return unresolved(operationName)
-        }
+        const ids = variables.ids as { proposal: string; run: number }[]
+        const variable = variables.variable as string
+        const { data } = await source.runs(proposal)
         // A run with no example data throws MockDataNotFound and takes the
-        // whole chunk down as drift. That is deliberate: answering the missing
-        // run with a silent null is the quiet drift this mock exists to catch.
-        const values = await Promise.all(
-          fields.map(({ run }) =>
-            source.extractedData({
-              proposal,
-              run,
-              variable: variables.variable as string,
+        // whole request down as drift. That is deliberate: answering it as
+        // missing is the quiet drift this mock exists to catch.
+        const saved = await Promise.all(
+          ids.map(({ run }) =>
+            source.extractedData({ proposal, run, variable })
+          )
+        )
+        const full = operationName === 'PreviewDataQuery'
+
+        return resolved({
+          runs: ids.map((id, index) =>
+            shapePreviewRun({
+              database: proposal,
+              ...id,
+              variable,
+              cell: {
+                preview: shapePreview(saved[index] as ExamplePreview, {
+                  full,
+                  computedAt: computedAtOf(data, { run: id.run, variable }),
+                }),
+              },
             })
-          )
-        )
-        return resolved(
-          Object.fromEntries(
-            fields.map(({ alias }, index) => [alias, values[index]])
-          )
-        )
+          ),
+        })
       }
       case 'ProposalMetadata': {
         const metadata = await source.proposalMetadata({
@@ -164,4 +172,16 @@ function resolved(data: unknown): Resolution {
 
 function unresolved(operationName: string): Resolution {
   return { resolved: false, body: unmockedOperationError(operationName) }
+}
+
+type ComputedAtOfOptions = {
+  run: number
+  variable: string
+}
+
+function computedAtOf(data: RunData[], { run, variable }: ComputedAtOfOptions) {
+  return (
+    data.find((row) => runNumber(row) === run)?.variables[variable]
+      ?.computed_at ?? null
+  )
 }

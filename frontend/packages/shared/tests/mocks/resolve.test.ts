@@ -33,7 +33,6 @@ async function resolveRuns(
   variables: Record<string, unknown>
 ) {
   const { body } = await resolveOperation(operationName, {
-    query: '',
     variables: { proposal: PROPOSAL, ...variables },
     source,
   })
