@@ -90,7 +90,7 @@ async def _fetch_proposal_meta(
     await logger.adebug(
         "Damnit path info",
         damnit_path=damnit_path,
-        damnit_paths_searched=[str(path) for p in damnit_paths_searched],
+        damnit_paths_searched=[str(p) for p in damnit_paths_searched],
     )
 
     principal_investigator = None
