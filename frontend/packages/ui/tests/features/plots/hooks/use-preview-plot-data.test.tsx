@@ -493,6 +493,110 @@ test('a run with no such variable is asked for its metadata again once a push br
   expect(preview().status).toBe('ready')
 })
 
+test('a preview dates its data by the newest time fetched over the runs it draws', async () => {
+  const { wrapper } = setup({ computedAtFor: (run) => run * 1000 })
+
+  const { preview } = await renderPreview([1, 2], wrapper)
+
+  await vi.waitFor(() => {
+    expect(preview().computedAt).toBe(2000)
+  })
+})
+
+test('a plot that opens on data an earlier plot fetched is outdated where a push moved the run on since', async () => {
+  const { cache, wrapper } = setup({ computedAtFor: () => 1000 })
+
+  // An earlier plot fetches both runs, then closes
+  const first = await renderPreview([1, 2], wrapper)
+  await vi.waitFor(() => {
+    expect(first.preview().data.traces).toHaveLength(2)
+  })
+  await first.screen.unmount()
+
+  // A push moves run 2's cell on
+  pushCell(cache, { run: 2, computedAt: 5000 })
+
+  // A new plot draws the cached data
+  const { preview } = await renderPreview([1, 2], wrapper)
+  await vi.waitFor(() => {
+    expect(preview().data.traces).toHaveLength(2)
+  })
+
+  expect(preview().outdated).toEqual([2])
+  expect(preview().computedAt).toBe(1000)
+})
+
+test('a run computed again since its data was fetched is outdated, and Reload fetches it alone', async () => {
+  const times = new Map([
+    [1, 1000],
+    [2, 1000],
+  ])
+  const { server, cache, wrapper } = setup({
+    computedAtFor: (run) => times.get(run) ?? null,
+  })
+  // Both runs draw
+  const { preview } = await renderPreview([1, 2], wrapper)
+  await vi.waitFor(() => {
+    expect(preview().data.traces).toHaveLength(2)
+  })
+
+  // A push moves run 2's cell on
+  times.set(2, 5000)
+  pushCell(cache, { run: 2, computedAt: 5000 })
+  await vi.waitFor(() => {
+    expect(preview().outdated).toEqual([2])
+  })
+
+  // Reload
+  preview().reload()
+
+  await vi.waitFor(() => {
+    expect(preview().outdated).toEqual([])
+  })
+  expect(server.dataRequests().at(-1)).toEqual([2])
+  expect(preview().computedAt).toBe(5000)
+})
+
+test('a reload that fails tries again on the retry clock, keeping the old trace meanwhile', async () => {
+  const times = new Map([
+    [1, 1000],
+    [2, 1000],
+  ])
+  const { server, cache, wrapper } = setup({
+    computedAtFor: (run) => times.get(run) ?? null,
+    fails: ({ run, fields, asked }) =>
+      run === 2 && fields === 'data' && asked === 2,
+  })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+
+  // Both runs draw, then a push moves run 2's cell on
+  const { preview } = await renderPreview([1, 2], wrapper)
+  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(10)
+  times.set(2, 5000)
+  pushCell(cache, { run: 2, computedAt: 5000 })
+  await vi.advanceTimersByTimeAsync(10)
+  expect(preview().outdated).toEqual([2])
+
+  // Reload, whose first try fails
+  preview().reload()
+  await vi.advanceTimersByTimeAsync(10)
+  await vi.advanceTimersByTimeAsync(10)
+  expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
+  expect(preview().reloading).toBe(true)
+
+  // The clock fires
+  await vi.advanceTimersByTimeAsync(1000)
+  await vi.advanceTimersByTimeAsync(10)
+
+  expect(server.dataRequests()).toEqual([[1, 2], [2], [2]])
+  expect(preview().outdated).toEqual([])
+  expect(preview().reloading).toBe(false)
+})
+
 test('a plot opened over a run with a cached reason asks its metadata again, and draws it once it has data', async () => {
   // A context bug made run 2 unsupported, until DAMNIT computed it again
   let fixed = false

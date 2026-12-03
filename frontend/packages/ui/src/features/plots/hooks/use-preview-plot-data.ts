@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApolloClient, useQuery, useReactiveVar } from '@apollo/client/react'
 import { useDidUpdate } from '@mantine/hooks'
+import { max } from 'lodash-es'
 
 import { cellId } from '@damnit-frontend/shared/constants'
 import { useAppSelector } from '#src/app/store/hooks'
@@ -18,6 +19,8 @@ import type {
 import {
   canTry,
   EMPTY_RUNS,
+  outdatedRuns,
+  reloadRuns,
   requestRuns,
   resetAttempts,
   retryWaiting,
@@ -99,7 +102,7 @@ export function usePreviewPlotData({
   if (current !== keyed) {
     setKeyed(current)
   }
-  const { requests, done, missing, waiting, retries } = current.state
+  const { requests, done, missing, waiting, retries, reloads } = current.state
 
   const update = (change: (state: RunsState) => RunsState) =>
     setKeyed((previous) =>
@@ -111,6 +114,7 @@ export function usePreviewPlotData({
   // The run's preview as the cache holds it, missing while a request found no
   // cell and none has come since, and left out while unknown.
   const previewOf = new Map<number, CellPreview>()
+  const computedAtOf = new Map<number, number>()
   const seen = new Map<number, number | null>()
   for (const cell of cached?.cachedCells ?? []) {
     const run = runOf.get(cell.id)
@@ -121,6 +125,9 @@ export function usePreviewPlotData({
     seen.set(run, cell.computed_at ?? null)
     if (cell.preview) {
       previewOf.set(run, cell.preview)
+    }
+    if (cell.computed_at != null) {
+      computedAtOf.set(run, cell.computed_at)
     }
   }
   for (const run of missing) {
@@ -158,9 +165,12 @@ export function usePreviewPlotData({
         !done.meta.has(run)
     ),
     data: toDraw
-      .filter(({ preview }) => !hasData(preview))
+      .filter(
+        ({ run, preview }) =>
+          reloads.has(run) || (!hasData(preview) && !done.data.has(run))
+      )
       .map(({ run }) => run)
-      .filter((run) => canAsk(run) && !done.data.has(run)),
+      .filter(canAsk),
   }
 
   const wantedKey = `${wanted.meta.join(',')}|${wanted.data.join(',')}`
@@ -292,6 +302,17 @@ export function usePreviewPlotData({
   const unavailable =
     reasons.length === runs.length ? unavailableReason(reasons) : null
 
+  const computedAt =
+    max(drawn.flatMap(({ preview }) => preview.computed_at ?? [])) ?? null
+  const outdated = outdatedRuns({ drawn, computedAtOf })
+
+  // A reload that fails tries again on the retry clock, keeping the old trace.
+  // A run no longer drawn is not asked again, so it ends its reload.
+  const reload = () => update((state) => reloadRuns(state, outdated))
+  const reloading = drawn.some(
+    ({ run }) => reloads.has(run) && canTry(current.state, run)
+  )
+
   // An image or a heatmap leaves out its other runs with data.
   const plotMeta = drawn.length ? toPlotMeta(drawn[0].preview) : null
   const hiddenCount = withData.length - toDraw.length
@@ -318,5 +339,9 @@ export function usePreviewPlotData({
     failedRuns,
     retryFailed,
     singleRun,
+    computedAt,
+    outdated,
+    reload,
+    reloading,
   }
 }

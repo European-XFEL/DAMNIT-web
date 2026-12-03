@@ -1,7 +1,10 @@
 import { chunk, difference, partition } from 'lodash-es'
 
 import type { PreviewRunsResult } from '#src/features/plots/preview-plot.graphql'
-import type { PreviewReason } from '#src/features/plots/preview-plot.types'
+import type {
+  PreviewData,
+  PreviewReason,
+} from '#src/features/plots/preview-plot.types'
 
 // Each data request reads its runs one after another in the API's pool, so a
 // plot over many runs draws as each request lands.
@@ -34,6 +37,9 @@ export type RunsState = {
   // How many times the retry clock fired since a request last answered every
   // run, which sets its next wait.
   retries: number
+  // Drawn runs asked to reload, wanted despite their data until fresh data
+  // answers or their tries run out.
+  reloads: ReadonlySet<number>
 }
 
 export const EMPTY_RUNS: RunsState = {
@@ -44,6 +50,7 @@ export const EMPTY_RUNS: RunsState = {
   attempts: new Map(),
   waiting: new Set(),
   retries: 0,
+  reloads: new Set(),
 }
 
 export type Settled = {
@@ -168,6 +175,20 @@ export function resetAttempts(state: RunsState): RunsState {
   return { ...state, attempts: new Map(), waiting: new Set(), retries: 0 }
 }
 
+export function reloadRuns(state: RunsState, runs: number[]): RunsState {
+  const attempts = new Map(state.attempts)
+  for (const run of runs) {
+    attempts.delete(run)
+  }
+
+  return {
+    ...state,
+    attempts,
+    waiting: remove(state.waiting, runs),
+    reloads: add(state.reloads, runs),
+  }
+}
+
 type SettleRequestOptions = {
   key: number
   settled: Settled
@@ -182,6 +203,8 @@ export function settleRequest(
     return state
   }
 
+  const fresh = [...settled.loaded, ...settled.missing]
+
   return {
     ...state,
     requests: state.requests.filter((other) => other !== request),
@@ -191,11 +214,33 @@ export function settleRequest(
     waiting: add(state.waiting, settled.failed),
     // The server answers again, so a later failure waits the shortest time
     retries: settled.failed.length ? state.retries : 0,
+    reloads:
+      request.fields === 'data' ? remove(state.reloads, fresh) : state.reloads,
   }
 }
 
-// The reason a plot with nothing to draw gives, the most telling one first: a
-// variable too large in one run is too large in the others.
+type OutdatedRunsOptions = {
+  drawn: { run: number; preview: PreviewData }[]
+  // Each run's cell as it stands now, which a live push moves on.
+  computedAtOf: ReadonlyMap<number, number>
+}
+
+// The drawn runs, in run order, whose cell has moved past the time of the value
+// their data was read from.
+export function outdatedRuns({
+  drawn,
+  computedAtOf,
+}: OutdatedRunsOptions): number[] {
+  return drawn.flatMap(({ run, preview }) => {
+    const time = computedAtOf.get(run)
+    const read = preview.computed_at
+
+    return read != null && time !== undefined && time > read ? [run] : []
+  })
+}
+
+// The reason a plot with nothing to draw gives, the most telling first.
+// A variable too large in one run is too large in the others.
 export function unavailableReason(
   reasons: PreviewReason[]
 ): PreviewReason | null {
