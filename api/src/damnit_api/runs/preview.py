@@ -91,7 +91,7 @@ def load_preview(proposal, run_id, variable):  # noqa: C901
         if type_hint in UNSUPPORTED_TYPE_HINTS:
             return Unavailable(PreviewReason.UNSUPPORTED, type_hint.value)
 
-        size = read_raw_size(var_data)
+        size, header = read_size_and_text(var_data, type_hint)
         if size > PREVIEW_LIMIT_BYTES:
             logger.warning(
                 "Preview refused: array too large",
@@ -102,6 +102,11 @@ def load_preview(proposal, run_id, variable):  # noqa: C901
                 limit_bytes=PREVIEW_LIMIT_BYTES,
             )
             return too_large(size)
+
+        # Before `read()`, which raises IndexError on an empty text array, still in
+        # DAMNIT 0.4.1
+        if isinstance(header, Unavailable):
+            return header
 
         data = var_data.read()  # FIX: # pyright: ignore[reportAttributeAccessIssue]
 
@@ -159,9 +164,19 @@ def too_large(raw_bytes):
     return Unavailable(PreviewReason.TOO_LARGE, detail)
 
 
-def read_raw_size(var_data):
+def read_size_and_text(var_data, type_hint):
+    """Return a variable's raw size in bytes, and its text header or None.
+
+    Only a plain dataset reads as text, as in `read_header`: a DataArray's `data`
+    can be a coord.
+    """
     with h5py.File(var_data.file) as f:
-        return raw_size(f[var_data.name])
+        size = raw_size(f[var_data.name])
+        dset = f.get(f"{var_data.name}/data")
+        if type_hint is None and isinstance(dset, h5py.Dataset) and is_text(dset):
+            return size, text_header(dset)
+
+        return size, None
 
 
 def raw_size(group):
