@@ -1,10 +1,22 @@
-import { InMemoryCache } from '@apollo/client'
+import { InMemoryCache, type DocumentNode } from '@apollo/client'
 import { beforeEach, expect, test } from 'vitest'
 
+import {
+  cellId,
+  encodeFloat64,
+  shapePreviewRun,
+} from '@damnit-frontend/shared/mocks'
 import {
   TABLE_DATA_QUERY,
   type TableDataResult,
 } from '#src/data/table/table-data.queries'
+import {
+  CACHED_PREVIEWS_QUERY,
+  PREVIEW_DATA_CELL,
+  PREVIEW_META_CELL,
+  writePreviewCells,
+  type PreviewCell,
+} from '#src/features/plots/preview-plot.graphql'
 import { typePolicies } from '#src/graphql/type-policies'
 import { serverCell } from '#tests/support/cells'
 
@@ -224,4 +236,132 @@ test('cells sharing a name across runs are separate normalized entities', () => 
 
   expect(valueOf(readRuns(), 1, 'energy')).toBe(1.2)
   expect(valueOf(readRuns(), 2, 'energy')).toBe(9.9)
+})
+
+const XGM_CELL = cellId({
+  database: PROPOSAL,
+  proposal: PROPOSAL,
+  run: 1,
+  name: 'xgm',
+})
+
+function writePreview(
+  fragment: DocumentNode,
+  preview: Record<string, unknown>
+) {
+  writePreviewCells(cache, {
+    fragment,
+    data: {
+      runs: [
+        shapePreviewRun({
+          database: PROPOSAL,
+          proposal: PROPOSAL,
+          run: 1,
+          variable: 'xgm',
+          cell: { preview },
+        }),
+      ],
+    },
+  })
+}
+
+const readPreview = (fragment: DocumentNode) =>
+  cache.readFragment<PreviewCell>({
+    id: cache.identify({ __typename: 'Cell', id: XGM_CELL }),
+    fragment,
+  })
+
+const XGM_DATA = encodeFloat64([1, 2])
+
+const xgmMeta = {
+  __typename: 'PreviewData',
+  dtype: 'array1d',
+  name: 'xgm',
+  dims: ['pulse'],
+  shape: [2],
+}
+
+test('a meta round after the data round keeps the data and its downsampled shape', () => {
+  writePreview(PREVIEW_DATA_CELL, {
+    ...xgmMeta,
+    coords: null,
+    attrs: {},
+    data: XGM_DATA,
+    computed_at: 5,
+  })
+  // The header gives the stored shape, before downsampling
+  writePreview(PREVIEW_META_CELL, { ...xgmMeta, shape: [12_000] })
+
+  expect(readPreview(PREVIEW_DATA_CELL)?.preview).toMatchObject({
+    dtype: 'array1d',
+    shape: [2],
+    data: XGM_DATA,
+    computed_at: 5,
+  })
+})
+
+test('a meta round that retypes the preview drops the data of the old type', () => {
+  writePreview(PREVIEW_DATA_CELL, {
+    ...xgmMeta,
+    coords: null,
+    attrs: {},
+    data: XGM_DATA,
+    computed_at: 5,
+  })
+  writePreview(PREVIEW_META_CELL, {
+    ...xgmMeta,
+    dtype: 'array2d',
+    dims: ['y', 'x'],
+    shape: [2, 3],
+  })
+
+  expect(readPreview(PREVIEW_META_CELL)?.preview).toEqual({
+    ...xgmMeta,
+    dtype: 'array2d',
+    dims: ['y', 'x'],
+    shape: [2, 3],
+  })
+  expect(readPreview(PREVIEW_DATA_CELL)).toBeNull()
+})
+
+test('a preview of another type replaces the one before it', () => {
+  writePreview(PREVIEW_DATA_CELL, {
+    ...xgmMeta,
+    coords: null,
+    attrs: {},
+    data: XGM_DATA,
+    computed_at: 5,
+  })
+  writePreview(PREVIEW_META_CELL, {
+    __typename: 'PreviewUnavailable',
+    reason: 'too_large',
+    detail: null,
+  })
+
+  expect(readPreview(PREVIEW_META_CELL)?.preview).toEqual({
+    __typename: 'PreviewUnavailable',
+    reason: 'too_large',
+    detail: null,
+  })
+})
+
+test("a plot's cached cells read back by id, leaving out a run with none cached", () => {
+  writePreview(PREVIEW_DATA_CELL, {
+    ...xgmMeta,
+    coords: null,
+    attrs: {},
+    data: XGM_DATA,
+    computed_at: 5,
+  })
+  const xgmOf = (run: number) =>
+    cellId({ database: PROPOSAL, proposal: PROPOSAL, run, name: 'xgm' })
+
+  const read = cache.readQuery<{ cachedCells: PreviewCell[] }>({
+    query: CACHED_PREVIEWS_QUERY,
+    variables: { ids: [xgmOf(1), xgmOf(2)] },
+    returnPartialData: true,
+  })
+
+  expect(read?.cachedCells.map(({ id }) => id)).toEqual([xgmOf(1)])
+  expect(read?.cachedCells[0].preview).toMatchObject({ data: XGM_DATA })
 })
