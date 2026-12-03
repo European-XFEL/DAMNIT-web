@@ -232,9 +232,9 @@ export function describeOutdatedRuns(runs: number[]) {
 }
 
 export function describeFailedRuns(runs: number[]) {
-  return runs.length === 1
-    ? `Run ${listRuns(runs)} failed to load, after 3 tries.`
-    : `Runs ${listRuns(runs)} failed to load, after 3 tries.`
+  const noun = runs.length === 1 ? 'Run' : 'Runs'
+
+  return `${noun} ${listRuns(runs)} failed to load, after 3 tries.`
 }
 
 type DescribeHiddenRunsOptions = {
