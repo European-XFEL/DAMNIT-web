@@ -127,6 +127,7 @@ export async function resolveOperation(
         if (!ids?.length) {
           return unresolved(operationName)
         }
+
         const variable = variables.variable as string
         const { data } = await source.runs(proposal)
         // A run with no example data throws MockDataNotFound and takes the
