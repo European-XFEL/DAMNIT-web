@@ -13,7 +13,7 @@ import { setupStore, type AppStore } from '#src/app/store/store'
 import { setProposalPending } from '#src/data/metadata/metadata.slice'
 import { LIGHTWEIGHT_TABLE_DATA_QUERY } from '#src/data/table/table-data.queries'
 import {
-  PREVIEW_TIMES_CELL,
+  PREVIEW_TIMES,
   writePreviewCells,
 } from '#src/features/plots/preview-plot.graphql'
 import { cache } from '#src/graphql/apollo'
@@ -190,7 +190,7 @@ test("leaving a proposal drops a plot's previews, whose run the table never load
 
   // A plot fetches run 7, which is in no page of the table
   writePreviewCells(cache, {
-    fragment: PREVIEW_TIMES_CELL,
+    fragment: PREVIEW_TIMES.fragment,
     data: {
       runs: [
         shapePreviewRun({

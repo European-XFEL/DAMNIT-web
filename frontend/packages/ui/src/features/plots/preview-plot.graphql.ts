@@ -40,78 +40,57 @@ const PREVIEW_DATA_FIELDS = `
 
 // The priority link queues each query by its name, and the mock server resolves
 // by it, so the three cannot share one.
-const buildPreviewRunsQuery = ({
+const buildPreviewDocuments = ({
   name,
   cellFields,
 }: {
   name: string
   cellFields: string
-}) => gql`
-  query ${name}(
-    $proposal: String
-    $ids: [RunIdInput!]
-    $per_page: Int
-    $variable: String!
-  ) {
-    runs(database: { proposal: $proposal }, ids: $ids, per_page: $per_page) {
-      run
-      cells(names: [$variable]) {
-        id
-        name
-        ${cellFields}
+}) => ({
+  query: gql`
+    query ${name}(
+      $proposal: String
+      $ids: [RunIdInput!]
+      $per_page: Int
+      $variable: String!
+    ) {
+      runs(database: { proposal: $proposal }, ids: $ids, per_page: $per_page) {
+        run
+        cells(names: [$variable]) {
+          id
+          name
+          ${cellFields}
+        }
       }
     }
-  }
-`
-
-const buildCellFragment = ({
-  name,
-  cellFields,
-}: {
-  name: string
-  cellFields: string
-}) => gql`
-  fragment ${name} on Cell {
-    id
-    name
-    ${cellFields}
-  }
-`
-
-const META_CELL_FIELDS = `preview { ${PREVIEW_META_FIELDS} }`
-const DATA_CELL_FIELDS = `preview { ${PREVIEW_DATA_FIELDS} }`
-const TIMES_CELL_FIELDS = 'computed_at'
+  `,
+  fragment: gql`
+    fragment ${name}Cell on Cell {
+      id
+      name
+      ${cellFields}
+    }
+  `,
+})
 
 // Reads only the run files' headers, so a plot learns what each run holds
 // before it fetches any data.
-export const PREVIEW_META_QUERY = buildPreviewRunsQuery({
+export const PREVIEW_META = buildPreviewDocuments({
   name: PREVIEW_META_QUERY_NAME,
-  cellFields: META_CELL_FIELDS,
-})
-export const PREVIEW_META_CELL = buildCellFragment({
-  name: 'PreviewMetaCell',
-  cellFields: META_CELL_FIELDS,
+  cellFields: `preview { ${PREVIEW_META_FIELDS} }`,
 })
 
 // The priority link queues this by name, ahead of the table's deferred pass.
-export const PREVIEW_DATA_QUERY = buildPreviewRunsQuery({
+export const PREVIEW_DATA = buildPreviewDocuments({
   name: PREVIEW_DATA_QUERY_NAME,
-  cellFields: DATA_CELL_FIELDS,
-})
-export const PREVIEW_DATA_CELL = buildCellFragment({
-  name: 'PreviewDataCell',
-  cellFields: DATA_CELL_FIELDS,
+  cellFields: `preview { ${PREVIEW_DATA_FIELDS} }`,
 })
 
 // The drawn runs' cell times, asked after a reconnect. It reads only the
 // database.
-export const PREVIEW_TIMES_QUERY = buildPreviewRunsQuery({
+export const PREVIEW_TIMES = buildPreviewDocuments({
   name: PREVIEW_TIMES_QUERY_NAME,
-  cellFields: TIMES_CELL_FIELDS,
-})
-export const PREVIEW_TIMES_CELL = buildCellFragment({
-  name: 'PreviewTimesCell',
-  cellFields: TIMES_CELL_FIELDS,
+  cellFields: 'computed_at',
 })
 
 // Each answered cell alone, never through `runs`: that field is the table's

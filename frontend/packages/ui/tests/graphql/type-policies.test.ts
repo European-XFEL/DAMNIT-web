@@ -12,8 +12,8 @@ import {
 } from '#src/data/table/table-data.queries'
 import {
   CACHED_PREVIEWS_QUERY,
-  PREVIEW_DATA_CELL,
-  PREVIEW_META_CELL,
+  PREVIEW_DATA,
+  PREVIEW_META,
   writePreviewCells,
   type PreviewCell,
 } from '#src/features/plots/preview-plot.graphql'
@@ -282,7 +282,7 @@ const xgmMeta = {
 }
 
 test('a meta round after the data round keeps the data and its downsampled shape', () => {
-  writePreview(PREVIEW_DATA_CELL, {
+  writePreview(PREVIEW_DATA.fragment, {
     ...xgmMeta,
     coords: null,
     attrs: {},
@@ -290,9 +290,9 @@ test('a meta round after the data round keeps the data and its downsampled shape
     computed_at: 5,
   })
   // The header gives the stored shape, before downsampling
-  writePreview(PREVIEW_META_CELL, { ...xgmMeta, shape: [12_000] })
+  writePreview(PREVIEW_META.fragment, { ...xgmMeta, shape: [12_000] })
 
-  expect(readPreview(PREVIEW_DATA_CELL)?.preview).toMatchObject({
+  expect(readPreview(PREVIEW_DATA.fragment)?.preview).toMatchObject({
     dtype: 'array1d',
     shape: [2],
     data: XGM_DATA,
@@ -301,44 +301,44 @@ test('a meta round after the data round keeps the data and its downsampled shape
 })
 
 test('a meta round that retypes the preview drops the data of the old type', () => {
-  writePreview(PREVIEW_DATA_CELL, {
+  writePreview(PREVIEW_DATA.fragment, {
     ...xgmMeta,
     coords: null,
     attrs: {},
     data: XGM_DATA,
     computed_at: 5,
   })
-  writePreview(PREVIEW_META_CELL, {
+  writePreview(PREVIEW_META.fragment, {
     ...xgmMeta,
     dtype: 'array2d',
     dims: ['y', 'x'],
     shape: [2, 3],
   })
 
-  expect(readPreview(PREVIEW_META_CELL)?.preview).toEqual({
+  expect(readPreview(PREVIEW_META.fragment)?.preview).toEqual({
     ...xgmMeta,
     dtype: 'array2d',
     dims: ['y', 'x'],
     shape: [2, 3],
   })
-  expect(readPreview(PREVIEW_DATA_CELL)).toBeNull()
+  expect(readPreview(PREVIEW_DATA.fragment)).toBeNull()
 })
 
 test('a preview of another type replaces the one before it', () => {
-  writePreview(PREVIEW_DATA_CELL, {
+  writePreview(PREVIEW_DATA.fragment, {
     ...xgmMeta,
     coords: null,
     attrs: {},
     data: XGM_DATA,
     computed_at: 5,
   })
-  writePreview(PREVIEW_META_CELL, {
+  writePreview(PREVIEW_META.fragment, {
     __typename: 'PreviewUnavailable',
     reason: 'too_large',
     detail: null,
   })
 
-  expect(readPreview(PREVIEW_META_CELL)?.preview).toEqual({
+  expect(readPreview(PREVIEW_META.fragment)?.preview).toEqual({
     __typename: 'PreviewUnavailable',
     reason: 'too_large',
     detail: null,
@@ -346,7 +346,7 @@ test('a preview of another type replaces the one before it', () => {
 })
 
 test("a plot's cached cells read back by id, leaving out a run with none cached", () => {
-  writePreview(PREVIEW_DATA_CELL, {
+  writePreview(PREVIEW_DATA.fragment, {
     ...xgmMeta,
     coords: null,
     attrs: {},
