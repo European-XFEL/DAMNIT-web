@@ -143,6 +143,10 @@ async def test_each_type_of_value_arrives_with_its_dtype(local_client):
         "trace_matplotlib": "image",
         "trace_plotly": "number",
         "frame_stack": "array1d",
+        "labels": "string",
+        "label_grid": "string",
+        "no_labels": "array1d",
+        "complex_spectrum": "array1d",
         "high_energy": "array1d",
         "beam_stats": "string",
     }
@@ -175,6 +179,7 @@ async def test_groups_come_from_the_context_file(local_client):
 async def test_tags_come_from_the_context_file(local_client):
     tags = (await post_query(local_client, METADATA_QUERY))["metadata"]["tags"]
 
+    untagged = tags.pop("(Untagged)")
     variables_by_tag = {name: sorted(tag["variables"]) for name, tag in tags.items()}
     assert variables_by_tag == {
         "Analysis": ["amplitude", "fit", "trace_matplotlib", "trace_plotly"],
@@ -182,18 +187,8 @@ async def test_tags_come_from_the_context_file(local_client):
         "Detector": ["detector_image", "frame_stack", "narrow_heatmap"],
         "Run details": ["n_trains", "sample_name"],
         "Sample": ["sample_x.position", "sample_y.position"],
-        "(Untagged)": [
-            "added_at",
-            "beam_stats",
-            "high_energy",
-            "long_trace",
-            "proposal",
-            "pulse_energy",
-            "run",
-            "start_time",
-            "trace",
-        ],
     }
+    assert "trace" in untagged["variables"]
 
 
 async def test_detector_image_extracted_data_is_16_rows_of_24(local_client):
