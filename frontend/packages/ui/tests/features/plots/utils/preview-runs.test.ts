@@ -132,6 +132,17 @@ test('a missing run that loads is missing no more', () => {
   expect(missing).toEqual(new Set([2]))
 })
 
+test('a request that answers every run sets the retry clock back to its shortest wait', () => {
+  const state: RunsState = { ...requested('data', [1, 2]), retries: 4 }
+
+  const { retries } = settleRequest(state, {
+    key: 0,
+    settled: { loaded: [1], failed: [], missing: [2] },
+  })
+
+  expect(retries).toBe(0)
+})
+
 test('an answer to a request that is gone changes nothing', () => {
   const state = requested('meta', [1])
 

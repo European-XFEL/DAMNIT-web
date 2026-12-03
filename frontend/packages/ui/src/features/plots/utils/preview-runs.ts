@@ -31,7 +31,8 @@ export type RunsState = {
   attempts: ReadonlyMap<number, number>
   // Runs that failed since the last retry, waiting for the retry clock.
   waiting: ReadonlySet<number>
-  // How many times the retry clock fired, which sets its next wait.
+  // How many times the retry clock fired since a request last answered every
+  // run, which sets its next wait.
   retries: number
 }
 
@@ -188,6 +189,8 @@ export function settleRequest(
     missing: add(remove(state.missing, settled.loaded), settled.missing),
     attempts: nextAttempts(state.attempts, settled),
     waiting: add(state.waiting, settled.failed),
+    // The server answers again, so a later failure waits the shortest time
+    retries: settled.failed.length ? state.retries : 0,
   }
 }
 
