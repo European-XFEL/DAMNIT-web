@@ -749,6 +749,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#data-root" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Data Root
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#mocked-data" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -980,6 +991,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#data-root" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Data Root
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#mocked-data" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1050,6 +1072,9 @@
 <span class="p">}</span>
 </code></pre></div>
 <h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
+<h3 id="data-root">Data Root<a class="headerlink" href="#data-root" title="Permanent link">&para;</a></h3>
+<p><code>DW_API_DATA_ROOT</code> sets the folder that holds the proposals, as <code>&lt;instrument&gt;/&lt;cycle&gt;/p&lt;number&gt;</code>. Its default is <code>/gpfs/exfel/exp</code>. When MyMdC gives a proposal folder under <code>/gpfs/exfel/exp</code>, the API looks for it at the same place under the data root. Point it at a folder of copies to open a proposal's copy in place of the real one. The folder must exist, and its path must be absolute.</p>
+<p>The API's own database keeps the folder of each proposal it has read. Give each data root its own database file with <code>DW_API_DB_PATH</code>. Otherwise the API keeps using the folders of the previous root. With both variables set, <code>uv run -m damnit_api._db.bootstrap</code> creates the file.</p>
 <h3 id="mocked-data">Mocked Data<a class="headerlink" href="#mocked-data" title="Permanent link">&para;</a></h3>
 <p>Mocked data sources are implemented in some of the modules.</p>
 <h4 id="metadata-mymdc-and-damnit-data-paths">Metadata - MyMdC and DAMNIT Data Paths<a class="headerlink" href="#metadata-mymdc-and-damnit-data-paths" title="Permanent link">&para;</a></h4>
