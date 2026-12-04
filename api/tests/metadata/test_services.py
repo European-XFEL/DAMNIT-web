@@ -73,6 +73,7 @@ def user():
         "preferred_username": LOGIN,
         "proposals_by_semester": {},
     })
+    # Only `User.from_oauth_user` sets it, and that needs MyMdC and a DB session
     user._accessible_proposals = [PROPOSAL]
     return user
 
