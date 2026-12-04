@@ -71,7 +71,7 @@ async def _fetch_proposal_meta(
             # TODO: better exception
             raise ValueError(msg)
 
-    path = path_raw.parent  # gpfs proposal directory
+    path = _under_data_root(path_raw.parent)
 
     try:
         path_read_only = (await APath(path).stat()).st_mode & 0o222 == 0
@@ -118,6 +118,18 @@ async def _fetch_proposal_meta(
         proposal_read_only=path_read_only,
         damnit_path_last_check=datetime.now(tz=UTC),
     )
+
+
+def _under_data_root(path: Path) -> Path:
+    """Move a path under `/gpfs/exfel/exp` to the same place under the data root.
+
+    A path elsewhere comes back unchanged."""
+    from ..shared.settings import DEFAULT_DATA_ROOT, settings
+
+    if not path.is_relative_to(DEFAULT_DATA_ROOT):
+        return path
+
+    return settings.data_root / path.relative_to(DEFAULT_DATA_ROOT)
 
 
 async def _search_damnit_dir(path: Path) -> tuple[Path | None, list[Path]]:
