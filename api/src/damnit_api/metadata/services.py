@@ -240,17 +240,14 @@ async def is_proposal_writer(
         ),
         return_exceptions=True,
     )
-    users = [found for found in results if not isinstance(found, BaseException)]
-    if any(found.uid == login for found in users):
+    if any(
+        not isinstance(found, BaseException) and found.uid == login for found in results
+    ):
         return True
 
-    errors = [
-        error
-        for error in results
-        if isinstance(error, BaseException) and not _is_not_found(error)
-    ]
-    if errors:
-        raise errors[0]
+    for error in results:
+        if isinstance(error, BaseException) and not _is_not_found(error):
+            raise error
 
     return False
 
