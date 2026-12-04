@@ -129,15 +129,18 @@ export async function resolveOperation(
         }
 
         const variable = variables.variable as string
-        const { data } = await source.runs(proposal)
+        const full = operationName === 'PreviewDataQuery'
         // A run with no example data throws MockDataNotFound, failing the
         // request as drift: answered as missing, the drift would go unseen.
-        const saved = await Promise.all(
-          ids.map(({ run }) =>
-            source.extractedData({ proposal, run, variable })
-          )
-        )
-        const full = operationName === 'PreviewDataQuery'
+        const [saved, { data }] = await Promise.all([
+          Promise.all(
+            ids.map(({ run }) =>
+              source.extractedData({ proposal, run, variable })
+            )
+          ),
+          // Only the data request's preview carries computed_at.
+          full ? source.runs(proposal) : { data: [] },
+        ])
 
         return resolved({
           runs: ids.map(({ run }, index) =>
