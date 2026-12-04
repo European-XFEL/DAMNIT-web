@@ -10,7 +10,7 @@ export {
   shapeRun,
   shapeTableData,
   unmockedOperationError,
-  type SavedPreview,
+  type ExamplePreview,
 } from './shape'
 export { cellId } from '../constants'
 export {

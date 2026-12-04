@@ -124,13 +124,13 @@ type ShapePreviewOptions = {
   computedAt?: number | null
 }
 
-// An example's preview is saved as the API's old `extracted_data` answer. This
-// shapes it as `Cell.preview`, with only the type round's fields unless `full`.
+// An example stores its preview in the old `extracted_data` format. This
+// converts it to `Cell.preview`, the type round's fields alone unless `full`.
 export function shapePreview(
-  saved: SavedPreview,
+  preview: ExamplePreview,
   { full, computedAt = null }: ShapePreviewOptions
 ) {
-  if (saved.dtype === 'none') {
+  if (preview.dtype === 'none') {
     return {
       __typename: 'PreviewUnavailable',
       reason: 'unsupported',
@@ -138,21 +138,21 @@ export function shapePreview(
     }
   }
 
-  const rows = Array.isArray(saved.data) ? (saved.data as unknown[]) : null
-  const isArray = saved.dtype === 'array1d' || saved.dtype === 'array2d'
+  const rows = Array.isArray(preview.data) ? (preview.data as unknown[]) : null
+  const isArray = preview.dtype === 'array1d' || preview.dtype === 'array2d'
   const type = {
     __typename: 'PreviewData',
-    dtype: saved.dtype,
-    name: saved.name,
-    dims: saved.dtype === 'image' ? ['y', 'x'] : (saved.dims ?? []),
-    shape: savedShape(saved, rows),
+    dtype: preview.dtype,
+    name: preview.name,
+    dims: preview.dtype === 'image' ? ['y', 'x'] : (preview.dims ?? []),
+    shape: arrayShape(preview, rows),
   }
   if (!full) {
     return type
   }
 
   const coords = Object.fromEntries(
-    Object.entries(saved.coords ?? {}).map(([dim, values]) => [
+    Object.entries(preview.coords ?? {}).map(([dim, values]) => [
       dim,
       values.every((value) => typeof value === 'number')
         ? encodeFloat64(values as number[])
@@ -160,23 +160,23 @@ export function shapePreview(
     ])
   )
 
-  const encode = saved.dtype === 'array1d' ? encodeFloat64 : encodeFloat32
+  const encode = preview.dtype === 'array1d' ? encodeFloat64 : encodeFloat32
 
   return {
     ...type,
     coords: isArray ? coords : null,
-    attrs: saved.attrs ?? {},
+    attrs: preview.attrs ?? {},
     data: isArray
       ? encode((rows ?? []).flat() as (number | null)[])
-      : saved.data,
+      : preview.data,
     computed_at: computedAt,
   }
 }
 
-function savedShape(saved: SavedPreview, rows: unknown[] | null): number[] {
-  switch (saved.dtype) {
+function arrayShape(preview: ExamplePreview, rows: unknown[] | null): number[] {
+  switch (preview.dtype) {
     case 'image':
-      return saved.attrs?.shape ?? []
+      return preview.attrs?.shape ?? []
     case 'array2d':
       return rows ? [rows.length, (rows[0] as unknown[]).length] : []
     case 'array1d':
@@ -186,7 +186,7 @@ function savedShape(saved: SavedPreview, rows: unknown[] | null): number[] {
   }
 }
 
-export type SavedPreview = {
+export type ExamplePreview = {
   dtype: string
   name: string
   data: unknown
