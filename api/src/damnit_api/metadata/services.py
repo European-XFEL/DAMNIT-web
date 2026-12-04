@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import httpx
 from anyio import Path as APath
 from sqlmodel import col, select
 
@@ -19,6 +20,7 @@ logger = get_logger()
 if TYPE_CHECKING:
     from .._db.dependencies import DBSession
     from .._mymdc.clients import MyMdCClient
+    from .._mymdc.models import Proposal
     from ..auth.dependencies import User
 
 
@@ -172,6 +174,118 @@ async def check_user_may_view(
         raise ForbiddenError(msg)
 
     return
+
+
+async def check_user_may_write(
+    client: "MyMdCClient",
+    proposal_number: ProposalNumber,
+    user: "User",
+) -> None:
+    """Check if the user may write to the given proposal number.
+
+    Raises `ForbiddenError` if not allowed. A failed MyMdC request raises its own error.
+    """
+    await check_user_may_view(proposal_number, user)
+
+    if not await is_proposal_writer(client, proposal_number, user.preferred_username):
+        await logger.ainfo(
+            "Write refused", proposal=proposal_number, user=user.preferred_username
+        )
+        msg = f"User may not write to proposal {proposal_number}."
+        raise ForbiddenError(msg)
+
+
+async def is_proposal_writer(
+    client: "MyMdCClient", proposal_number: ProposalNumber, login: str
+) -> bool:
+    """Whether the login may write to the proposal.
+
+    Under embargo, anyone the proposal is accessible to may write. Once it is released
+    or public, only its team may: a login in its `users_ids`, its PI, its main proposer
+    or its local contact. Every outsider is refused. In local mode, anyone may write.
+
+    A failed MyMdC request raises its own error.
+    """
+    from ..shared.settings import settings
+
+    if settings.is_local:
+        return True
+
+    # Both uncached, so a user MyMdC drops from the proposal or its team is refused at
+    # the next write. `user.proposals` stays cached for up to an hour.
+    accessible, proposal = await asyncio.gather(
+        client.fetch_user_proposals(login),
+        client.fetch_proposal_by_number(proposal_number),
+    )
+    if proposal_number not in {p.proposal_number for p in accessible.root}:
+        return False
+
+    embargo_ends_at = (
+        datetime.fromisoformat(proposal.release_at)
+        if proposal.release_at is not None
+        else None
+    )
+    if not _is_released_or_public(embargo_ends_at, open_data=bool(proposal.flg_public)):
+        return True
+
+    if login in _team_logins(proposal):
+        return True
+
+    # A failed lookup, such as a timeout, decides nothing while another role matches.
+    # A 404, such as for a deleted local contact, says that role is not this login.
+    results = await asyncio.gather(
+        *(
+            client.get_user_by_id(user_id)
+            for user_id in _team_ids_without_login(proposal)
+        ),
+        return_exceptions=True,
+    )
+    if any(
+        not isinstance(found, BaseException) and found.uid == login for found in results
+    ):
+        return True
+
+    for error in results:
+        if isinstance(error, BaseException) and not _is_not_found(error):
+            raise error
+
+    return False
+
+
+def _is_released_or_public(embargo_ends_at: datetime | None, open_data: bool) -> bool:
+    """A proposal with no `embargo_ends_at` is under embargo unless its data is open."""
+    if open_data:
+        return True
+
+    if embargo_ends_at is None:
+        return False
+
+    return embargo_ends_at <= datetime.now(tz=UTC)
+
+
+def _is_not_found(error: BaseException) -> bool:
+    """Whether MyMdC answered 404, so the user asked for does not exist."""
+    return (
+        isinstance(error, httpx.HTTPStatusError) and error.response.status_code == 404
+    )
+
+
+def _team_logins(proposal: "Proposal") -> set[str]:
+    """The logins in `users_ids`, whose entries are `(user_id, login, provider)`."""
+    return {login for _, login, _ in proposal.users_ids or []}
+
+
+def _team_ids_without_login(proposal: "Proposal") -> set[int]:
+    """The ids of the PI, main proposer and local contact when `users_ids` gives no
+    login for them."""
+    with_login = {user_id for user_id, _, _ in proposal.users_ids or []}
+    roles = {
+        proposal.principal_investigator_id,
+        proposal.main_proposer_id,
+        proposal.local_contact_id,
+    }
+
+    return {user_id for user_id in roles if user_id is not None} - with_login
 
 
 async def _get_proposal_meta(
