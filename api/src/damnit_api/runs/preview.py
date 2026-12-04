@@ -32,6 +32,9 @@ class Unavailable:
     reason: PreviewReason
     detail: str | None = None
 
+    def as_dict(self):
+        return {"reason": self.reason.value, "detail": self.detail}
+
 
 @dataclass(frozen=True)
 class Loaded:
@@ -63,17 +66,15 @@ def read_preview(proposal, run_id, variable):
     """
     preview = load_preview(proposal, run_id, variable)
     if isinstance(preview, Unavailable):
-        return {"reason": preview.reason.value, "detail": preview.detail}
+        return preview.as_dict()
 
     return encode(preview, name=variable)
 
 
 def load_preview(proposal, run_id, variable):  # noqa: C901
     """Read the preview of one run's variable, or the reason it has none."""
-    path = get_damnit_path(str(proposal))
-    try:
-        var_data = Damnit(path)[*run_id, variable]
-    except KeyError:
+    var_data = find_variable(proposal, run_id, variable)
+    if var_data is None:
         return Unavailable(PreviewReason.MISSING)
 
     data = var_data.preview_data(data_fallback=False)
@@ -90,17 +91,22 @@ def load_preview(proposal, run_id, variable):  # noqa: C901
         if type_hint in UNSUPPORTED_TYPE_HINTS:
             return Unavailable(PreviewReason.UNSUPPORTED, type_hint.value)
 
-        raw_size = read_raw_size(var_data)
-        if raw_size > PREVIEW_LIMIT_BYTES:
+        size, header = read_size_and_text(var_data, type_hint)
+        if size > PREVIEW_LIMIT_BYTES:
             logger.warning(
                 "Preview refused: array too large",
                 proposal=proposal,
                 run_id=run_id,
                 variable=variable,
-                raw_bytes=raw_size,
+                raw_bytes=size,
                 limit_bytes=PREVIEW_LIMIT_BYTES,
             )
-            return too_large(raw_size)
+            return too_large(size)
+
+        # Before `read()`, which raises IndexError on an empty text array, still in
+        # DAMNIT 0.4.1
+        if isinstance(header, Unavailable):
+            return header
 
         data = var_data.read()  # FIX: # pyright: ignore[reportAttributeAccessIssue]
 
@@ -140,14 +146,37 @@ def load_preview(proposal, run_id, variable):  # noqa: C901
     return Loaded(data, dtype, attrs)
 
 
-def too_large(raw_size):
-    detail = f"{raw_size} bytes, over the limit of {PREVIEW_LIMIT_BYTES}"
+def find_variable(proposal, run_id, variable):
+    """Return DAMNIT's record of one run's variable, or None when it has none.
+
+    A run with no run file yet, such as one with only a value typed by hand, has
+    none: DAMNIT opens the file to list a run's variables.
+    """
+    damnit = Damnit(get_damnit_path(str(proposal)))
+    try:
+        return damnit[*run_id, variable]
+    except (KeyError, FileNotFoundError):
+        return None
+
+
+def too_large(raw_bytes):
+    detail = f"{raw_bytes} bytes, over the limit of {PREVIEW_LIMIT_BYTES}"
     return Unavailable(PreviewReason.TOO_LARGE, detail)
 
 
-def read_raw_size(var_data):
+def read_size_and_text(var_data, type_hint):
+    """Return a variable's raw size in bytes, and its text header or None.
+
+    Only a plain dataset reads as text, as in `read_header`: a DataArray's `data`
+    can be a coord.
+    """
     with h5py.File(var_data.file) as f:
-        return raw_size(f[var_data.name])
+        size = raw_size(f[var_data.name])
+        dset = f.get(f"{var_data.name}/data")
+        if type_hint is None and isinstance(dset, h5py.Dataset) and is_text(dset):
+            return size, text_header(dset)
+
+        return size, None
 
 
 def raw_size(group):
@@ -179,7 +208,7 @@ def get_array(data):
     return with_attributes(array)
 
 
-# -----------------------------------------------------------------
+# -----------------------------------------------------------------------------
 # Types
 
 
@@ -224,13 +253,16 @@ def is_rgb(data):
     """
     return (
         isinstance(data, xr.DataArray | np.ndarray)
-        and data.ndim == 3
-        and data.shape[-1] in (3, 4)
+        and is_rgb_shape(data.shape)
         and data.dtype == np.uint8
     )
 
 
-# -----------------------------------------------------------------
+def is_rgb_shape(shape):
+    return len(shape) == 3 and shape[-1] in (3, 4)
+
+
+# -----------------------------------------------------------------------------
 # DataArray
 
 
@@ -249,15 +281,13 @@ def to_dataarray(array):
 
 
 def rename_dims(array):
-    match array.ndim:
-        case 1:
-            dims = ["index"]
-        case 2:
-            dims = ["y", "x"]
-        case _:
-            raise ValueError(NOT_SUPPORTED_MESSAGE)
+    if array.ndim not in (1, 2):
+        raise ValueError(NOT_SUPPORTED_MESSAGE)
 
-    renamed = {dim: dims[i] for i, dim in enumerate(array.dims) if dim == f"dim_{i}"}
+    names = default_dim_names(array.dims, array.coords)
+    renamed = {
+        dim: name for dim, name in zip(array.dims, names, strict=True) if dim != name
+    }
     if renamed:
         array = array.rename(renamed)
     return array
@@ -439,11 +469,9 @@ def read_preview_type(proposal, run_id, variable):
     It reads the run file's headers and no data, so a plot can type every run
     before it fetches any. Its rules follow what `load_preview` decides.
     """
-    path = get_damnit_path(str(proposal))
-    try:
-        var_data = Damnit(path)[*run_id, variable]
-    except KeyError:
-        return {"reason": PreviewReason.MISSING.value, "detail": None}
+    var_data = find_variable(proposal, run_id, variable)
+    if var_data is None:
+        return Unavailable(PreviewReason.MISSING).as_dict()
 
     with h5py.File(var_data.file) as file:
         header = read_header(
@@ -451,7 +479,7 @@ def read_preview_type(proposal, run_id, variable):
             var_data.name,  # FIX: # pyright: ignore[reportAttributeAccessIssue]
         )
     if isinstance(header, Unavailable):
-        return {"reason": header.reason.value, "detail": header.detail}
+        return header.as_dict()
 
     return {
         "dtype": header.dtype.value,
@@ -501,33 +529,50 @@ def image_header(dset):
 
 
 def dataset_header(dset):
-    if dset.ndim == 0 and h5py.check_string_dtype(dset.dtype) is not None:
-        return Header(DamnitType.STRING, [], [])
+    if is_text(dset):
+        return text_header(dset)
     if dset.ndim == 0:
         return scalar_header(dset.dtype)
 
     return array_header(dset)
 
 
+def is_text(dset):
+    return h5py.check_string_dtype(dset.dtype) is not None
+
+
+def text_header(dset):
+    """Return the header of a text dataset, typed as DAMNIT's `read()` returns it.
+
+    It reads a text array back as its first item, which is a string only in a
+    1-D array that has one.
+    """
+    if dset.ndim == 0 or (dset.ndim == 1 and len(dset) > 0):
+        return Header(DamnitType.STRING, [], [])
+
+    return Unavailable(PreviewReason.UNSUPPORTED)
+
+
 def explicit_header(obj):
     """Return the header of a `.preview/` entry, or None where DAMNIT ignores it."""
     if isinstance(obj, h5py.Group):
         datasets = [d for d in obj.values() if isinstance(d, h5py.Dataset)]
-        if any(
-            d.ndim > 3 or (d.ndim == 3 and d.shape[-1] not in (3, 4)) for d in datasets
-        ):
+        if any(d.ndim >= 3 and not is_rgb_shape(d.shape) for d in datasets):
             return None
+
         dset = data_variable(obj)
-        if dset.ndim == 0 or not is_plottable(dset.dtype):
+        if dset.ndim == 0 or not damnit_keeps_preview(dset.dtype):
             return None
+
         return array_header(dset)
 
     match type_hint_of(obj):
         case DataType.Series | DataType.PlotlyFigure as type_hint:
             return Unavailable(PreviewReason.UNSUPPORTED, type_hint.value)
 
-    is_rgb_shape = obj.ndim == 3 and obj.shape[-1] in (3, 4)
-    if not is_plottable(obj.dtype) or not (obj.ndim in (1, 2) or is_rgb_shape):
+    if not damnit_keeps_preview(obj.dtype) or not (
+        obj.ndim in (1, 2) or is_rgb_shape(obj.shape)
+    ):
         return None
 
     return array_header(obj)
@@ -544,13 +589,18 @@ def data_variable(group):
     datasets = {n: d for n, d in group.items() if isinstance(d, h5py.Dataset)}
     coords = set()
     for dset in datasets.values():
-        coords.update(str(dset.attrs.get("coordinates", "")).split())
+        coords.update(coord_names(dset))
     candidates = [
         d
         for n, d in datasets.items()
         if n not in coords and d.attrs.get("CLASS") != b"DIMENSION_SCALE"
     ]
     return max(candidates or datasets.values(), key=lambda d: d.ndim)
+
+
+def coord_names(dset):
+    """Return the coords a netCDF dataset names in its `coordinates` attribute."""
+    return str(dset.attrs.get("coordinates", "")).split()
 
 
 def scalar_header(dtype):
@@ -570,14 +620,15 @@ def array_header(dset, *, image=True):
     shape = [dset.shape[i] for i in kept]
     # A plain array's dims are numbered after the squeeze, as xarray numbers them
     dims = [dim_name(dset, axis) or f"dim_{i}" for i, axis in enumerate(kept)]
+    coords = coord_names(dset)
 
     match len(shape):
         case 1:
-            return Header(DamnitType.ARRAY_1D, rename_header_dims(dims), shape)
+            return Header(DamnitType.ARRAY_1D, default_dim_names(dims, coords), shape)
         case 2:
-            return Header(DamnitType.ARRAY_2D, rename_header_dims(dims), shape)
+            return Header(DamnitType.ARRAY_2D, default_dim_names(dims, coords), shape)
         # PIL writes only uint8 pixels, and `load_preview` turns bool into uint8
-        case 3 if image and shape[-1] in (3, 4) and dset.dtype in (np.uint8, bool):
+        case 3 if image and is_rgb_shape(shape) and dset.dtype in (np.uint8, bool):
             return Header(DamnitType.IMAGE, ["y", "x"], shape[:2])
         case _:
             return Unavailable(PreviewReason.UNSUPPORTED)
@@ -591,9 +642,23 @@ def dim_name(dset, axis):
     return scales[0].name.rsplit("/", 1)[-1]
 
 
-def rename_header_dims(dims):
+def default_dim_names(dims, coords):
+    """Return a 1-D or 2-D array's dims with xarray's `dim_0` names made readable.
+
+    A readable name that a dim or a coord already has is left unused.
+    """
     defaults = ["index"] if len(dims) == 1 else ["y", "x"]
-    return [defaults[i] if dim == f"dim_{i}" else dim for i, dim in enumerate(dims)]
+    taken = {*dims, *coords}
+    return [
+        defaults[i] if dim == f"dim_{i}" and defaults[i] not in taken else dim
+        for i, dim in enumerate(dims)
+    ]
+
+
+def damnit_keeps_preview(dtype):
+    """Return whether DAMNIT keeps an explicit preview of `dtype`, even one that
+    does not plot, such as a complex array."""
+    return is_plottable(dtype) or np.issubdtype(dtype, np.complexfloating)
 
 
 def is_plottable(dtype):
@@ -642,25 +707,21 @@ def encode(preview, *, name):
                 ),
             }
         case DamnitType.IMAGE:
-            return {
-                "dtype": preview.dtype.value,
-                "name": name,
-                "dims": ["y", "x"],
-                "shape": attrs["shape"],
-                "coords": None,
-                "attrs": attrs,
-                "data": data,
-            }
+            dims, shape = ["y", "x"], attrs["shape"]
         case _:
-            return {
-                "dtype": preview.dtype.value,
-                "name": name,
-                "dims": [],
-                "shape": [],
-                "coords": None,
-                "attrs": attrs,
-                "data": data.item() if isinstance(data, np.generic) else data,
-            }
+            dims, shape = [], []
+            if isinstance(data, np.generic):
+                data = data.item()
+
+    return {
+        "dtype": preview.dtype.value,
+        "name": name,
+        "dims": dims,
+        "shape": shape,
+        "coords": None,
+        "attrs": attrs,
+        "data": data,
+    }
 
 
 def encode_coord(values):

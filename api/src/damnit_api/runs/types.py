@@ -1,12 +1,14 @@
 import json
 from dataclasses import dataclass
-from typing import NewType
+from typing import Annotated, NewType
 
 import strawberry
 from strawberry.scalars import JSON
+from strawberry.types import Info
+from strawberry.types.nodes import SelectedField
 
 from .. import get_logger
-from ..shared.const import DamnitType
+from ..shared.const import DamnitType, PreviewReason
 from ..utils import (
     create_map,
     python_type_to_damnit_type,
@@ -50,6 +52,10 @@ SCALAR_MAP = {
 }
 
 strawberry.enum(DamnitType, graphql_name_from="value")
+strawberry.enum(PreviewReason, graphql_name_from="value")
+
+# Selecting any of these makes a preview read its data, not only its header
+_PREVIEW_DATA_FIELDS = frozenset({"data", "coords", "attrs"})
 
 
 @strawberry.type
@@ -92,6 +98,60 @@ class CellSummary:
 
 
 @strawberry.type
+class PreviewData:
+    dtype: DamnitType
+    name: str
+    dims: list[str]
+    shape: list[int]
+    coords: JSON | None = None  # FIX: # pyright: ignore[reportInvalidTypeForm]
+    attrs: JSON | None = None  # FIX: # pyright: ignore[reportInvalidTypeForm]
+    data: Any | None = None
+    # When the value this was read from was computed, which a live push cannot
+    # move on as it moves the cell's own time
+    computed_at: Timestamp | None = None
+
+
+@strawberry.type
+class PreviewUnavailable:
+    reason: PreviewReason
+    detail: str | None
+
+
+CellPreview = Annotated[
+    PreviewData | PreviewUnavailable, strawberry.union("CellPreview")
+]
+
+
+def _to_cell_preview(preview, *, computed_at):
+    """Return the GraphQL type of a dict that `PreviewPool.read_preview` returns."""
+    if "reason" in preview:
+        return PreviewUnavailable(
+            reason=PreviewReason(preview["reason"]), detail=preview["detail"]
+        )
+
+    return PreviewData(
+        dtype=DamnitType(preview["dtype"]),
+        name=preview["name"],
+        dims=preview["dims"],
+        shape=preview["shape"],
+        coords=preview.get("coords"),
+        attrs=preview.get("attrs"),
+        data=preview.get("data"),
+        computed_at=computed_at,
+    )
+
+
+def _selects_preview_data(selections):
+    for selection in selections:
+        if isinstance(selection, SelectedField):
+            if selection.name in _PREVIEW_DATA_FIELDS:
+                return True
+        elif _selects_preview_data(selection.selections):
+            return True
+    return False
+
+
+@strawberry.type
 class Cell:
     # `id` is the cell's global identity, "{database}:{proposal}:{run}:{name}".
     # `database` is in it because the same (proposal, run, name) can be served
@@ -105,6 +165,23 @@ class Cell:
     # the time of that edit.
     computed_at: Timestamp | None
     summary: CellSummary
+    _database: strawberry.Private[str]
+    _run_id: strawberry.Private[tuple[int, int]]
+
+    @strawberry.field
+    async def preview(self, info: Info) -> CellPreview | None:
+        """The run's preview of this variable, or why it has none.
+
+        Null with an error when the read failed, which a retry may fix. With no
+        `data`, `coords` or `attrs` selected, it reads only the file's headers.
+        """
+        # A query may select the field more than once, and GraphQL merges them
+        full = any(
+            _selects_preview_data(field.selections) for field in info.selected_fields
+        )
+        key = (self._database, self._run_id, self.name, full)
+        preview = await info.context.preview_loader.load(key)
+        return _to_cell_preview(preview, computed_at=self.computed_at)
 
 
 def _unwrap(entry):
@@ -163,6 +240,8 @@ class DamnitRun:
                 error=error,
                 computed_at=entry.get("timestamp"),
                 summary=CellSummary(value=Any(value), dtype=dtype),
+                _database=database,
+                _run_id=(int(proposal), run),
             )
 
     @classmethod

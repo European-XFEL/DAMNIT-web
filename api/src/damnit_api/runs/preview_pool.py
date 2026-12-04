@@ -5,11 +5,12 @@ from concurrent.futures import Executor, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 
 import structlog
+from strawberry.dataloader import DataLoader
 
 from .. import _logging, get_logger
 from ..shared import settings as settings_module
 from ..shared.settings import Settings
-from .preview import get_preview_data
+from .preview import get_preview_data, read_preview, read_preview_type
 
 PREVIEW_WORKERS = 4
 
@@ -55,7 +56,16 @@ class PreviewPool:
         self._executor = new_executor()
 
     async def read(self, proposal, run_id, variable):
-        """Return `get_preview_data(proposal, run_id, variable)` from a worker.
+        """Return `get_preview_data(proposal, run_id, variable)` from a worker."""
+        return await self._run(get_preview_data, proposal, run_id, variable)
+
+    async def read_preview(self, proposal, run_id, variable, *, full):
+        """Return `read_preview(...)` from a worker, or `read_preview_type(...)`."""
+        read = read_preview if full else read_preview_type
+        return await self._run(read, proposal, run_id, variable)
+
+    async def _run(self, read, proposal, run_id, variable):
+        """Return `read(proposal, run_id, variable)` from a worker.
 
         A worker that dies, such as one killed for memory, fails every read in
         flight. The first of them starts a new process pool for the reads after it.
@@ -66,7 +76,7 @@ class PreviewPool:
             return await loop.run_in_executor(
                 executor,
                 _read_in_log_context,
-                get_preview_data,
+                read,
                 structlog.contextvars.get_contextvars(),
                 proposal,
                 run_id,
@@ -82,3 +92,25 @@ class PreviewPool:
 
     async def shutdown(self) -> None:
         await asyncio.to_thread(self._executor.shutdown, cancel_futures=True)
+
+
+def new_preview_loader(pool: PreviewPool) -> DataLoader:
+    """Return the request's loader of `Cell.preview`.
+
+    A key is `(database, run_id, variable, full)`, where `run_id` is a
+    `(proposal, run)` pair and `full` asks for the data and not only the
+    header. A read that raises fails its key alone.
+    It caches nothing: a websocket's context lasts its connection, through many
+    recomputes of one preview.
+    """
+
+    async def load(keys):
+        return await asyncio.gather(
+            *(
+                pool.read_preview(database, run_id, variable, full=full)
+                for database, run_id, variable, full in keys
+            ),
+            return_exceptions=True,
+        )
+
+    return DataLoader(load_fn=load, cache=False)

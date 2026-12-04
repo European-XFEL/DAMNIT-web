@@ -12,6 +12,8 @@ from pathlib import Path
 import pytest
 import structlog
 
+from damnit_api.runs.preview_pool import new_preview_loader
+
 pytestmark = pytest.mark.asyncio
 
 PROPOSAL = 999001
@@ -123,3 +125,19 @@ async def test_a_worker_logs_with_the_request_id_of_its_preview(
     payload = await post_preview(local_client, "trace")
 
     assert payload["data"]["extracted_data"]["request_id"]
+
+
+async def test_a_loader_reads_a_preview_again_on_its_next_load():
+    class CountingPool:
+        reads = 0
+
+        async def read_preview(self, database, run_id, variable, *, full):
+            self.reads += 1
+            return f"read {self.reads}"
+
+    loader = new_preview_loader(CountingPool())
+    key = ("p999001", (999001, 1), "trace", True)
+
+    # A subscription's loader lives as long as its connection
+    assert await loader.load(key) == "read 1"
+    assert await loader.load(key) == "read 2"

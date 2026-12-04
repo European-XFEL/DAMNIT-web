@@ -166,6 +166,11 @@ def test_to_dataarray_2d_dataarray_no_coords():
     )
 
 
+def test_to_dataarray_2d_dataarray_keeps_a_default_dim_whose_name_is_taken():
+    data = xr.DataArray(np.random.rand(4, 3)).rename(dim_0="x")
+    assert to_dataarray(data).dims == ("x", "dim_1")
+
+
 def test_to_dataarray_2d_dataarray_with_coords():
     data = xr.DataArray(
         np.random.rand(4, 3),
@@ -420,7 +425,8 @@ DAMNIT_CLASS_PATH = "damnit_api.runs.preview.Damnit"
 def mock_damnit_class(mocker, *, data, type_hint):
     mocker.patch("damnit_api.runs.preview.get_damnit_path", return_value="/mock/path")
     mocker.patch(
-        "damnit_api.runs.preview.read_raw_size", return_value=getattr(data, "nbytes", 0)
+        "damnit_api.runs.preview.read_size_and_text",
+        return_value=(getattr(data, "nbytes", 0), None),
     )
     mock_variable = mocker.Mock(
         preview_data=mocker.Mock(return_value=None),
