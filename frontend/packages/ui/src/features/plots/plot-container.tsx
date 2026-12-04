@@ -93,7 +93,11 @@ function PlotContainer({ plot }: PlotContainerProps) {
         <Skeleton className={cx(classes.frame, classes.wide)} radius="xl" />
       ) : !traces.length ? (
         <UnableToDisplayAlert title="Unable to display the plot">
-          <Text size="sm">None of its runs has data that can be plotted.</Text>
+          <Text size="sm">
+            {leftOut > 0
+              ? `None of the first ${PREVIEW_RUN_LIMIT} runs has data that can be plotted.`
+              : 'None of its runs has data that can be plotted.'}
+          </Text>
         </UnableToDisplayAlert>
       ) : meta.type === 'image' ? (
         <Image
