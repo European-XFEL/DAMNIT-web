@@ -474,6 +474,31 @@ describe('watching runs change', () => {
     expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
   })
 
+  test('a cell pushed while the data request is out loads, though the request read its run as missing', async () => {
+    // The data request reads run 2 while a reprocess has removed it, and the
+    // push of its new cell lands before the response does
+    let runTwoReads = 0
+    const { cache, wrapper } = setup({
+      previewFor: (run) => {
+        if (run === 2) {
+          runTwoReads += 1
+        }
+        if (run === 2 && runTwoReads === 2) {
+          pushCell(cache, { run: 2, computedAt: 5000 })
+          return undefined
+        }
+
+        return spectrumFor(run)
+      },
+    })
+
+    const { preview } = await renderPreview([1, 2], wrapper)
+
+    await vi.waitFor(() => {
+      expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
+    })
+  })
+
   test('a run with no such variable is asked for its metadata again once a push brings its cell', async () => {
     const computed = new Set([1])
     const { server, cache, wrapper } = setup({

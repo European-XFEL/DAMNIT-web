@@ -181,8 +181,10 @@ export function usePreviewPlotData({
 
   const settle = (key: number, settled: Settled) => {
     // A run answered with no cell has none on the server, so the cell the cache
-    // held when asked is stale. A cell pushed since is newer than the answer.
+    // held when asked is stale. A cell pushed since is newer, and is asked again.
     const asked = requests.find((request) => request.key === key)?.seen
+
+    const pushed = new Set<number>()
     client.cache.batch({
       update: (cache) => {
         for (const run of settled.missing) {
@@ -193,13 +195,20 @@ export function usePreviewPlotData({
             // A meta request's cell has no time, and is still the one asked
             returnPartialData: true,
           })
-          if (cell && asked?.get(run) === (cell.computed_at ?? null)) {
+          const time = cell?.computed_at ?? null
+          if (cell && asked?.get(run) === time) {
             cache.evict({ id })
+          } else if (time !== null) {
+            pushed.add(run)
           }
         }
       },
     })
-    update((state) => settleRequest(state, { key, settled }))
+
+    const missing = settled.missing.filter((run) => !pushed.has(run))
+    update((state) =>
+      settleRequest(state, { key, settled: { ...settled, missing } })
+    )
   }
 
   // Each request goes out once. A request the state drops unsettled, or one
