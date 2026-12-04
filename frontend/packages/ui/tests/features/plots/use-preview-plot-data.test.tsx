@@ -103,6 +103,7 @@ function writeCells(
 function createServer({ failing = [] as number[] } = {}) {
   const sent: string[] = []
   const runsAskedFor: number[][] = []
+  const previewSignals: (AbortSignal | undefined)[] = []
   let held: (() => void)[] | null = null
 
   const link = new ApolloLink((operation) => {
@@ -113,6 +114,7 @@ function createServer({ failing = [] as number[] } = {}) {
 
     const fields = previewRunFields(print(operation.query))
     runsAskedFor.push(fields.map(({ run }) => run))
+    previewSignals.push(operation.getContext().fetchOptions?.signal)
     const failed = fields.filter(({ run }) => failing.includes(run))
 
     return new Observable((observer) => {
@@ -146,6 +148,7 @@ function createServer({ failing = [] as number[] } = {}) {
     link,
     sent,
     runsAskedFor,
+    previewSignals,
     previewsSent: () => runsAskedFor.length,
     hold: () => {
       held = []
@@ -691,6 +694,36 @@ describe('pressing Reload', () => {
       expect(result.current.computedAt).toBe(at(30))
     })
     expect(result.current.outdated).toEqual([1])
+  })
+
+  test('closing the plot cancels a reload still out', async () => {
+    const { server, cache, wrapper } = setup()
+    writeChunk(cache, [1])
+    writeCells(cache, { 1: at(2) })
+
+    const { result, unmount } = await renderPreview([1], wrapper)
+    await vi.waitFor(() => {
+      expect(result.current.computedAt).toBe(at(2))
+    })
+
+    // Run 1 is reprocessed.
+    writeCells(cache, { 1: at(30) })
+    await vi.waitFor(() => {
+      expect(result.current.outdated).toEqual([1])
+    })
+
+    // Reload goes out, and the plot closes before its response lands.
+    server.hold()
+    void result.current.reload()
+    await vi.waitFor(() => {
+      expect(server.previewSignals).toHaveLength(1)
+    })
+    expect(server.previewSignals[0]?.aborted).toBe(false)
+    await unmount()
+
+    // The fake server has no fetch to cancel, so the signal HttpLink would
+    // abort it with is the only sign of the cancel.
+    expect(server.previewSignals[0]?.aborted).toBe(true)
   })
 })
 
