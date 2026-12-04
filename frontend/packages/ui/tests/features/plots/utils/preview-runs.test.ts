@@ -32,6 +32,7 @@ function requested(fields: PreviewFields, runs: number[]): RunsState {
   return requestRuns(EMPTY_RUNS, {
     wanted: { meta: [], data: [], [fields]: runs },
     seen: new Map(),
+    newest: new Map(),
   })
 }
 
@@ -61,6 +62,7 @@ test('metadata goes in one request, and data in requests of 50 runs', () => {
   const { requests } = requestRuns(EMPTY_RUNS, {
     wanted: { meta: runs, data: runs },
     seen: new Map(),
+    newest: new Map(),
   })
 
   expect(
@@ -81,6 +83,7 @@ test('runs an open request holds are not asked again, as when an effect runs twi
   const { requests } = requestRuns(requested('meta', [1, 2]), {
     wanted: { meta: [1, 2, 3], data: [2] },
     seen: new Map(),
+    newest: new Map(),
   })
 
   expect(requests.map(({ fields, runs }) => ({ fields, runs }))).toEqual([
@@ -98,6 +101,7 @@ test('a request takes a key no earlier request had, even once that one settled',
   const { requests } = requestRuns(settled, {
     wanted: { meta: [], data: [1] },
     seen: new Map(),
+    newest: new Map(),
   })
 
   expect(requests.map(({ key }) => key)).toEqual([1])

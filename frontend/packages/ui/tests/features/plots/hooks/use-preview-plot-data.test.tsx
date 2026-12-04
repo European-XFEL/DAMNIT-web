@@ -474,6 +474,78 @@ describe('watching runs change', () => {
     expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
   })
 
+  test('a cell pushed while the meta request is out stays, though a late table page rolls its time back', async () => {
+    // The request reads run 2 while a reprocess has removed it, and later reads
+    // find it computed again
+    let runTwoReads = 0
+    const { server, cache, wrapper } = setup({
+      previewFor: (run) => {
+        if (run === 2) {
+          runTwoReads += 1
+          return runTwoReads > 1 ? spectrumFor(run) : undefined
+        }
+
+        return spectrumFor(run)
+      },
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+
+    // The table holds run 2's cell, and the plot's meta request goes out
+    pushCell(cache, { run: 2, computedAt: 5000 })
+    const { preview } = await renderPreview([1, 2], wrapper)
+    expect(server.requests).toEqual([{ fields: 'meta', runs: [1, 2] }])
+
+    // The push of its new cell lands, and the plot sees it
+    const beforePush = preview()
+    pushCell(cache, { run: 2, computedAt: 6000 })
+    // A frame, not vi.waitFor: that moves the fake clock, which would answer
+    // the request before the late table page lands
+    await new Promise(requestAnimationFrame)
+    expect(preview()).not.toBe(beforePush)
+
+    // A table page read before the reprocess lands, and then the request does
+    pushCell(cache, { run: 2, computedAt: 5000 })
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
+  })
+
+  test('a run whose variable is gone is asked once more after a late table page rolls its time back, then says so', async () => {
+    const { server, cache, wrapper } = setup({
+      previewFor: (run) => (run === 2 ? undefined : spectrumFor(run)),
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+
+    // The table holds run 2's pushed cell, and the plot's meta request goes out
+    pushCell(cache, { run: 2, computedAt: 6000 })
+    const { preview } = await renderPreview([1, 2], wrapper)
+
+    // A table page read before that push lands, and then the request does
+    pushCell(cache, { run: 2, computedAt: 5000 })
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(server.requests).toEqual([
+      { fields: 'meta', runs: [1, 2] },
+      { fields: 'meta', runs: [2] },
+      { fields: 'data', runs: [1] },
+    ])
+    expect(tracedRuns(preview())).toEqual(['Run 1'])
+    expect(preview().status).toBe('ready')
+  })
+
   test('a cell pushed while the data request is out loads, though the request read its run as missing', async () => {
     // The data request reads run 2 while a reprocess has removed it, and the
     // push of its new cell lands before the response does
@@ -591,6 +663,31 @@ describe('reloading newer data', () => {
     })
     expect(server.dataRequests().at(-1)).toEqual([2])
     expect(preview().computedAt).toBe(5000)
+  })
+
+  test('a table page read before a push that lands after it leaves the run outdated', async () => {
+    const { cache, wrapper } = setup({ computedAtFor: () => 1000 })
+
+    // Both runs draw
+    const { preview } = await renderPreview([1, 2], wrapper)
+    await vi.waitFor(() => {
+      expect(preview().data.traces).toHaveLength(2)
+    })
+
+    // A push moves run 2's cell on
+    pushCell(cache, { run: 2, computedAt: 5000 })
+    await vi.waitFor(() => {
+      expect(preview().outdated).toEqual([2])
+    })
+
+    // The table page lands with the time it read before the push, and with run
+    // 1 computed again, which shows the page reached the plot
+    pushCell(cache, { run: 2, computedAt: 1000 })
+    pushCell(cache, { run: 1, computedAt: 3000 })
+
+    await vi.waitFor(() => {
+      expect(preview().outdated).toEqual([1, 2])
+    })
   })
 
   test('a reload that fails tries again on the retry clock, keeping the old trace meanwhile', async () => {

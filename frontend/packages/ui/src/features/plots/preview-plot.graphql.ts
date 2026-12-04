@@ -84,12 +84,13 @@ export const PREVIEW_DATA = buildPreviewDocuments({
   cellFields: `preview { ${PREVIEW_DATA_FIELDS} }`,
 })
 
-// A cell's time alone, read or written without touching its preview.
-export const PREVIEW_CELL_TIME = gql`
-  fragment PreviewCellTime on Cell {
+// A cell's times alone, read or written without touching its preview.
+export const PREVIEW_CELL_TIMES = gql`
+  fragment PreviewCellTimes on Cell {
     id
     name
     computed_at
+    newest_computed_at @client
   }
 `
 
@@ -138,6 +139,7 @@ export const CACHED_PREVIEWS_QUERY = gql`
       id
       name
       computed_at
+      newest_computed_at
       preview {
         ${PREVIEW_DATA_FIELDS}
       }
@@ -145,10 +147,54 @@ export const CACHED_PREVIEWS_QUERY = gql`
   }
 `
 
+// Kept on the cell, so a plot opened again still knows a push that a late
+// table page rolled back.
+const NEWEST_CELL_TIME = gql`
+  fragment NewestCellTime on Cell {
+    newest_computed_at @client
+  }
+`
+
+const CELL_ID = gql`
+  fragment CellId on Cell {
+    id
+  }
+`
+
+// `times` maps a cell id to the newest `computed_at` seen for it
+export function writeNewestCellTimes(
+  cache: ApolloCache<unknown>,
+  times: ReadonlyMap<string, number>
+) {
+  cache.batch({
+    update: (cache) => {
+      for (const [id, time] of times) {
+        const cacheId = cache.identify({ __typename: 'Cell', id })
+        // A request can evict the cell after the render that saw it, and a
+        // write by id would bring it back with this time alone
+        if (!cache.readFragment({ id: cacheId, fragment: CELL_ID })) {
+          continue
+        }
+
+        const ref = cache.writeFragment({
+          id: cacheId,
+          fragment: NEWEST_CELL_TIME,
+          data: { __typename: 'Cell', newest_computed_at: time },
+        })
+        // As in `writePreviewCells`, a write by id would keep the cell
+        if (ref) {
+          ;(cache as InMemoryCache).release(ref.__ref)
+        }
+      }
+    },
+  })
+}
+
 export type PreviewCell = {
   id: string
   name: string
   computed_at?: number | null
+  newest_computed_at?: number | null
   // Null where the read failed, which another request may fix.
   preview?: CellPreview | null
 }

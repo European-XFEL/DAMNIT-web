@@ -14,12 +14,15 @@ const MAX_ATTEMPTS = 3
 
 export type PreviewFields = 'meta' | 'data'
 
-type PreviewRequest = {
+export type PreviewRequest = {
   key: number
   fields: PreviewFields
   runs: number[]
   // Each run's cached cell `computed_at` when asked, for the runs with a cell.
   seen: ReadonlyMap<number, number | null>
+  // The plot's newest time per run when asked. Only a time past it is a push
+  // that landed while the request was out.
+  newest: ReadonlyMap<number, number>
 }
 
 export type RunsState = {
@@ -91,13 +94,14 @@ export function settledRuns(
 type RequestRunsOptions = {
   wanted: Record<PreviewFields, number[]>
   seen: PreviewRequest['seen']
+  newest: PreviewRequest['newest']
 }
 
 // Metadata goes in one request, data in several. A run an open request holds
 // is left out, since StrictMode runs the asking effect twice.
 export function requestRuns(
   state: RunsState,
-  { wanted, seen }: RequestRunsOptions
+  { wanted, seen, newest }: RequestRunsOptions
 ): RunsState {
   const open = new Set(state.requests.flatMap(({ runs }) => runs))
   const meta = wanted.meta.filter((run) => !open.has(run))
@@ -118,6 +122,7 @@ export function requestRuns(
         key: state.nextKey + index,
         ...batch,
         seen,
+        newest,
       })),
     ],
     nextKey: state.nextKey + batches.length,
@@ -223,8 +228,8 @@ export function settleRequest(
 
 type OutdatedRunsOptions = {
   displayed: { run: number; preview: PreviewData }[]
-  // Each run's cell as it stands now, which a live push moves on.
-  computedAtOf: ReadonlyMap<number, number | null>
+  // The newest cell time seen per run, which a live push moves on.
+  computedAtOf: ReadonlyMap<number, number>
 }
 
 export function outdatedRuns({
