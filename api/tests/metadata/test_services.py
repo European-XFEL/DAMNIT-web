@@ -56,17 +56,12 @@ def _mymdc_user(uid):
     return User(email="x@example.com", first_name="X", last_name="Y", uid=uid)
 
 
-def _not_found(user_id):
+def _http_error(user_id, status):
     request = httpx.Request("GET", f"https://in.xfel.eu/metadata/api/users/{user_id}")
     return httpx.HTTPStatusError(
-        f"404 for users/{user_id}", request=request, response=httpx.Response(404)
-    )
-
-
-def _server_error(user_id):
-    request = httpx.Request("GET", f"https://in.xfel.eu/metadata/api/users/{user_id}")
-    return httpx.HTTPStatusError(
-        f"503 for users/{user_id}", request=request, response=httpx.Response(503)
+        f"{status} for users/{user_id}",
+        request=request,
+        response=httpx.Response(status),
     )
 
 
@@ -190,7 +185,7 @@ async def test_pi_missing_from_users_ids_writes_after_the_release_date(mymdc):
 async def test_pi_writes_while_the_local_contact_lookup_fails(mymdc):
     def get_user_by_id(user_id):
         if user_id == CONTACT_ID:
-            raise _server_error(user_id)
+            raise _http_error(user_id, 503)
 
         return _mymdc_user(LOGIN if user_id == PI_ID else "someone-else")
 
@@ -239,7 +234,7 @@ async def test_outsider_is_refused_after_the_release_date(mymdc, user):
 async def test_outsider_is_refused_when_a_role_user_no_longer_exists(mymdc, user):
     def get_user_by_id(user_id):
         if user_id == CONTACT_ID:
-            raise _not_found(user_id)
+            raise _http_error(user_id, 404)
 
         return _mymdc_user("someone-else")
 
@@ -330,7 +325,7 @@ async def test_mymdc_failure_is_not_a_refusal(mymdc, user):
 async def test_failed_role_lookup_is_not_a_refusal_when_no_role_matches(mymdc, user):
     def get_user_by_id(user_id):
         if user_id == CONTACT_ID:
-            raise _server_error(user_id)
+            raise _http_error(user_id, 503)
 
         return _mymdc_user("someone-else")
 
