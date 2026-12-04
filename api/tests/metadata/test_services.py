@@ -223,6 +223,7 @@ async def test_user_without_access_is_refused_before_any_mymdc_read(mymdc, user)
     with pytest.raises(ForbiddenError, match="not authorised for proposal 1234"):
         await check_user_may_write(mymdc, PROPOSAL, user)
 
+    mymdc.fetch_user_proposals.assert_not_awaited()
     mymdc.fetch_proposal_by_number.assert_not_awaited()
 
 
