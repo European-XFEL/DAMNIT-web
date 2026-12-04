@@ -7,12 +7,14 @@ import { ViewStatus } from '#src/components/statuses/view-status'
 import { useTableMeta } from '#src/data/table/use-table-meta'
 import ComputedItem from '#src/features/plots/components/computed-item'
 import FailedPlotAlert from '#src/features/plots/components/failed-plot-alert'
+import RunLimitItem from '#src/features/plots/components/run-limit-item'
 import SingleRunItem from '#src/features/plots/components/single-run-item'
 import UnableToDisplayAlert from '#src/components/feedback/unable-to-display-alert'
 import type { PlotSpec } from '#src/types'
 
 import Plot from './plot'
 import classes from './plot.module.css'
+import { PREVIEW_RUN_LIMIT } from './plots.constants'
 import PreviewChunkLoader from './preview-chunk-loader'
 import { useSummaryPlotData } from './use-summary-plot-data'
 import { usePreviewPlotData } from './use-preview-plot-data'
@@ -34,6 +36,8 @@ function PlotContainer({ plot }: PlotContainerProps) {
   )
 
   const runNumbers = useMemo(() => runIds.map((run) => run.run), [runIds])
+  const previewRuns = runNumbers.slice(0, PREVIEW_RUN_LIMIT)
+  const leftOut = isSummary ? 0 : runNumbers.length - previewRuns.length
 
   const { data: summaryData, computedAt: summaryComputedAt } =
     useSummaryPlotData({
@@ -53,7 +57,7 @@ function PlotContainer({ plot }: PlotContainerProps) {
     reload,
     reloading,
   } = usePreviewPlotData({
-    runs: runNumbers,
+    runs: previewRuns,
     variable: plot.variables[0],
     enabled: !isSummary,
   })
@@ -89,7 +93,11 @@ function PlotContainer({ plot }: PlotContainerProps) {
         <Skeleton className={cx(classes.frame, classes.wide)} radius="xl" />
       ) : !traces.length ? (
         <UnableToDisplayAlert title="Unable to display the plot">
-          <Text size="sm">None of its runs has data that can be plotted.</Text>
+          <Text size="sm">
+            {leftOut > 0
+              ? `None of the first ${PREVIEW_RUN_LIMIT} runs has data that can be plotted.`
+              : 'None of its runs has data that can be plotted.'}
+          </Text>
         </UnableToDisplayAlert>
       ) : meta.type === 'image' ? (
         <Image
@@ -116,6 +124,7 @@ function PlotContainer({ plot }: PlotContainerProps) {
       )}
       <ViewStatus>
         {singleRun && <SingleRunItem {...singleRun} />}
+        {leftOut > 0 && <RunLimitItem total={runNumbers.length} />}
         {computedAt !== null && (
           <ComputedItem
             time={computedAt}
