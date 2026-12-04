@@ -1,5 +1,3 @@
-import { chunk } from 'lodash-es'
-
 import type { PlotMeta, PlotTrace } from '#src/features/plots/plots.types'
 import type {
   PreviewCoords,
@@ -18,19 +16,15 @@ function decodeBase64(text: string) {
   return bytes.buffer
 }
 
-// A line's values come as float64 bytes and a heatmap's as float32, little-endian
-// as every browser runs. NaN stays NaN, which a line draws as a gap.
-function decodeValues(text: string, dtype: 'array1d' | 'array2d') {
-  const buffer = decodeBase64(text)
-
-  return Array.from(
-    dtype === 'array1d' ? new Float64Array(buffer) : new Float32Array(buffer)
-  )
+// A line's values and coords come as float64 bytes, little-endian as every
+// browser runs. NaN stays NaN, which a line draws as a gap.
+function decodeFloat64(text: string) {
+  return Array.from(new Float64Array(decodeBase64(text)))
 }
 
 function decodeCoord(coords: PreviewCoords | null | undefined, dim: string) {
   const coord = coords?.[dim] ?? []
-  return typeof coord === 'string' ? decodeValues(coord, 'array1d') : coord
+  return typeof coord === 'string' ? decodeFloat64(coord) : coord
 }
 
 // The plot renders on every cache broadcast, and the cache hands back each
@@ -63,12 +57,10 @@ function decodePlotTrace(
   switch (value.dtype) {
     case 'array1d': {
       const dim = value.dims[0]
+
       return {
         x: { name: dim, value: decodeCoord(value.coords, dim) },
-        y: {
-          name: `Run ${run}`,
-          value: decodeValues(value.data as string, value.dtype),
-        },
+        y: { name: `Run ${run}`, value: decodeFloat64(value.data as string) },
       }
     }
     case 'array2d': {
@@ -76,12 +68,16 @@ function decodePlotTrace(
         name: axis,
         value: decodeCoord(value.coords, axis),
       }))
-      const rows = decodeValues(value.data as string, value.dtype)
-      return {
-        x,
-        y,
-        z: { name: `Run ${run}`, value: chunk(rows, value.shape[1]) },
-      }
+
+      // Rows are views of the float32 bytes. Plotly copies z into its own rows
+      // anyway, so a 1000 by 1000 heatmap is copied once, not twice.
+      const values = new Float32Array(decodeBase64(value.data as string))
+      const [rows, columns] = value.shape
+      const z = Array.from({ length: rows }, (_, row) =>
+        values.subarray(row * columns, (row + 1) * columns)
+      )
+
+      return { x, y, z: { name: `Run ${run}`, value: z } }
     }
     default:
       // Everything left plots as a bare value. A new array dtype has to be
