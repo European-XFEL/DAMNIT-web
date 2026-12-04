@@ -28,7 +28,7 @@ Source: `apps/demo/public/examples/xpcs/` (proposal 6996).
 - `xpcs/index.ts` - loads the base data from the demo plus the authored
   responses below into the typed `xpcs` example used by the mock router.
 - `xpcs/userinfo.json` - authored wire response for `GET /oauth/userinfo`
-  (`proposals_by_year_half` holds `6996`). Returning it makes the app behave as
+  (`proposals_by_semester` holds `6996`). Returning it makes the app behave as
   logged in.
 - `xpcs/proposal-metadata.json` - authored response array for the
   `ProposalMetadata` query. Drives the dashboard header (number, instrument,

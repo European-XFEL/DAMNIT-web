@@ -1,0 +1,45 @@
+"""Create the proposalmeta table.
+
+Revision ID: 0001
+Revises:
+Create Date: 2026-12-02
+"""
+
+from collections.abc import Sequence
+
+from alembic import op
+
+revision: str = "0001"
+down_revision: str | None = None
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
+
+
+def upgrade() -> None:
+    op.execute("""
+        CREATE TABLE proposalmeta (
+          updated_at             DATETIME,
+          created_at             DATETIME DEFAULT CURRENT_TIMESTAMP,
+          id                     INTEGER NOT NULL,
+          number                 INTEGER NOT NULL,
+          cycle                  VARCHAR NOT NULL,
+          instrument             VARCHAR NOT NULL,
+          path                   VARCHAR NOT NULL,
+          title                  VARCHAR NOT NULL,
+          principal_investigator VARCHAR NOT NULL,
+          start_date             DATETIME,
+          end_date               DATETIME,
+          damnit_path            VARCHAR,
+          damnit_paths_searched  JSON,
+          proposal_read_only     BOOLEAN NOT NULL,
+          damnit_path_last_check DATETIME,
+          embargo_ends_at        DATETIME,
+          open_data              BOOLEAN NOT NULL DEFAULT 0,
+          details_read_at        DATETIME,
+          PRIMARY KEY (id)
+        )
+    """)
+
+
+def downgrade() -> None:
+    op.execute("DROP TABLE proposalmeta")

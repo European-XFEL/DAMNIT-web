@@ -22,9 +22,6 @@ if TYPE_CHECKING:
     from ..auth.dependencies import User
 
 
-LOCAL_CYCLE = "197001"
-
-
 def _local_proposal_meta(proposal_number: ProposalNumber) -> ProposalMeta:
     """Synthetic metadata for local/dev mode."""
     from ..shared.settings import settings
@@ -32,7 +29,7 @@ def _local_proposal_meta(proposal_number: ProposalNumber) -> ProposalMeta:
     return ProposalMeta(
         id=0,
         number=proposal_number,
-        cycle=LOCAL_CYCLE,
+        cycle="197001",
         instrument="LOC",
         path=str(settings.damnit_path),
         title=str(settings.damnit_path),

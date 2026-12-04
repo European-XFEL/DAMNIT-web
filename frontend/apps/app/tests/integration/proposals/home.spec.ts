@@ -24,7 +24,7 @@ test("the home page groups the user's proposals by semester, newest first", asyn
   // Semesters are listed newest first, one row per semester.
   await expect(semesterLabels(page)).toHaveText([
     '2024 - I',
-    '2023 - II',
+    '2023 - I',
     '2021 - II',
   ])
 

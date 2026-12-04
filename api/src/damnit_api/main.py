@@ -55,17 +55,16 @@ async def unauthenticated_handler(
 
 def create_app():
     from . import _db, _logging, _mymdc, auth, contextfile, metadata
+    from .databases import views
     from .runs import preview_pool
     from .shared import gql
     from .shared.settings import settings
-
-    logger = get_logger("lifespan")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         _logging.configure()
 
-        logger.info("Starting application lifespan")
+        await logger.ainfo("Starting application lifespan")
 
         bootstraps = [_mymdc.bootstrap, auth.bootstrap, _db.bootstrap]
         async with TaskGroup() as tg:
@@ -82,7 +81,8 @@ def create_app():
 
         app.state.preview_pool = preview_pool.PreviewPool(preview_pool.new_process_pool)
         try:
-            yield
+            async with views.open_engine(settings.views_db_path) as views_db:
+                yield {"views_db": views_db}
         finally:
             await app.state.preview_pool.shutdown()
 

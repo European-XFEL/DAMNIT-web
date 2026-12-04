@@ -17,18 +17,9 @@ if TYPE_CHECKING:
 logger = get_logger()
 
 
-@st_pydantic.type(model=models.ProposalMeta, all_fields=True)
+@st_pydantic.type(model=models.ProposalMeta, all_fields=True, include_computed=True)
 class ProposalMeta:
     """Proposal metadata."""
-
-    # NOTE: pydantic computed fields not included by default
-    @strawberry.field
-    def year_half(self) -> str | None:
-        if self.start_date is None:  # pyright: ignore[reportAttributeAccessIssue]
-            return None
-
-        year_month = self.start_date.strftime("%Y%m")  # pyright: ignore[reportAttributeAccessIssue]
-        return str(year_month[:4] + ("01" if year_month[4] < "07" else "02"))
 
 
 @strawberry.type

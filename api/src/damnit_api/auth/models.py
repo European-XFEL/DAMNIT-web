@@ -10,6 +10,7 @@ from pydantic import (
     PrivateAttr,
     RootModel,
     ValidationError,
+    computed_field,
 )
 
 from .. import get_logger
@@ -73,8 +74,8 @@ DEV_USER = OAuthUserInfo(
 )
 
 
-class ProposalsByYearHalf(RootModel):
-    """Mapping of year half (e.g. 202401, 202402) to list of proposal numbers."""
+class ProposalsBySemester(RootModel):
+    """Mapping of semester (e.g. 202401, 202402) to list of proposal numbers."""
 
     root: dict[int, list[int]]
 
@@ -83,7 +84,13 @@ class User(BaseUserInfo):
     """Full user information including list of proposals."""
 
     _member_proposals: list[int] = PrivateAttr(default_factory=list)
-    proposals_by_year_half: ProposalsByYearHalf
+    proposals_by_semester: ProposalsBySemester
+
+    # Kept one release for browsers still running a frontend that reads it.
+    @computed_field
+    @property
+    def proposals_by_year_half(self) -> ProposalsBySemester:
+        return self.proposals_by_semester
 
     @property
     def proposals(self) -> list[int]:
@@ -118,7 +125,7 @@ class User(BaseUserInfo):
         if settings.is_local:  # TODO: decouple local from auth
             return cls.model_validate({
                 **oauth.model_dump(),
-                "proposals_by_year_half": {},
+                "proposals_by_semester": {},
             })
 
         from ..metadata.services import _get_proposal_meta_many
@@ -135,19 +142,19 @@ class User(BaseUserInfo):
             only_with_damnit=True,  # filters metadata to proposals with a DAMNIT path
         )
 
-        proposals_by_year_half = {}
+        proposals_by_semester = {}
         for meta in proposals_meta:
             if meta.start_date is None:
                 continue
 
-            if meta.year_half not in proposals_by_year_half:
-                proposals_by_year_half[meta.year_half] = []
+            if meta.semester not in proposals_by_semester:
+                proposals_by_semester[meta.semester] = []
 
-            proposals_by_year_half[meta.year_half].append(meta.number)
+            proposals_by_semester[meta.semester].append(meta.number)
 
         res = cls.model_validate({
             **oauth.model_dump(),
-            "proposals_by_year_half": proposals_by_year_half,
+            "proposals_by_semester": proposals_by_semester,
         })
 
         res._member_proposals = member_proposals

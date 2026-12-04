@@ -12,7 +12,7 @@ export type UserInfo = {
 }
 
 type UserInfoResponse = Omit<UserInfo, 'proposals'> & {
-  proposals_by_year_half: AvailableProposals
+  proposals_by_semester: AvailableProposals
 }
 
 export const authApi = createApi({
@@ -22,11 +22,11 @@ export const authApi = createApi({
     getUserInfo: builder.query<UserInfo, void>({
       query: () => 'userinfo',
       transformResponse: ({
-        proposals_by_year_half,
+        proposals_by_semester,
         ...rest
       }: UserInfoResponse): UserInfo => ({
         ...rest,
-        proposals: proposals_by_year_half,
+        proposals: proposals_by_semester,
       }),
     }),
   }),
