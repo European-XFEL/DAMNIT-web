@@ -148,11 +148,11 @@ async def _search_damnit_dir(path: Path) -> tuple[Path | None, list[Path]]:
     return None, [Path(damnit_path)]
 
 
-async def _check_user_allowed(
+async def check_user_may_view(
     proposal_number: ProposalNumber,
     user: "User",
 ) -> None:
-    """Check if the user is allowed to access the given proposal number.
+    """Check if the user may view the given proposal number.
 
     Raises `ForbiddenError` if not allowed.
     """
@@ -162,11 +162,13 @@ async def _check_user_allowed(
         return
 
     if proposal_number not in user.proposals:
+        await logger.ainfo(
+            "Access refused", proposal=proposal_number, user=user.preferred_username
+        )
         msg = (
             f"User not authorised for proposal {proposal_number}, or proposal does not "
             "exist."
         )
-        await logger.ainfo("Forbidden", message=msg)
         raise ForbiddenError(msg)
 
     return
@@ -227,7 +229,7 @@ async def _get_proposal_meta_many(
 
     for chunk in _chunks(list(missing), n=10):
         new_fetched = await asyncio.gather(
-            *[_fetch_proposal_meta(client, no) for no in chunk],
+            *[_fetch_proposal_meta(client, number) for number in chunk],
             return_exceptions=True,
         )
         new = [
@@ -255,7 +257,7 @@ async def get_proposal_meta(
     if settings.is_local:
         return _local_proposal_meta(proposal_number)
 
-    await _check_user_allowed(proposal_number, user)
+    await check_user_may_view(proposal_number, user)
 
     return await _get_proposal_meta(client, proposal_number, session)
 
@@ -296,7 +298,7 @@ async def update_proposal_meta(
     """Get proposal metadata by proposal number, using the repository and/or provided
     MyMdC Client."""
 
-    await _check_user_allowed(proposal_number, user)
+    await check_user_may_view(proposal_number, user)
 
     return await _update_proposal_meta(client, proposal_number, session)
 
@@ -311,12 +313,12 @@ async def update_proposal_meta_many(
     MyMdC Client."""
 
     for proposal_number in proposal_numbers:
-        await _check_user_allowed(proposal_number, user)
+        await check_user_may_view(proposal_number, user)
 
     results = []
     for chunk in _chunks(proposal_numbers, n=10):
         new_fetched = await asyncio.gather(
-            *[_update_proposal_meta(client, no, session) for no in chunk],
+            *[_update_proposal_meta(client, number, session) for number in chunk],
             return_exceptions=True,
         )
         results.extend([p for p in new_fetched if not isinstance(p, BaseException)])
