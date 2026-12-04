@@ -6,10 +6,18 @@ from pydantic import computed_field
 from sqlmodel import JSON, Column, Field, SQLModel
 
 from .. import get_logger
-from .._db.models import CreatedAtMixin, UpdatedAtMixin
+from .._db.models import CreatedAtMixin, UpdatedAtMixin, UtcDateTime
 from ..shared.models import ProposalCycle, ProposalNumber
 
 logger = get_logger()
+
+
+def semester_of(start_date: datetime | None) -> str | None:
+    """`YYYY01` for a start before July, `YYYY02` from July."""
+    if start_date is None:
+        return None
+
+    return f"{start_date.year}{'01' if start_date.month < 7 else '02'}"
 
 
 class ProposalMetaBase(SQLModel):
@@ -32,15 +40,15 @@ class ProposalMetaBase(SQLModel):
     )
 
     proposal_read_only: bool = False
-    damnit_path_last_check: datetime | None = None
+    damnit_path_last_check: datetime | None = Field(default=None, sa_type=UtcDateTime)
+
+    embargo_ends_at: datetime | None = Field(default=None, sa_type=UtcDateTime)
+    open_data: bool = False
+    details_read_at: datetime | None = Field(default=None, sa_type=UtcDateTime)
 
     @computed_field
-    def year_half(self) -> str | None:
-        if self.start_date is None:
-            return None
-
-        year_month = self.start_date.strftime("%Y%m")
-        return str(year_month[:4] + ("01" if year_month[4] < "07" else "02"))
+    def semester(self) -> str | None:
+        return semester_of(self.start_date)
 
 
 class ProposalMeta(ProposalMetaBase, CreatedAtMixin, UpdatedAtMixin, table=True): ...

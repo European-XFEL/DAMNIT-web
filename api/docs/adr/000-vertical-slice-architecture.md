@@ -86,7 +86,9 @@ damnit_api/
 ├── auth/            # OIDC flow, sessions, tokens, users, authz policy
 ├── contextfile/     # context-file (REST) endpoints
 ├── mymdc/           # MyMdC port
-├── appdb/           # application-DB engine/session/models
+├── databases/       # the API's own database files, one subpackage each:
+│   ├── views/       #   views.sqlite: saved views, Alembic migrations
+│   └── proposals/   #   proposals.sqlite: engine/session/models
 │
 └── graphql/         # transport composition:
     ├── schema.py    #   assemble Query/Subscription from feature gql modules
@@ -95,14 +97,14 @@ damnit_api/
 
 ### Naming Rules
 
-- No `_underscore` package names: the prefix tracks no real boundary - a package is internal because nothing outside imports it, which import linting can enforce. (This is why `_db/` and `_mymdc/` become `appdb/` and `mymdc/`.)
+- No `_underscore` package names: the prefix tracks no real boundary - a package is internal because nothing outside imports it, which import linting can enforce. (This is why `_db/` and `_mymdc/` become `databases/proposals/` and `mymdc/`.)
 - No generic junk-drawer modules (`shared/`, `utils.py`): code either belongs to a feature slice, to `core/` (framework-free, shared), or to infrastructure.
 
 ### Dependency Direction
 
 - `core` imports nothing from the application.
-- Feature packages (`runs`, `proposals`, `auth`, `contextfile`) may import `core` and infrastructure (`mymdc`, `appdb`), never each other's internals. Allowed cross-feature edges are explicit and narrow: `auth → proposals` (membership needs proposal metadata) - never the reverse.
-- Infrastructure (`mymdc`, `appdb`) imports only `core` and `settings`.
+- Feature packages (`runs`, `proposals`, `auth`, `contextfile`) may import `core` and infrastructure (`mymdc`, `databases`), never each other's internals. Allowed cross-feature edges are explicit and narrow: `auth → proposals` (membership needs proposal metadata) - never the reverse.
+- Infrastructure (`mymdc`, `databases`) imports only `core` and `settings`.
 - `graphql/schema.py` and `app.py` may import everything (composition).
 - Domain and service modules never import Litestar or Strawberry; framework types appear only in `routers.py`, `gql.py`, `dependencies.py`, and permission classes.
 - Private (`_`-prefixed) functions are module-internal. Anything imported across module boundaries is public API and named accordingly.
@@ -111,4 +113,3 @@ damnit_api/
 ### Follow-up / TODOs
 
 - Import linting
-- `appdb` naming

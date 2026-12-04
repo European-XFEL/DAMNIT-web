@@ -5,6 +5,7 @@ import pytest
 import pytest_asyncio
 from asgi_lifespan import LifespanManager
 
+from damnit_api.databases import views
 from damnit_api.graphql import subscriptions
 from damnit_api.graphql.metadata import fetch_metadata
 from damnit_api.runs.sqlite import (
@@ -42,7 +43,8 @@ def _reset_bootstrap_globals():
     !!! warning
 
         Without it, later tests keep the first test's OIDC client and engine, so their
-        cassettes cannot replay alone and their own `settings.db_path` is ignored.
+        cassettes cannot replay alone and their own `settings.proposals_db_path` is
+        ignored.
     """
     import damnit_api._db
     import damnit_api._mymdc
@@ -74,22 +76,32 @@ def _force_mock_mymdc(monkeypatch):
     )
 
 
-@pytest.fixture
-def _fresh_app_db(tmp_path, monkeypatch):
-    """Point the app at a fresh, empty application database.
-
-    Keeps tests out of the repo's dev `dw_api.sqlite`. The schema step mirrors
-    `_db.bootstrap.init_db`, which runs only as a script.
-    """
-    from sqlalchemy import create_engine
-    from sqlmodel import SQLModel
-
-    from damnit_api.metadata import models  # noqa: F401 - registers the tables
+@pytest.fixture(autouse=True)
+def _fresh_views_db(tmp_path, monkeypatch):
+    """Keep every app started by a test out of the repo's `databases/views.sqlite`."""
     from damnit_api.shared.settings import settings
 
-    db_path = tmp_path / "dw_api.sqlite"
-    SQLModel.metadata.create_all(create_engine(f"sqlite:///{db_path}"))
-    monkeypatch.setattr(settings, "db_path", db_path)
+    monkeypatch.setattr(settings, "views_db_path", tmp_path / "views.sqlite")
+
+
+@pytest.fixture
+def _fresh_app_db(tmp_path, monkeypatch):
+    """Point the app at a new proposals database, which it migrates at startup.
+
+    Keeps tests out of the repo's dev `databases/proposals.sqlite`.
+    """
+    from damnit_api.shared.settings import settings
+
+    monkeypatch.setattr(settings, "proposals_db_path", tmp_path / "proposals.sqlite")
+
+
+@pytest_asyncio.fixture
+async def views_db():
+    """The engine of a freshly migrated `views.sqlite`, the file the app opens."""
+    from damnit_api.shared.settings import settings
+
+    async with views.open_engine(settings.views_db_path) as engine:
+        yield engine
 
 
 @pytest.fixture

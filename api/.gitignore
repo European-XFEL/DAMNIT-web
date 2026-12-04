@@ -1,5 +1,5 @@
 # DB
-dw_api.sqlite
+/databases/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
