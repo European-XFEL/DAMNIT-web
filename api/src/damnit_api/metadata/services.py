@@ -284,6 +284,7 @@ def _team_ids_without_login(proposal: "Proposal") -> set[int]:
         proposal.main_proposer_id,
         proposal.local_contact_id,
     }
+
     return {user_id for user_id in roles if user_id is not None} - with_login
 
 
