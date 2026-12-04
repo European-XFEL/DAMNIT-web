@@ -1,4 +1,4 @@
-import { HEAVY_DTYPES } from '../constants'
+import { HEAVY_DTYPES, cellId } from '../constants'
 
 import type { Meta, RunData } from './types'
 
@@ -30,14 +30,6 @@ export function shapeMetadata(
     tags: meta.tags,
     groups: meta.groups ?? {},
   }
-}
-
-// The server's cell id, built the same way `DamnitRun._iter_cells` builds it.
-// Apollo keys `Cell` on it, so anything that spells it differently mints a
-// second entity for the same cell. `database` leads and is not the proposal: a
-// guest run is served through one database and reports another proposal.
-export function cellId({ database, proposal, run, name }: CellIdParts): string {
-  return `${database}:${proposal}:${run}:${name}`
 }
 
 // One cell's wire object, shared by the query and subscription mocks so the
@@ -107,13 +99,6 @@ export function shapeTableData(
       })
     ),
   }
-}
-
-type CellIdParts = {
-  database: string
-  proposal: string
-  run: number
-  name: string
 }
 
 type ShapeCellOptions = {
