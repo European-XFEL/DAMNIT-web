@@ -17,7 +17,10 @@ import { createClient } from 'graphql-ws'
 import { BASE_URL, WS_URL } from '#src/constants'
 
 import { liveUpdatesListeners, retryNow, waitBeforeRetry } from './live-updates'
-import { DEFERRED_TABLE_DATA_QUERY_NAME } from './operation-names'
+import {
+  DEFERRED_TABLE_DATA_QUERY_NAME,
+  PREVIEW_DATA_QUERY_NAME,
+} from './operation-names'
 import { createPriorityLink } from './priority-link'
 import { typePolicies } from './type-policies'
 
@@ -41,11 +44,13 @@ const retryLink = new RetryLink({
 
 const httpLink = new HttpLink({ uri: `${BASE_URL}graphql` })
 
-// One deferred pass at a time: it pulls whole image columns against a single
-// uvicorn worker, so two at once starve the page fetch the user is waiting on.
+// One heavy request at a time: a deferred pass pulls whole image columns against
+// a single uvicorn worker, so two at once starve the page the user waits on.
+// A plot's data takes the next free slot ahead of the table's fill, since the
+// user opened it to look at it.
 const priorityLink = createPriorityLink({
   maxActive: 1,
-  queuedOperations: [DEFERRED_TABLE_DATA_QUERY_NAME],
+  queuedOperations: [PREVIEW_DATA_QUERY_NAME, DEFERRED_TABLE_DATA_QUERY_NAME],
 })
 
 const wsClient = createClient({

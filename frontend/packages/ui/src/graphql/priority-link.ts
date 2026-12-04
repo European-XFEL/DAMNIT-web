@@ -7,8 +7,10 @@ import {
   type Operation,
 } from '@apollo/client'
 import { getMainDefinition } from '@apollo/client/utilities'
+import { sortedLastIndexBy } from 'lodash-es'
 
 type PendingOperation = {
+  rank: number
   execute: () => Observable<FetchResult>
   observer: Observer<FetchResult>
   subscription?: { unsubscribe: () => void }
@@ -17,9 +19,9 @@ type PendingOperation = {
 type CreatePriorityLinkOptions = {
   // How many queued operations may run at once.
   maxActive?: number
-  // Operation names that wait their turn behind the active limit. Everything
-  // else passes straight through; the caller decides which operations are
-  // heavy enough to throttle.
+  // Operation names that wait their turn behind the active limit, in the order
+  // they take a free slot. Everything else passes straight through; the caller
+  // decides which operations are heavy enough to throttle.
   queuedOperations?: string[]
 }
 
@@ -74,7 +76,8 @@ export const createPriorityLink = ({
       ''
 
     return new Observable((observer) => {
-      if (!queuedOperations.includes(operationName)) {
+      const rank = queuedOperations.indexOf(operationName)
+      if (rank === -1) {
         const subscription = forward(operation).subscribe({
           next: (response) => {
             observer.next(response)
@@ -90,10 +93,13 @@ export const createPriorityLink = ({
       }
 
       const pending: PendingOperation = {
+        rank,
         execute: () => forward(operation) as Observable<FetchResult>,
         observer,
       }
-      pendingOperations.push(pending)
+      // Behind the others of its rank, so each rank keeps its own order.
+      const position = sortedLastIndexBy(pendingOperations, pending, 'rank')
+      pendingOperations.splice(position, 0, pending)
       processNextOperation()
 
       // Nobody is waiting for this any more: the page that asked for it has
