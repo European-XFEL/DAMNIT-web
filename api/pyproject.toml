@@ -13,6 +13,7 @@ dependencies = [
     "pandas~=2.0",
     "sqlalchemy[asyncio]~=2.0",
     "fastapi~=0.115",
+    "starlette~=1.5", # its gzip flushes each streamed chunk
     "orjson~=3.8",
     "numpy~=2.3",
     "matplotlib~=3.7",
