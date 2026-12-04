@@ -1,11 +1,16 @@
 export {
   REST_API_PREFIXES,
   SEED_TIMESTAMP_MS,
+  encodeFloat32,
+  encodeFloat64,
   runNumber,
   shapeMetadata,
+  shapePreview,
+  shapePreviewRun,
   shapeRun,
   shapeTableData,
   unmockedOperationError,
+  type SavedPreview,
 } from './shape'
 export { cellId } from '../constants'
 export {

@@ -101,6 +101,132 @@ export function shapeTableData(
   }
 }
 
+function toBase64(bytes: ArrayBuffer) {
+  let text = ''
+  for (const byte of new Uint8Array(bytes)) {
+    text += String.fromCharCode(byte)
+  }
+
+  return btoa(text)
+}
+
+// The examples save a NaN as null, as the old JSON answer did
+export function encodeFloat32(values: (number | null)[]) {
+  return toBase64(Float32Array.from(values, (value) => value ?? NaN).buffer)
+}
+
+export function encodeFloat64(values: (number | null)[]) {
+  return toBase64(Float64Array.from(values, (value) => value ?? NaN).buffer)
+}
+
+type ShapePreviewOptions = {
+  full: boolean
+  computedAt?: number | null
+}
+
+// An example's preview is saved as the API's old `extracted_data` answer. This
+// shapes it as `Cell.preview`, with only the type round's fields unless `full`.
+export function shapePreview(
+  saved: SavedPreview,
+  { full, computedAt = null }: ShapePreviewOptions
+) {
+  if (saved.dtype === 'none') {
+    return {
+      __typename: 'PreviewUnavailable',
+      reason: 'unsupported',
+      detail: null,
+    }
+  }
+
+  const rows = Array.isArray(saved.data) ? (saved.data as unknown[]) : null
+  const isArray = saved.dtype === 'array1d' || saved.dtype === 'array2d'
+  const type = {
+    __typename: 'PreviewData',
+    dtype: saved.dtype,
+    name: saved.name,
+    dims: saved.dtype === 'image' ? ['y', 'x'] : (saved.dims ?? []),
+    shape: savedShape(saved, rows),
+  }
+  if (!full) {
+    return type
+  }
+
+  const coords = Object.fromEntries(
+    Object.entries(saved.coords ?? {}).map(([dim, values]) => [
+      dim,
+      values.every((value) => typeof value === 'number')
+        ? encodeFloat64(values as number[])
+        : values,
+    ])
+  )
+
+  const encode = saved.dtype === 'array1d' ? encodeFloat64 : encodeFloat32
+
+  return {
+    ...type,
+    coords: isArray ? coords : null,
+    attrs: saved.attrs ?? {},
+    data: isArray
+      ? encode((rows ?? []).flat() as (number | null)[])
+      : saved.data,
+    computed_at: computedAt,
+  }
+}
+
+function savedShape(saved: SavedPreview, rows: unknown[] | null): number[] {
+  switch (saved.dtype) {
+    case 'image':
+      return saved.attrs?.shape ?? []
+    case 'array2d':
+      return rows ? [rows.length, (rows[0] as unknown[]).length] : []
+    case 'array1d':
+      return rows ? [rows.length] : []
+    default:
+      return []
+  }
+}
+
+export type SavedPreview = {
+  dtype: string
+  name: string
+  data: unknown
+  dims?: string[]
+  coords?: Record<string, (number | string)[]>
+  attrs?: { shape?: number[]; [attr: string]: unknown }
+}
+
+type ShapePreviewRunOptions = {
+  database: string
+  proposal: string
+  run: number
+  variable: string
+  // The fields the round selects past the cell's id and name
+  cell: Record<string, unknown>
+}
+
+export function shapePreviewRun({
+  database,
+  proposal,
+  run,
+  variable,
+  cell,
+}: ShapePreviewRunOptions) {
+  return {
+    __typename: 'DamnitRun',
+    database,
+    proposal,
+    run,
+    cells: [
+      {
+        __typename: 'Cell',
+        id: cellId({ database, proposal, run, name: variable }),
+        name: variable,
+        ...cell,
+      },
+    ],
+  }
+}
+
 type ShapeCellOptions = {
   database: string
   proposal: string
