@@ -75,12 +75,14 @@ proposals in one file (`typePolicies` in `graphql/type-policies.ts`).
   two kinds of request. The meta request asks each run for its metadata,
   which the API reads from the file headers. The data requests then fetch
   only the runs the plot displays: every run of a line, one run of an image or a
-  heatmap. Each request has its own `PreviewLoader`, and a data request takes
-  50 runs. The priority link sends the data requests one at a time, ahead of
-  the table's deferred pass. Both kinds write into the cache, where the
-  `Cell.preview` field policy merges them. `usePreviewPlotData` watches the
-  cache with `returnPartialData`, so the plot fills in as requests land. A
-  line arrives as base64 of float64 bytes, and a heatmap as float32.
+  heatmap. Both kinds write into the cache, where the `Cell.preview` field
+  policy merges them. `usePreviewPlotData` watches the cache with
+  `returnPartialData`, so the plot fills in as requests land.
+
+  The hook sends each request once, and a data request takes 50 runs.
+  The priority link sends the data requests one at a time, ahead of the table's
+  deferred pass. A line arrives as base64 of float64 bytes, and a heatmap as
+  float32.
 
 Liveness comes from the cache. The `run_updates` subscription (`use-proposal`)
 writes changed runs into the normalized cache and, when the run list, variables,
