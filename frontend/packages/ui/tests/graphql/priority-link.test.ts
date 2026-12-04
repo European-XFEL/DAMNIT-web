@@ -8,11 +8,20 @@ import {
 } from '@apollo/client'
 import { expect, test } from 'vitest'
 
-import { DEFERRED_TABLE_DATA_QUERY_NAME } from '#src/graphql/operation-names'
+import {
+  DEFERRED_TABLE_DATA_QUERY_NAME,
+  PREVIEW_DATA_QUERY_NAME,
+} from '#src/graphql/operation-names'
 import { createPriorityLink } from '#src/graphql/priority-link'
 
 const DEFERRED = gql`
   query ${DEFERRED_TABLE_DATA_QUERY_NAME}($page: Int) {
+    runs(page: $page)
+  }
+`
+
+const PREVIEW = gql`
+  query ${PREVIEW_DATA_QUERY_NAME}($page: Int) {
     runs(page: $page)
   }
 `
@@ -44,10 +53,8 @@ function createNetwork() {
   return { link, started, observers, cancelled: () => cancelled }
 }
 
-function send(link: ApolloLink, page: number) {
-  return execute(link, { query: DEFERRED, variables: { page } }).subscribe(
-    () => {}
-  )
+function send(link: ApolloLink, page: number, { query = DEFERRED } = {}) {
+  return execute(link, { query, variables: { page } }).subscribe(() => {})
 }
 
 test('a queued operation waits for the one in flight', async () => {
@@ -144,4 +151,35 @@ test('an operation that waits its turn does not block the rest', async () => {
   execute(link, { query: PROMPT }).subscribe(() => {})
 
   expect(network.started).toEqual([1, 0])
+})
+
+test("a plot's data takes the next slots ahead of a table page that waited first, in the order it was asked for", async () => {
+  const network = createNetwork()
+  const link = ApolloLink.from([
+    createPriorityLink({
+      maxActive: 1,
+      queuedOperations: [
+        PREVIEW_DATA_QUERY_NAME,
+        DEFERRED_TABLE_DATA_QUERY_NAME,
+      ],
+    }),
+    network.link,
+  ])
+
+  send(link, 1)
+  send(link, 2)
+  send(link, 100, { query: PREVIEW })
+  send(link, 101, { query: PREVIEW })
+
+  // The table page in flight answers.
+  network.observers.get(1)?.complete?.()
+  expect(network.started).toEqual([1, 100])
+
+  // The plot's first chunk answers.
+  network.observers.get(100)?.complete?.()
+  expect(network.started).toEqual([1, 100, 101])
+
+  // The plot's last chunk answers.
+  network.observers.get(101)?.complete?.()
+  expect(network.started).toEqual([1, 100, 101, 2])
 })
