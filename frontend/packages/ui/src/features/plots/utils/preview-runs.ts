@@ -93,16 +93,18 @@ type RequestRunsOptions = {
   seen: PreviewRequest['seen']
 }
 
-// Metadata goes in one request, and data in several.
+// Metadata goes in one request, data in several. A run an open request holds
+// is left out, since StrictMode runs the asking effect twice.
 export function requestRuns(
   state: RunsState,
   { wanted, seen }: RequestRunsOptions
 ): RunsState {
+  const open = new Set(state.requests.flatMap(({ runs }) => runs))
+  const meta = wanted.meta.filter((run) => !open.has(run))
+  const data = wanted.data.filter((run) => !open.has(run))
   const batches = [
-    ...(wanted.meta.length
-      ? [{ fields: 'meta' as const, runs: wanted.meta }]
-      : []),
-    ...chunk(wanted.data, DATA_REQUEST_SIZE).map((runs) => ({
+    ...(meta.length ? [{ fields: 'meta' as const, runs: meta }] : []),
+    ...chunk(data, DATA_REQUEST_SIZE).map((runs) => ({
       fields: 'data' as const,
       runs,
     })),

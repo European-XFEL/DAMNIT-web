@@ -77,6 +77,18 @@ test('metadata goes in one request, and data in requests of 50 runs', () => {
   ])
 })
 
+test('runs an open request holds are not asked again, as when an effect runs twice', () => {
+  const { requests } = requestRuns(requested('meta', [1, 2]), {
+    wanted: { meta: [1, 2, 3], data: [2] },
+    seen: new Map(),
+  })
+
+  expect(requests.map(({ fields, runs }) => ({ fields, runs }))).toEqual([
+    { fields: 'meta', runs: [1, 2] },
+    { fields: 'meta', runs: [3] },
+  ])
+})
+
 test('a request takes a key no earlier request had, even once that one settled', () => {
   const settled = settleRequest(requested('meta', [1]), {
     key: 0,
