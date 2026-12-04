@@ -1001,11 +1001,11 @@
 <td>Assembly still in <code>shared/gql.py</code>; resolvers still here</td>
 </tr>
 <tr>
-<td><code>appdb/</code></td>
-<td>The app's own database (infrastructure)</td>
-<td>Models, engine/session plumbing for <code>dw_api.sqlite</code></td>
-<td>Planned</td>
-<td><code>_db/</code></td>
+<td><code>databases/</code></td>
+<td>The app's own DB files (infrastructure)</td>
+<td>One subpackage per file with its engine, migrations, models: <code>views/</code> for <code>views.sqlite</code>, <code>proposals/</code> for <code>proposals.sqlite</code></td>
+<td>Partial</td>
+<td><code>views/</code> done; <code>proposals/</code> migrations, engine still in <code>_db/</code></td>
 </tr>
 <tr>
 <td><code>mymdc/</code></td>
@@ -1042,7 +1042,7 @@
 <div class="highlight"><pre><span></span><code>flowchart LR
     root[&quot;&lt;b&gt;composition root&lt;/b&gt; (main/state)&lt;br/&gt;may import everything; nothing imports it&quot;]
     slices[&quot;&lt;b&gt;slices&lt;/b&gt;: runs, proposals, auth, contextfile, graphql (transport)&lt;br/&gt;no slice → slice imports, except via a slice&#39;s public interface&quot;]
-    infra[&quot;&lt;b&gt;infrastructure&lt;/b&gt;: appdb, mymdc&lt;br/&gt;never import slices&quot;]
+    infra[&quot;&lt;b&gt;infrastructure&lt;/b&gt;: databases, mymdc&lt;br/&gt;never import slices&quot;]
     core[&quot;&lt;b&gt;core&lt;/b&gt;: errors, types, converters&lt;br/&gt;imports nothing app-specific&quot;]
 
     root --&gt; slices --&gt; infra --&gt; core

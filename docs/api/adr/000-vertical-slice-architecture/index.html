@@ -1211,7 +1211,9 @@
 ├── auth/            # OIDC flow, sessions, tokens, users, authz policy
 ├── contextfile/     # context-file (REST) endpoints
 ├── mymdc/           # MyMdC port
-├── appdb/           # application-DB engine/session/models
+├── databases/       # the API&#39;s own database files, one subpackage each:
+│   ├── views/       #   views.sqlite: saved views, Alembic migrations
+│   └── proposals/   #   proposals.sqlite: engine/session/models
 │
 └── graphql/         # transport composition:
     ├── schema.py    #   assemble Query/Subscription from feature gql modules
@@ -1219,14 +1221,14 @@
 </code></pre></div>
 <h3 id="naming-rules">Naming Rules<a class="headerlink" href="#naming-rules" title="Permanent link">&para;</a></h3>
 <ul>
-<li>No <code>_underscore</code> package names: the prefix tracks no real boundary - a package is internal because nothing outside imports it, which import linting can enforce. (This is why <code>_db/</code> and <code>_mymdc/</code> become <code>appdb/</code> and <code>mymdc/</code>.)</li>
+<li>No <code>_underscore</code> package names: the prefix tracks no real boundary - a package is internal because nothing outside imports it, which import linting can enforce. (This is why <code>_db/</code> and <code>_mymdc/</code> become <code>databases/proposals/</code> and <code>mymdc/</code>.)</li>
 <li>No generic junk-drawer modules (<code>shared/</code>, <code>utils.py</code>): code either belongs to a feature slice, to <code>core/</code> (framework-free, shared), or to infrastructure.</li>
 </ul>
 <h3 id="dependency-direction">Dependency Direction<a class="headerlink" href="#dependency-direction" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>core</code> imports nothing from the application.</li>
-<li>Feature packages (<code>runs</code>, <code>proposals</code>, <code>auth</code>, <code>contextfile</code>) may import <code>core</code> and infrastructure (<code>mymdc</code>, <code>appdb</code>), never each other's internals. Allowed cross-feature edges are explicit and narrow: <code>auth → proposals</code> (membership needs proposal metadata) - never the reverse.</li>
-<li>Infrastructure (<code>mymdc</code>, <code>appdb</code>) imports only <code>core</code> and <code>settings</code>.</li>
+<li>Feature packages (<code>runs</code>, <code>proposals</code>, <code>auth</code>, <code>contextfile</code>) may import <code>core</code> and infrastructure (<code>mymdc</code>, <code>databases</code>), never each other's internals. Allowed cross-feature edges are explicit and narrow: <code>auth → proposals</code> (membership needs proposal metadata) - never the reverse.</li>
+<li>Infrastructure (<code>mymdc</code>, <code>databases</code>) imports only <code>core</code> and <code>settings</code>.</li>
 <li><code>graphql/schema.py</code> and <code>app.py</code> may import everything (composition).</li>
 <li>Domain and service modules never import Litestar or Strawberry; framework types appear only in <code>routers.py</code>, <code>gql.py</code>, <code>dependencies.py</code>, and permission classes.</li>
 <li>Private (<code>_</code>-prefixed) functions are module-internal. Anything imported across module boundaries is public API and named accordingly.</li>
@@ -1235,7 +1237,6 @@
 <h3 id="follow-up-todos">Follow-up / TODOs<a class="headerlink" href="#follow-up-todos" title="Permanent link">&para;</a></h3>
 <ul>
 <li>Import linting</li>
-<li><code>appdb</code> naming</li>
 </ul>
 
 
