@@ -1,11 +1,11 @@
 """Metadata routers."""
 
+from damnit_web_core.types import ProposalNumber
 from fastapi import APIRouter
 
 from .._db.dependencies import DBSession
 from .._mymdc.dependencies import MyMdCClient
 from ..auth.dependencies import User
-from ..shared.models import ProposalNumber
 from . import services
 from .models import ProposalMeta
 

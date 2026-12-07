@@ -40,8 +40,9 @@ dependencies = [
     "anyio>=4.11.0",
     "python-ulid[pydantic]>=3.1.0",
     "sqlmodel>=0.0.31",
-    "pyyaml>=6.0.3",
     "alembic~=1.20",
+    "damnit-web-core",
+    "damnit-web-mymdc",
 ]
 
 [dependency-groups]
@@ -77,6 +78,10 @@ dev = [
 
 [tool.uv]
 default-groups = []
+
+[tool.uv.sources]
+damnit-web-core = { workspace = true }
+damnit-web-mymdc = { workspace = true }
 
 [tool.pytest.ini_options]
 # Session-scoped event loop so alru_cache instances bind once and never

@@ -56,7 +56,7 @@ permalink = true
 [project.markdown_extensions.pymdownx.details]
 [project.markdown_extensions.pymdownx.superfences]
 [project.markdown_extensions.pymdownx.snippets]
-base_path = ["."]
+base_path = [".", ".."]
 
 [project.plugins.macros]
 module_name = "docs/macros"

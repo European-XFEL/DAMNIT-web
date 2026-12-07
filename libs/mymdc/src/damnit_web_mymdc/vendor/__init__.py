@@ -14,7 +14,7 @@ schemas.
 
 !!! warning
 
-    Some corrections are applied to the generated models in [`damnit_api._mymdc.vendor`]
+    Some corrections are applied to the generated models in [`damnit_web_mymdc.vendor`]
 """
 
 from . import models

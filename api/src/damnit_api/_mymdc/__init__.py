@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from .bootstrap import bootstrap as bootstrap
 
 if TYPE_CHECKING:
-    from . import clients
+    from damnit_web_mymdc import clients
 
 global CLIENT
 

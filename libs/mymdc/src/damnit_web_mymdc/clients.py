@@ -14,10 +14,8 @@ from anyio import Path as APath
 from async_lru import alru_cache
 from structlog import get_logger
 
-from damnit_api._mymdc import ports
-
-from . import models
-from .settings import MyMdCHTTPSettings, MyMdCMockSettings
+from . import models, ports
+from .settings import MyMdCClientSettings, MyMdCHTTPSettings, MyMdCMockSettings
 
 logger = get_logger()
 
@@ -216,3 +214,18 @@ class MyMdCClientMock(MyMdCMockSettings, ports.MyMdCPort):
 
 
 type MyMdCClient = MyMdCClientAsync | MyMdCClientMock
+
+
+async def create_client(
+    settings: MyMdCClientSettings, request_gap: float = 0
+) -> MyMdCClient:
+    """The HTTP client for credentials, or the mock for a cassette. `request_gap`, in
+    seconds, goes to [`MyMdCClientAsync`], and the mock ignores it."""
+    if isinstance(settings, MyMdCMockSettings):
+        await logger.ainfo("Creating Mock MyMdC client")
+        return MyMdCClientMock.model_validate(settings.model_dump())
+
+    await logger.ainfo("Creating MyMdC client from credentials")
+    auth = MyMdCAuth.model_validate(settings.model_dump())
+
+    return MyMdCClientAsync(auth, request_gap)

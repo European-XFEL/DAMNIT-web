@@ -5,8 +5,7 @@ correctly.
 from pathlib import Path
 
 import pytest
-
-from damnit_api._mymdc.clients import MyMdCClientMock, MyMdCMockMissError
+from damnit_web_mymdc.clients import MyMdCClientMock, MyMdCMockMissError
 
 from .identity_map import FAKE_USER, RECORDED_PROPOSALS
 

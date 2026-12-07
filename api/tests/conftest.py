@@ -68,7 +68,8 @@ def _force_mock_mymdc(monkeypatch):
     `Settings()` reads `DW_API_MYMDC__*` from the environment, which selects the real
     HTTP client.
     """
-    from damnit_api._mymdc.settings import MyMdCMockSettings
+    from damnit_web_mymdc.settings import MyMdCMockSettings
+
     from damnit_api.shared.settings import settings
 
     monkeypatch.setattr(
@@ -78,7 +79,7 @@ def _force_mock_mymdc(monkeypatch):
 
 @pytest.fixture
 def recorded_mymdc():
-    from damnit_api._mymdc.clients import MyMdCClientMock
+    from damnit_web_mymdc.clients import MyMdCClientMock
 
     return MyMdCClientMock(cassette_file=MYMDC_CASSETTE)
 

@@ -4,3 +4,4 @@ extend = "api/ruff.toml"
 [lint.per-file-ignores]
 "scripts/**" = ["S404", "S603", "S607"]
 "scripts/**/test_*.py" = ["S101"]
+"libs/*/tests/*" = ["S101"]

@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Annotated
 
+from damnit_web_mymdc.settings import MyMdCClientSettings, MyMdCMockSettings
 from pydantic import (
     BaseModel,
     DirectoryPath,
@@ -13,8 +14,6 @@ from pydantic import (
     model_validator,
 )
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-from .._mymdc.settings import MyMdCClientSettings, MyMdCMockSettings
 
 DEFAULT_DATA_ROOT = Path("/gpfs/exfel/exp")
 

@@ -1,11 +1,9 @@
 """MyMdC Ports (Interfaces) definitions."""
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
 
 import async_lru
 
-from .. import get_logger
 from .models import (
     InstrumentCycle,
     Proposal,
@@ -14,11 +12,6 @@ from .models import (
     UserId,
     UserProposals,
 )
-
-if TYPE_CHECKING:
-    from . import clients
-
-logger = get_logger()
 
 
 class MyMdCPort(ABC):
@@ -35,16 +28,6 @@ class MyMdCPort(ABC):
         added for main metadata module. Keep `fetch_proposal_by_number` and
         `fetch_user_proposals` uncached then, since the write check relies on them.
     """
-
-    @classmethod
-    def from_global(cls) -> "clients.MyMdCClient":
-        """Create a MyMdCPort from the global client."""
-        from damnit_api import _mymdc
-
-        if _mymdc.CLIENT is None:
-            msg = "MyMdC client has not been initialized. Call bootstrap() first."
-            raise RuntimeError(msg)
-        return _mymdc.CLIENT
 
     @abstractmethod
     async def _get_proposal_by_number(self, number: ProposalNumber) -> dict: ...

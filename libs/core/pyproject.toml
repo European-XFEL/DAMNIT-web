@@ -1,0 +1,11 @@
+[project]
+name = "damnit-web-core"
+version = "0.1.0"
+description = "The value types DAMNIT-web's API and services share"
+authors = [{ name = "European XFEL", email = "da@xfel.eu" }]
+requires-python = "~=3.13.0"
+dependencies = ["pydantic~=2.12"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

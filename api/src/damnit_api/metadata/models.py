@@ -2,12 +2,12 @@
 
 from datetime import datetime
 
+from damnit_web_core.types import ProposalCycle, ProposalNumber
 from pydantic import computed_field
 from sqlmodel import JSON, Column, Field, SQLModel
 
 from .. import get_logger
 from .._db.models import CreatedAtMixin, UpdatedAtMixin, UtcDateTime
-from ..shared.models import ProposalCycle, ProposalNumber
 
 logger = get_logger()
 

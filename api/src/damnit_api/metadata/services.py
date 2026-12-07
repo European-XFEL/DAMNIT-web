@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from anyio import Path as APath
+from damnit_web_core.types import ProposalNumber
 from sqlalchemy import func
 from sqlalchemy.dialects.sqlite import insert
 from sqlmodel import col, select
@@ -16,15 +17,15 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from .. import get_logger
 from ..runs.sqlite import DAMNIT_PATH
 from ..shared.errors import ForbiddenError
-from ..shared.models import ProposalNumber
 from .models import ProposalMeta, ProposalMetaBase
 
 logger = get_logger()
 
 if TYPE_CHECKING:
+    from damnit_web_mymdc.clients import MyMdCClient
+    from damnit_web_mymdc.models import Proposal
+
     from .._db.dependencies import DBSession
-    from .._mymdc.clients import MyMdCClient
-    from .._mymdc.models import Proposal
     from ..auth.dependencies import User
 
 

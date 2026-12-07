@@ -6,6 +6,8 @@ requires-python = "==3.13.*"
 members = [
     "damnit-api",
     "damnit-web",
+    "damnit-web-core",
+    "damnit-web-mymdc",
 ]
 
 [[package]]
@@ -459,6 +461,8 @@ dependencies = [
     { name = "authlib" },
     { name = "colorama" },
     { name = "damnit" },
+    { name = "damnit-web-core" },
+    { name = "damnit-web-mymdc" },
     { name = "fastapi" },
     { name = "h5py" },
     { name = "httpx" },
@@ -471,7 +475,6 @@ dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "python-ulid", extra = ["pydantic"] },
-    { name = "pyyaml" },
     { name = "requests" },
     { name = "scipy" },
     { name = "sqlalchemy", extra = ["asyncio"] },
@@ -537,6 +540,8 @@ requires-dist = [
     { name = "authlib", specifier = "~=1.3" },
     { name = "colorama", specifier = "~=0.4" },
     { name = "damnit", specifier = "~=0.4.0" },
+    { name = "damnit-web-core", editable = "libs/core" },
+    { name = "damnit-web-mymdc", editable = "libs/mymdc" },
     { name = "fastapi", specifier = "~=0.115" },
     { name = "h5py", specifier = "~=3.9" },
     { name = "httpx", specifier = "~=0.27" },
@@ -549,7 +554,6 @@ requires-dist = [
     { name = "pydantic", specifier = "~=2.12" },
     { name = "pydantic-settings", specifier = "~=2.2" },
     { name = "python-ulid", extras = ["pydantic"], specifier = ">=3.1.0" },
-    { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "requests", specifier = "~=2.32" },
     { name = "scipy", specifier = "~=1.11" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = "~=2.0" },
@@ -629,6 +633,58 @@ dev = [
     { name = "pytest", specifier = "~=8.2" },
     { name = "regex", specifier = ">=2026.9.29" },
     { name = "ruff", specifier = ">=0.7" },
+]
+
+[[package]]
+name = "damnit-web-core"
+version = "0.1.0"
+source = { editable = "libs/core" }
+dependencies = [
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = "~=2.12" }]
+
+[[package]]
+name = "damnit-web-mymdc"
+version = "0.1.0"
+source = { editable = "libs/mymdc" }
+dependencies = [
+    { name = "anyio" },
+    { name = "async-lru" },
+    { name = "damnit-web-core" },
+    { name = "httpx" },
+    { name = "orjson" },
+    { name = "pydantic" },
+    { name = "pydantic-settings" },
+    { name = "pyyaml" },
+    { name = "structlog" },
+]
+
+[package.dev-dependencies]
+test = [
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anyio", specifier = ">=4.11.0" },
+    { name = "async-lru", specifier = "~=2.0" },
+    { name = "damnit-web-core", editable = "libs/core" },
+    { name = "httpx", specifier = "~=0.27" },
+    { name = "orjson", specifier = "~=3.8" },
+    { name = "pydantic", specifier = "~=2.12" },
+    { name = "pydantic-settings", specifier = "~=2.2" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
+    { name = "structlog", specifier = "~=24.4" },
+]
+
+[package.metadata.requires-dev]
+test = [
+    { name = "pytest", specifier = "~=8.2" },
+    { name = "pytest-asyncio", specifier = "~=0.24" },
 ]
 
 [[package]]

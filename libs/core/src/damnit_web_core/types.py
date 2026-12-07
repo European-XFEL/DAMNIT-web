@@ -1,4 +1,4 @@
-"""Shared Models for Damnit API."""
+"""The value types DAMNIT-web's API and services share."""
 
 from typing import Annotated
 
