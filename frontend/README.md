@@ -188,7 +188,13 @@ The compose project will be named `damnit-web-{test,prod}`, which can then be us
 
 ```sh
 # Then standard compose commands with the project, e.g.
-docker compose -p damnit-web-test {ps,logs,up,down,etc...}
+docker compose -p damnit-web-test {ps,logs,restart,stop,down}
+```
+
+Manage a running stack with `-p` alone. A command that names its file with `-f` needs `DAMNIT_WEB_VERSION` set too, as in the build commands above. `up` needs the file, so start a stack again after `down` from its checkout, here prod's:
+
+```sh
+DAMNIT_WEB_VERSION=$(git describe --tags --match '[0-9]*.[0-9]*.[0-9]*' --always) docker compose -f compose.prod.yml up -d
 ```
 
 Before the first build, create `frontend/.env` beside the compose files. Compose reads it on its own. The test and prod files need these variables, shown here with example values for test:
