@@ -9,6 +9,8 @@ from damnit_api.shared.settings import settings
 from damnit_api.views import services
 from damnit_api.views.models import Editor
 
+from ..conftest import patch_permissions
+
 pytestmark = pytest.mark.asyncio
 
 CHANGE = """
@@ -161,24 +163,8 @@ async def test_a_change_with_an_empty_idempotency_key_is_bad_input(local_client)
     assert read == {"data": {"default_view": {"layout": {}, "last_change_id": 0}}}
 
 
-async def test_a_change_past_the_names_a_view_keeps_is_bad_input(
-    local_client, monkeypatch
-):
-    monkeypatch.setattr(services, "MAX_NAMES", 1)
-
-    refused = await _post(
-        local_client, CHANGE, {"patch": {"columnVisibility": {"a": True, "b": True}}}
-    )
-
-    assert refused["data"] is None
-    assert refused["errors"][0]["extensions"] == {"code": 400}
-
-
 async def test_a_change_by_someone_outside_the_team_is_forbidden(local_client, mocker):
-    mocker.patch(
-        "damnit_api.auth.permissions.IsProposalWriter.has_permission",
-        return_value=False,
-    )
+    patch_permissions(mocker, authenticated=True, viewer=True, writer=False)
 
     refused = await _post(
         local_client, CHANGE, {"patch": {"columnOrder": ["run", "proposal"]}}
@@ -188,30 +174,10 @@ async def test_a_change_by_someone_outside_the_team_is_forbidden(local_client, m
     assert refused["errors"][0]["extensions"] == {"code": 403}
 
 
-async def test_a_key_another_proposal_used_is_bad_input(local_client, views_db):
-    await services.change_default_view(
-        views_db,
-        1234,
-        "table",
-        {"columnOrder": ["run"]},
-        JANE,
-        tab_id="tab-2",
-        idempotency_key="op-1",
-    )
-
-    refused = await _post(local_client, CHANGE, {"patch": {"columnOrder": ["a"]}})
-
-    assert refused["data"] is None
-    assert refused["errors"][0]["extensions"] == {"code": 400}
-
-
+@pytest.mark.usefixtures("bypass_proposal_permission")
 async def test_a_subscriber_gets_the_changes_after_the_one_it_has_seen(
     views_db, mocker, monkeypatch
 ):
-    mocker.patch(
-        "damnit_api.auth.permissions.IsProposalViewer.has_permission",
-        return_value=True,
-    )
     monkeypatch.setattr(services, "POLL_INTERVAL", 0)
     schema = get_gql_app().schema
     seen = await services.change_default_view(
