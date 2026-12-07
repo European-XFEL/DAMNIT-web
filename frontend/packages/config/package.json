@@ -1,7 +1,6 @@
 {
   "name": "@damnit-frontend/config",
   "private": true,
-  "version": "0.1.0",
   "type": "module",
   "description": "",
   "main": "index.js",
@@ -22,7 +21,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "BSD-3-Clause",
   "packageManager": "pnpm@10.34.6",
   "dependencies": {
     "@eslint/js": "catalog:linting",
