@@ -172,12 +172,17 @@ The repository should be checked out under `/data/srv/damnit-web/{test,prod}`, t
 Docker compose is used to manage the service, with files for the deployment `compose.{test,prod}.yml`. Select the file with the `-f` flag in docker compose:
 
 ```sh
-# Build test's images and start it in the background:
-docker compose -f compose.test.yml up -d --build
+# Build test's images from the checkout and start it in the background:
+DAMNIT_WEB_VERSION=$(git describe --tags --match '[0-9]*.[0-9]*.[0-9]*' --always) docker compose -f compose.test.yml up -d --build
 
-# Same for prod:
-docker compose -f compose.prod.yml up -d --build
+# Check out the newest release tag on main. Then build prod's images and start it the same way:
+git fetch --tags --prune --prune-tags origin &&
+  tag=$(git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' origin/main) &&
+  git checkout "$tag" &&
+  DAMNIT_WEB_VERSION=$tag docker compose -f compose.prod.yml up -d --build
 ```
+
+Every compose file stops before it builds anything when `DAMNIT_WEB_VERSION` is unset or empty.
 
 The compose project will be named `damnit-web-{test,prod}`, which can then be used to manage the service:
 
