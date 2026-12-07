@@ -144,7 +144,7 @@ test('a preview whose every run failed 3 times says it failed to load', async ()
 
   await expect
     .element(screen.getByRole('alert', { name: 'Unable to load the plot' }))
-    .toBeVisible()
+    .toMatchTextContent('Its data failed to load, after 3 tries.')
 })
 
 test('a preview that failed to load displays once Try again finds the server back', async () => {
