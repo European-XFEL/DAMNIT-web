@@ -916,7 +916,7 @@ async def test_extracted_data_refuses_an_id_with_proposal_0(
 
 
 @pytest.mark.asyncio
-async def test_runs_forbidden(graphql_schema_authenticated_non_member):
+async def test_runs_forbidden(graphql_schema_authenticated_non_viewer):
     query = f"""
         query {{
           runs(database: {{proposal: "{PROPOSAL}"}}) {{
@@ -924,20 +924,20 @@ async def test_runs_forbidden(graphql_schema_authenticated_non_member):
           }}
         }}
     """
-    result = await graphql_schema_authenticated_non_member.execute(query)
+    result = await graphql_schema_authenticated_non_viewer.execute(query)
 
     assert result.errors is not None
     assert result.errors[0].message == "Access to this proposal is forbidden."
 
 
 @pytest.mark.asyncio
-async def test_extracted_data_forbidden(graphql_schema_authenticated_non_member):
+async def test_extracted_data_forbidden(graphql_schema_authenticated_non_viewer):
     query = f"""
         query {{
           extracted_data(database: {{proposal: "{PROPOSAL}"}}, run: 1, variable: "x")
         }}
     """
-    result = await graphql_schema_authenticated_non_member.execute(query)
+    result = await graphql_schema_authenticated_non_viewer.execute(query)
 
     assert result.errors is not None
     assert result.errors[0].message == "Access to this proposal is forbidden."

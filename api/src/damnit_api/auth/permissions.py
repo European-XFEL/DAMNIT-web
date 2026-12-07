@@ -5,7 +5,7 @@ from strawberry.permission import BasePermission
 from strawberry.types import Info
 
 from .. import get_logger
-from ..metadata.services import _check_user_allowed
+from ..metadata.services import check_user_may_view
 from ..shared.errors import ForbiddenError
 
 logger = get_logger()
@@ -18,15 +18,15 @@ class IsAuthenticated(BasePermission):
         return info.context is not None and info.context.oauth_user is not None
 
 
-class IsProposalMember(BasePermission):
+class IsProposalViewer(BasePermission):
     message = "Access to this proposal is forbidden."
 
     async def has_permission(self, source, info: Info, **kwargs) -> bool:
         if "database" not in kwargs:
             # Permission check on a field without a database doesn't make sense, so
             # raise a specific error for these cases
-            logger.error(
-                "IsProposalMember applied to a field without a `database` argument",
+            await logger.aerror(
+                "IsProposalViewer applied to a field without a `database` argument",
                 field=getattr(info, "field_name", None),
             )
             msg = "Field is misconfigured for proposal authorization."
@@ -39,7 +39,7 @@ class IsProposalMember(BasePermission):
         try:
             proposal = int(proposal_str.strip("p"))
         except (ValueError, TypeError):
-            logger.info("Invalid proposal identifier", proposal=proposal_str)
+            await logger.ainfo("Invalid proposal identifier", proposal=proposal_str)
             # NOTE: Strawberry shares one permission instance across all requests, so a
             # per-call message must be raised, not stored on `self`.
             msg = "Invalid proposal identifier."
@@ -51,14 +51,14 @@ class IsProposalMember(BasePermission):
             # Do not respond with upstream errors directly, might contain internal
             # info that shouldn't be sent to client.
             msg = "Could not verify proposal access"
-            logger.exception(msg, proposal=proposal_str)
+            await logger.aexception(msg, proposal=proposal_str)
             raise StrawberryGraphQLError(msg) from exc
 
         try:
-            await _check_user_allowed(proposal, user)
+            await check_user_may_view(proposal, user)
             return True
         except ForbiddenError:
             return False
 
 
-PROPOSAL_PERMISSIONS = [IsAuthenticated, IsProposalMember]
+PROPOSAL_VIEW_PERMISSIONS = [IsAuthenticated, IsProposalViewer]
