@@ -139,6 +139,41 @@ async def test_a_change_with_a_key_the_table_does_not_keep_is_bad_input(local_cl
     assert refused["errors"][0]["extensions"] == {"code": 400}
 
 
+async def test_a_change_with_a_tab_id_past_64_characters_is_bad_input(local_client):
+    long_tab = CHANGE.replace('tab_id: "tab-1"', f'tab_id: "{"t" * 65}"')
+
+    refused = await _post(local_client, long_tab, {"patch": {"columnOrder": ["a"]}})
+
+    assert refused["data"] is None
+    assert refused["errors"][0]["extensions"] == {"code": 400}
+    read = await _post(local_client, READ)
+    assert read == {"data": {"default_view": {"layout": {}, "last_change_id": 0}}}
+
+
+async def test_a_change_with_an_empty_idempotency_key_is_bad_input(local_client):
+    empty_key = CHANGE.replace('idempotency_key: "op-1"', 'idempotency_key: ""')
+
+    refused = await _post(local_client, empty_key, {"patch": {"columnOrder": ["a"]}})
+
+    assert refused["data"] is None
+    assert refused["errors"][0]["extensions"] == {"code": 400}
+    read = await _post(local_client, READ)
+    assert read == {"data": {"default_view": {"layout": {}, "last_change_id": 0}}}
+
+
+async def test_a_change_past_the_names_a_view_keeps_is_bad_input(
+    local_client, monkeypatch
+):
+    monkeypatch.setattr(services, "MAX_NAMES", 1)
+
+    refused = await _post(
+        local_client, CHANGE, {"patch": {"columnVisibility": {"a": True, "b": True}}}
+    )
+
+    assert refused["data"] is None
+    assert refused["errors"][0]["extensions"] == {"code": 400}
+
+
 async def test_a_change_by_someone_outside_the_team_is_forbidden(local_client, mocker):
     mocker.patch(
         "damnit_api.auth.permissions.IsProposalWriter.has_permission",

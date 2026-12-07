@@ -13,7 +13,7 @@ from .. import get_logger
 from ..shared.errors import InvalidInputError
 from ..users.services import record_user
 from .models import Change, Editor, View
-from .table.models import LAYOUT_VERSION
+from .table.models import LAYOUT_VERSION, MAX_NAMES
 
 logger = get_logger()
 
@@ -39,6 +39,13 @@ def inverse_patch(document: dict, patch: dict) -> dict:
             before[key] = old
 
     return before
+
+
+def _check_names(layout: dict) -> None:
+    for part, names in layout.items():
+        if len(names) > MAX_NAMES:
+            msg = f"A view keeps at most {MAX_NAMES} names in {part}, not {len(names)}"
+            raise InvalidInputError(msg)
 
 
 def _new_view_id() -> str:
@@ -82,6 +89,11 @@ async def change_default_view(
 
     A resend with an `idempotency_key` already stored applies nothing, and
     answers with the id of the change that key made and the layout as it is now.
+
+    Raises:
+        InvalidInputError: the change would leave more than MAX_NAMES names in
+            one part of the layout, or another view's change holds
+            `idempotency_key`. Nothing is written.
     """
     async with engine.begin() as connection:
         # A write first, so the transaction holds the write lock before it reads
@@ -97,6 +109,10 @@ async def change_default_view(
         )
         patch_json = json.dumps(patch, allow_nan=False)
         new_layout = await _patch_layout(connection, view_id, patch_json)
+
+        # Each patch is capped, but the names of many patches add up.
+        _check_names(new_layout)
+
         change_id = await _write_change(
             connection,
             view_id,
@@ -113,16 +129,21 @@ async def change_default_view(
 async def _read_sent_change(
     connection: AsyncConnection, proposal: int, kind: str, idempotency_key: str
 ) -> View | None:
-    """The view as it is now, with the change `idempotency_key` made, if any."""
+    """The view as it is now, with the change `idempotency_key` made, if any.
+
+    Raises:
+        InvalidInputError: another view's change holds `idempotency_key`.
+    """
+    # The key is unique across the file, so a key of another view is refused.
     row = (
         await connection.execute(
             text("""
-                SELECT change.id, view.layout
+                SELECT change.id, view.layout,
+                  NOT (view.proposal_number = :proposal AND view.kind = :kind
+                    AND view.is_default)
                 FROM view_change AS change
                 JOIN view ON view.id = change.view_id
                 WHERE change.idempotency_key = :key
-                  AND view.proposal_number = :proposal
-                  AND view.kind = :kind AND view.is_default
             """),
             {"key": idempotency_key, "proposal": proposal, "kind": kind},
         )
@@ -130,7 +151,10 @@ async def _read_sent_change(
     if row is None:
         return None
 
-    change_id, layout = row
+    change_id, layout, other_view = row
+    if other_view:
+        msg = f"Idempotency key {idempotency_key} belongs to another change"
+        raise InvalidInputError(msg)
 
     return View(layout=json.loads(layout), last_change_id=change_id)
 

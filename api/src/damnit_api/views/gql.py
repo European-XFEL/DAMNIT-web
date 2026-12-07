@@ -7,7 +7,6 @@ import strawberry.experimental.pydantic as st_pydantic
 from graphql import GraphQLError
 from pydantic import ValidationError
 from pydantic_core import ErrorDetails
-from sqlalchemy.exc import IntegrityError
 from starlette.websockets import WebSocket
 from strawberry.permission import BasePermission
 from strawberry.scalars import JSON
@@ -145,14 +144,8 @@ class Mutation:
                 tab_id=_checked_id("tab_id", tab_id),
                 idempotency_key=_checked_id("idempotency_key", idempotency_key),
             )
-        # The key is unique across the file, so no resend of it can succeed.
-        except IntegrityError as exc:
-            if "idempotency_key" not in str(exc.orig):
-                raise
-            msg = f"Idempotency key {idempotency_key} belongs to another change"
-            raise GraphQLError(
-                msg, extensions={"code": InvalidInputError.code}
-            ) from exc
+        except InvalidInputError as exc:
+            raise GraphQLError(exc.message, extensions={"code": exc.code}) from exc
 
         return View.from_pydantic(saved)
 
