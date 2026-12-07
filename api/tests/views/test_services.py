@@ -1,0 +1,207 @@
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+
+from damnit_api.views import services
+from damnit_api.views.models import Editor, View
+
+JANE = Editor(username="jdoe", name="Jane Doe")
+PROPOSAL = 6996
+KIND = "table"
+
+
+async def _rows(engine, sql):
+    async with engine.connect() as connection:
+        return (await connection.execute(text(sql))).all()
+
+
+async def _change(
+    engine,
+    patch,
+    *,
+    proposal=PROPOSAL,
+    kind=KIND,
+    editor=JANE,
+    tab_id="tab-1",
+    idempotency_key=None,
+):
+    return await services.change_default_view(
+        engine,
+        proposal,
+        kind,
+        patch,
+        editor,
+        tab_id=tab_id,
+        idempotency_key=idempotency_key or uuid4().hex,
+    )
+
+
+def test_inverse_patch_gives_a_null_for_a_key_the_document_lacked():
+    assert services.inverse_patch({}, {"columnOrder": ["b", "a"]}) == {
+        "columnOrder": None
+    }
+
+
+def test_inverse_patch_gives_back_only_the_patched_keys_of_a_map():
+    document = {"columnSizing": {"run": 80, "energy": 120}}
+    patch = {"columnSizing": {"run": 100, "delay": 90}}
+
+    assert services.inverse_patch(document, patch) == {
+        "columnSizing": {"run": 80, "delay": None}
+    }
+
+
+def test_inverse_patch_gives_back_a_map_the_document_lacked_key_by_key():
+    assert services.inverse_patch({}, {"columnSizing": {"run": 100}}) == {
+        "columnSizing": {"run": None}
+    }
+
+
+def test_inverse_patch_gives_back_a_removed_map_whole():
+    document = {"columnSizing": {"run": 80}}
+
+    assert services.inverse_patch(document, {"columnSizing": None}) == document
+
+
+@pytest.mark.asyncio
+async def test_reading_a_view_nobody_changed_writes_no_row(views_db):
+    saved = await services.read_default_view(views_db, PROPOSAL, KIND)
+
+    assert saved == View(layout={}, last_change_id=0)
+    assert await _rows(views_db, "SELECT * FROM view") == []
+    assert await _rows(views_db, "SELECT * FROM user") == []
+
+
+@pytest.mark.asyncio
+async def test_a_first_change_writes_the_user_the_view_and_the_change(views_db):
+    saved = await _change(views_db, {"columnVisibility": {"run_length": False}})
+
+    assert saved.layout == {"columnVisibility": {"run_length": False}}
+    assert await _rows(views_db, "SELECT username, name FROM user") == [
+        ("jdoe", "Jane Doe")
+    ]
+    assert await _rows(
+        views_db,
+        "SELECT proposal_number, kind, name, created_by, shared, is_default FROM view",
+    ) == [(PROPOSAL, "table", "All runs", "jdoe", 1, 1)]
+    assert await _rows(
+        views_db, "SELECT id, changed_by, patch, before, tab_id FROM view_change"
+    ) == [
+        (
+            saved.last_change_id,
+            "jdoe",
+            '{"columnVisibility": {"run_length": false}}',
+            '{"columnVisibility": {"run_length": null}}',
+            "tab-1",
+        )
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_change_merges_into_the_layout_and_keeps_what_it_replaced(views_db):
+    await _change(views_db, {"columnSizing": {"run": 80, "energy": 120}})
+
+    saved = await _change(views_db, {"columnSizing": {"run": None}}, tab_id="tab-2")
+
+    assert saved.layout == {"columnSizing": {"energy": 120}}
+    assert await services.read_default_view(views_db, PROPOSAL, KIND) == saved
+    changes = await _rows(
+        views_db, "SELECT id, patch, before, tab_id FROM view_change ORDER BY id"
+    )
+    assert changes[-1] == (
+        saved.last_change_id,
+        '{"columnSizing": {"run": null}}',
+        '{"columnSizing": {"run": 80}}',
+        "tab-2",
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_change_takes_the_newest_name_of_its_user(views_db):
+    await _change(views_db, {"columnOrder": ["b"]})
+
+    renamed = Editor(username="jdoe", name="Jane Roe")
+    await _change(views_db, {"columnOrder": ["a"]}, editor=renamed)
+
+    assert await _rows(views_db, "SELECT username, name FROM user") == [
+        ("jdoe", "Jane Roe")
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_resent_change_is_applied_once_and_answers_with_its_first_id(views_db):
+    hide = {"columnVisibility": {"trains": False}}
+    show = {"columnVisibility": {"trains": True}}
+    first = await _change(views_db, hide, idempotency_key="op-1")
+    # A second tab shows the column before the first tab's resend arrives
+    await _change(views_db, show, tab_id="tab-2", idempotency_key="op-2")
+
+    resent = await _change(views_db, hide, idempotency_key="op-1")
+
+    assert resent == View(
+        layout={"columnVisibility": {"trains": True}},
+        last_change_id=first.last_change_id,
+    )
+    assert len(await _rows(views_db, "SELECT id FROM view_change")) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_key_another_proposal_used_answers_nothing_of_that_proposal(views_db):
+    await services.change_default_view(
+        views_db,
+        1234,
+        KIND,
+        {"columnOrder": ["secret"]},
+        JANE,
+        tab_id="tab-1",
+        idempotency_key="op-1",
+    )
+
+    # The key is unique across the file, so its reuse is refused, not answered
+    with pytest.raises(IntegrityError, match="idempotency_key"):
+        await services.change_default_view(
+            views_db,
+            PROPOSAL,
+            KIND,
+            {"columnOrder": ["a"]},
+            JANE,
+            tab_id="tab-2",
+            idempotency_key="op-1",
+        )
+
+    assert await services.read_default_view(views_db, PROPOSAL, KIND) == View(
+        layout={}, last_change_id=0
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_new_view_whose_id_another_view_holds_is_refused(views_db, monkeypatch):
+    monkeypatch.setattr(services, "_new_view_id", lambda: "abcdefgh")
+    hide = {"columnVisibility": {"trains": False}}
+    await _change(views_db, hide, proposal=1234)
+
+    with pytest.raises(IntegrityError, match=r"view\.id"):
+        await _change(views_db, hide)
+
+
+@pytest.mark.asyncio
+async def test_a_change_to_another_kind_of_view_leaves_this_kind_alone(views_db):
+    await _change(views_db, {"columnOrder": ["energy"]}, kind="plot")
+
+    assert await services.read_default_view(views_db, PROPOSAL, "plot") == View(
+        layout={"columnOrder": ["energy"]}, last_change_id=1
+    )
+    assert await services.read_default_view(views_db, PROPOSAL, KIND) == View(
+        layout={}, last_change_id=0
+    )
+
+
+@pytest.mark.asyncio
+async def test_two_changes_that_check_different_tags_both_stay(views_db):
+    await _change(views_db, {"checkedTags": {"xgm": True}})
+
+    saved = await _change(views_db, {"checkedTags": {"detector": True}}, tab_id="tab-2")
+
+    assert saved.layout == {"checkedTags": {"xgm": True, "detector": True}}
