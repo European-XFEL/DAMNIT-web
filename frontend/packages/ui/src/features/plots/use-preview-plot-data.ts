@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApolloClient, useQuery, useReactiveVar } from '@apollo/client/react'
 import { useDidUpdate } from '@mantine/hooks'
 import { sortBy } from 'lodash-es'
@@ -281,9 +281,16 @@ export function usePreviewPlotData({
   const client = useApolloClient()
   const [reloading, setReloading] = useState(false)
 
+  // A reload still in flight when the plot closes would hold its queue slots
+  // with no reader, ahead of every chunk and table pass asked for after it.
+  const reloadAbort = useRef<AbortController | null>(null)
+  useEffect(() => () => reloadAbort.current?.abort(), [])
+
   const reload = async () => {
     setReloading(true)
 
+    const controller = new AbortController()
+    reloadAbort.current = controller
     const variables = { proposal, variable }
 
     // Written by hand, since Apollo would store a failed field as null and the
@@ -296,7 +303,10 @@ export function usePreviewPlotData({
         errorPolicy: 'all',
         // A loader's first request may still be out, from before the run was
         // computed again.
-        context: { queryDeduplication: false },
+        context: {
+          queryDeduplication: false,
+          fetchOptions: { signal: controller.signal },
+        },
       })
       if (errors?.length) {
         console.error("A preview plot's runs failed to reload:", errors)
@@ -337,7 +347,7 @@ export function usePreviewPlotData({
       chunkRuns(outdated).map(reloadChunk)
     )
     for (const result of results) {
-      if (result.status === 'rejected') {
+      if (result.status === 'rejected' && !controller.signal.aborted) {
         console.error("A preview plot's data failed to reload:", result.reason)
       }
     }
