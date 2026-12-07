@@ -37,6 +37,11 @@ class Query(auth.Query, gql_main.queries.Query, metadata.Query, views.Query):
     pass
 
 
+@strawberry.type
+class Mutation(views.Mutation):
+    pass
+
+
 class Router(GraphQLRouter["Context", None]):
     def encode_json(self, data: GraphQLHTTPResponse) -> str | bytes:  # pyright: ignore[reportIncompatibleMethodOverride]
         encoded = orjson.dumps(
@@ -122,6 +127,7 @@ async def get_context(  # noqa: RUF029
 def get_gql_app():
     schema = Schema(
         query=Query,
+        mutation=Mutation,
         subscription=Subscription,
         types=[run_types.Cell],
         directives=[gql_main.directives.lightweight],
