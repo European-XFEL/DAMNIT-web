@@ -51,6 +51,12 @@ SUBSCRIBE = """
 JANE = Editor(username="jdoe", name="Jane Doe")
 
 
+@pytest.fixture
+def _views_read_only(monkeypatch):
+    """Saved views read-only, set before `local_client` starts the app."""
+    monkeypatch.setattr(settings, "views_read_only", True)
+
+
 async def _post(client, query, variables=None):
     response = await client.post(
         "/graphql", json={"query": query, "variables": variables or {}}
@@ -58,6 +64,11 @@ async def _post(client, query, variables=None):
     assert response.status_code == 200
 
     return response.json()
+
+
+def _rows(sql):
+    with closing(sqlite3.connect(settings.views_db_path)) as connection:
+        return connection.execute(sql).fetchall()
 
 
 async def test_reading_the_default_view_gives_its_layout_and_last_change(
@@ -89,9 +100,36 @@ async def test_a_change_in_local_mode_records_the_local_developer(local_client):
         "data": {"change_default_view": {"layout": hidden, "last_change_id": 1}}
     }
     # No GraphQL field reads back who made a change.
-    with closing(sqlite3.connect(settings.views_db_path)) as connection:
-        users = connection.execute("SELECT username, name FROM user").fetchall()
-    assert users == [("dev", "Local Developer")]
+    assert _rows("SELECT username, name FROM user") == [("dev", "Local Developer")]
+
+
+@pytest.mark.usefixtures("_views_read_only")
+async def test_a_change_while_views_are_read_only_is_refused_before_the_write_check(
+    local_client, mocker
+):
+    write_check = mocker.patch("damnit_api.auth.permissions.check_user_may_write")
+
+    refused = await _post(
+        local_client, CHANGE, {"patch": {"columnVisibility": {"run_length": False}}}
+    )
+
+    assert refused["data"] is None
+    error = refused["errors"][0]
+    assert error["message"] == "Saved views are read-only on this server."
+    assert error["extensions"] == {"code": 403}
+    # In auth mode the write check reads MyMdC twice
+    write_check.assert_not_awaited()
+    read = await _post(local_client, READ)
+    assert read == {"data": {"default_view": {"layout": {}, "last_change_id": 0}}}
+    # No GraphQL field reads back who made a change.
+    assert _rows("SELECT * FROM user") == []
+
+
+@pytest.mark.usefixtures("_views_read_only")
+async def test_views_read_only_answers_the_server_setting(local_client):
+    answered = await _post(local_client, "query { views_read_only }")
+
+    assert answered == {"data": {"views_read_only": True}}
 
 
 async def test_a_change_with_a_key_the_table_does_not_keep_is_bad_input(local_client):
