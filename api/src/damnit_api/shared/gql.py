@@ -88,6 +88,7 @@ class Context(BaseContext):
     session: DBSession
     preview_pool: PreviewPool
     views_db: AsyncEngine
+    views_read_only: bool
     _user: User | None = None
     # A query's root fields resolve side by side, and they all share the session
     # above. SQLAlchemy forbids concurrent use of a single session, so the paths
@@ -121,6 +122,7 @@ async def get_context(  # noqa: RUF029
         session=session,
         preview_pool=connection.app.state.preview_pool,
         views_db=connection.state.views_db,
+        views_read_only=connection.state.views_read_only,
     )
 
 

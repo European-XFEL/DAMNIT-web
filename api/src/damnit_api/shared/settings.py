@@ -64,6 +64,9 @@ class Settings(BaseSettings):
 
     views_db_path: Path = Path(__file__).parents[3] / "databases" / "views.sqlite"
 
+    views_read_only: bool = False
+    """Refuse every change to a saved view, so `views.sqlite` stores no login."""
+
     debug: bool = True
 
     log_level: str = "DEBUG"

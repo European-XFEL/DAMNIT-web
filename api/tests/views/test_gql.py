@@ -169,6 +169,7 @@ async def test_a_subscriber_gets_the_changes_after_the_one_it_has_seen(
             session=mocker.Mock(),
             preview_pool=mocker.Mock(),
             views_db=views_db,
+            views_read_only=False,
         ),
     )
     first = await asyncio.wait_for(anext(updates), timeout=5)
