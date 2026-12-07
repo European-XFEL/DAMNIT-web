@@ -13,6 +13,7 @@ import PlotKindIcon from '#src/components/icons/plot-kind-icon'
 import { type PlotSource, type PlotSpec } from '#src/types'
 import { itemsOf, type VariableBlock } from '#src/utils/variable-blocks'
 
+import { PREVIEW_RUN_LIMIT } from './plots.constants'
 import { parseRunSelection } from './utils'
 
 type PlotFormValues = {
@@ -24,6 +25,7 @@ type PlotFormValues = {
 }
 
 const RUNS_HINT = 'Runs and ranges, like 3, 7, 10-20'
+const PREVIEW_RUNS_HINT = `${RUNS_HINT}. A preview shows the first ${PREVIEW_RUN_LIMIT}.`
 
 const KIND_OPTIONS = [
   {
@@ -148,7 +150,7 @@ export function PlotForm({ blocks, onSubmit, onCancel }: PlotFormProps) {
         {isPreview ? (
           <TextInput
             label="Runs"
-            description={RUNS_HINT}
+            description={PREVIEW_RUNS_HINT}
             {...form.getInputProps('runs')}
           />
         ) : (

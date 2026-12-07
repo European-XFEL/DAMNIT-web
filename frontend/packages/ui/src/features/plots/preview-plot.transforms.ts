@@ -8,6 +8,7 @@ import type {
   PreviewValue,
   SingleRunKind,
 } from './plots.types'
+import { PREVIEW_RUN_LIMIT } from './plots.constants'
 
 // extracted_data is a JSON scalar, so `value.data` arrives as unknown and its
 // shape is only knowable from `dtype`. Each branch narrows it to what Plot
@@ -252,4 +253,13 @@ export function describeHiddenRuns({
       : `${hiddenCount} other runs with data are not shown.`
 
   return `${plural} show one run at a time. ${left}`
+}
+
+export function describeLeftOutRuns(leftOut: number) {
+  const other =
+    leftOut === 1
+      ? 'The other run is not shown.'
+      : `The other ${leftOut} runs are not shown.`
+
+  return `A preview reads at most ${PREVIEW_RUN_LIMIT} runs. ${other}`
 }
