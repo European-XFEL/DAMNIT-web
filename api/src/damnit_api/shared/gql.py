@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import orjson
 import strawberry
+from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.requests import HTTPConnection
 from strawberry.dataloader import DataLoader
 from strawberry.exceptions import ConnectionRejectionError
@@ -22,6 +23,7 @@ from ..auth.models import User
 from ..metadata import gql as metadata
 from ..runs import types as run_types
 from ..runs.preview_pool import PreviewPool, new_preview_loader
+from ..views import gql as views
 
 logger = get_logger()
 
@@ -31,7 +33,7 @@ SUBSCRIPTION_PROTOCOLS = [
 
 
 @strawberry.type
-class Query(auth.Query, gql_main.queries.Query, metadata.Query):
+class Query(auth.Query, gql_main.queries.Query, metadata.Query, views.Query):
     pass
 
 
@@ -69,7 +71,8 @@ class Schema(strawberry.Schema):
     pass
 
 
-class Subscription(gql_main.subscriptions.Subscription):
+@strawberry.type
+class Subscription(gql_main.subscriptions.Subscription, views.Subscription):
     pass
 
 
@@ -79,6 +82,7 @@ class Context(BaseContext):
     oauth_user: OAuthUserInfo
     session: DBSession
     preview_pool: PreviewPool
+    views_db: AsyncEngine
     _user: User | None = None
     # A query's root fields resolve side by side, and they all share the session
     # above. SQLAlchemy forbids concurrent use of a single session, so the paths
@@ -111,6 +115,7 @@ async def get_context(  # noqa: RUF029
         mymdc=mymdc,
         session=session,
         preview_pool=connection.app.state.preview_pool,
+        views_db=connection.state.views_db,
     )
 
 

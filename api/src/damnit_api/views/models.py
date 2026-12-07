@@ -1,20 +1,17 @@
-from dataclasses import dataclass
+from pydantic import BaseModel
 
 
-@dataclass(frozen=True)
-class Editor:
+class Editor(BaseModel):
     username: str
     name: str
 
 
-@dataclass(frozen=True)
-class View:
+class View(BaseModel):
     layout: dict
     last_change_id: int
 
 
-@dataclass(frozen=True)
-class Change:
+class Change(BaseModel):
     id: int
     patch: dict
     before: dict

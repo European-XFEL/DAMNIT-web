@@ -108,6 +108,7 @@ type Query {
   extracted_data(database: DatabaseInput!, variable: String!, run: Int = null, id: RunIdInput = null): JSON
   read_only_for_user(proposal_number: Int!): Boolean
   proposal_metadata(proposal_numbers: [Int!]!): [ProposalMeta!]
+  default_view(database: DatabaseInput!, kind: ViewKind!): View!
 }
 
 type RunId {
@@ -128,6 +129,7 @@ type RunUpdates {
 
 type Subscription {
   run_updates(database: DatabaseInput!, since: Timestamp!): RunUpdates!
+  default_view_changes(database: DatabaseInput!, kind: ViewKind!, after: Int!): [ViewChange!]!
 }
 
 type TableMeta {
@@ -148,4 +150,20 @@ type User {
   name: String!
   preferred_username: String!
   proposals(start_after: DateTime = null): [ProposalMeta!]!
+}
+
+type View {
+  layout: JSON!
+  last_change_id: Int!
+}
+
+type ViewChange {
+  id: Int!
+  patch: JSON!
+  before: JSON!
+  tab_id: String
+}
+
+enum ViewKind {
+  TABLE
 }
