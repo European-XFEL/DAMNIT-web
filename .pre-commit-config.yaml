@@ -38,9 +38,9 @@ repos:
       rev: v0.15.8
       hooks:
           - id: ruff-check
-            files: ^(api|scripts)/
+            files: ^(api|libs|scripts)/
           - id: ruff-format
-            files: ^(api|scripts)/
+            files: ^(api|libs|scripts)/
 
     # Local hooks cd into subdirectories and strip the prefix from
     # file arguments so tools see project-relative paths.
@@ -50,7 +50,7 @@ repos:
             name: uv-lock
             entry: uv lock
             language: system
-            files: (^|api/)pyproject\.toml$|^uv\.lock$
+            files: (^|/)pyproject\.toml$|^uv\.lock$
             pass_filenames: false
 
           - id: check-characters
