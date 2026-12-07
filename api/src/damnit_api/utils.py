@@ -1,7 +1,5 @@
-import os.path as osp
 from abc import ABCMeta
 from base64 import b64encode
-from glob import iglob
 from types import UnionType
 from typing import Any, ClassVar, Union, get_args, get_origin
 
@@ -47,8 +45,6 @@ def b64image(bytes_):
 # -----------------------------------------------------------------------------
 # Proposal and runs
 
-DATA_ROOT_DIR = "/gpfs/exfel/exp"
-
 
 def format_proposal_number(proposal):
     """Format a given unformatted proposal number."
@@ -68,14 +64,15 @@ def find_proposal(propno):
     Lifted and modified from extra_data.read_machinery.py
     https://github.com/European-XFEL/EXtra-data/blob/master/extra_data/read_machinery.py
     """
+    from .shared.settings import settings
 
     if "/" in propno:
         # Already passed a proposal directory
         return propno
 
     propno = format_proposal_number(propno)
-    for d in iglob(osp.join(DATA_ROOT_DIR, f"*/*/{propno}")):  # noqa: PTH118, PTH207
-        return d
+    for d in settings.data_root.glob(f"*/*/{propno}"):
+        return str(d)
 
     return ""
 
