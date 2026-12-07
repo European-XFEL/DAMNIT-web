@@ -16,7 +16,7 @@ type RunCountItemProps = {
   onTryAgain: () => void
 }
 
-// The table's run count, tinted while runs in view fail to load. Memoised
+// The table's run count, tinted while runs in view fail to load. Memoized
 // because a column flash re-renders the table every frame.
 export const RunCountItem = memo(function RunCountItem({
   runs,
