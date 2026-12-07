@@ -186,15 +186,21 @@ The compose project will be named `damnit-web-{test,prod}`, which can then be us
 docker compose -p damnit-web-test {ps,logs,up,down,etc...}
 ```
 
-Don't forget to add some environment on the variables on the monorepo by creating an `.env` file on the root repo with the following:
+Before the first build, create `frontend/.env` beside the compose files. Compose reads it on its own. The test and prod files need these variables, shown here with example values for test:
 
 ```ini
-# .env
-SITE_PREVIEW_PORT=4174
-APP_PREVIEW_PORT=4173
-APP_BASE_PATH="/"
+# frontend/.env
+PUBLIC_URL="https://damnit-test.xfel.eu"
+APP_BASE_PATH="/app"
+DEMO_BASE_PATH="/demo"
 API_URL="http://127.0.0.1:30200"
+
+# Optional, for analytics:
+# UMAMI_WEBSITE_ID="..."
+# UMAMI_HOST_URL="..."
 ```
+
+The base paths take no trailing slash. For `compose.dev.yml` and `compose.local.yml`, also set the preview ports `APP_PREVIEW_PORT` and `SITE_PREVIEW_PORT`, such as `4173` and `4174`.
 
 ### Certificates
 
