@@ -253,9 +253,12 @@ async def read_changes_after(
 
 
 async def watch_default_view_changes(
-    engine: AsyncEngine, proposal: int, kind: str, after: int
+    engine: AsyncEngine, proposal: int, kind: str, after: int, *, read_only: bool
 ) -> AsyncGenerator[list[Change]]:
     """Each batch of newer changes to the default view, polled every POLL_INTERVAL.
+
+    While `read_only`, no change can arrive, so it yields the changes the file
+    already holds, then polls nothing and waits until the subscriber leaves.
 
     Raises:
         InvalidInputError: `after` is past the view's newest change, so the tab
@@ -266,6 +269,14 @@ async def watch_default_view_changes(
     if after > newest:
         msg = f"Change {after} is past the view's newest change, {newest}"
         raise InvalidInputError(msg)
+
+    if read_only:
+        while after < newest and (
+            changes := await read_changes_after(engine, proposal, kind, after)
+        ):
+            after = changes[-1].id
+            yield changes
+        await asyncio.Event().wait()
 
     failing = False
     changes = []

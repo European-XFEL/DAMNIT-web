@@ -8,16 +8,19 @@ from graphql import GraphQLError
 from pydantic import ValidationError
 from pydantic_core import ErrorDetails
 from sqlalchemy.exc import IntegrityError
+from starlette.websockets import WebSocket
+from strawberry.permission import BasePermission
 from strawberry.scalars import JSON
 from strawberry.types import Info
 
 from ..auth.permissions import (
     PROPOSAL_VIEW_PERMISSIONS,
     PROPOSAL_WRITE_PERMISSIONS,
-    proposal_number,
+    IsAuthenticated,
 )
 from ..graphql.inputs import DatabaseInput
-from ..shared.errors import InvalidInputError
+from ..shared.errors import ForbiddenError, InvalidInputError
+from ..shared.models import proposal_number
 from . import models, services
 from .table.models import LayoutPatch
 
@@ -30,6 +33,24 @@ class ViewKind(Enum):
 _LAYOUT_PATCHES = {ViewKind.TABLE: LayoutPatch}
 # Each change stores both ids, and every subscriber gets the tab id.
 _MAX_ID_LENGTH = 64
+
+
+class _SentOverHTTP(BasePermission):
+    message = "Send a change to a saved view over HTTP, not over live updates."
+    error_extensions = {"code": ForbiddenError.code}  # noqa: RUF012  # Strawberry reads it per class
+
+    async def has_permission(self, source, info: Info, **kwargs) -> bool:
+        # The live updates socket checks no Origin, so a page on a sibling host
+        # could send a change with a writer's session cookie.
+        return not isinstance(info.context.request, WebSocket)
+
+
+class _ViewsWritable(BasePermission):
+    message = "Saved views are read-only on this server."
+    error_extensions = {"code": ForbiddenError.code}  # noqa: RUF012  # Strawberry reads it per class
+
+    async def has_permission(self, source, info: Info, **kwargs) -> bool:
+        return not info.context.views_read_only
 
 
 # Strawberry maps no bare dict, so the JSON documents are typed by hand.
@@ -93,10 +114,18 @@ class Query:
 
         return View.from_pydantic(saved)
 
+    @strawberry.field(permission_classes=[IsAuthenticated])
+    async def views_read_only(self, info: Info) -> bool:
+        """Whether this server refuses every change to a saved view."""
+        return info.context.views_read_only
+
 
 @strawberry.type
 class Mutation:
-    @strawberry.mutation(permission_classes=PROPOSAL_WRITE_PERMISSIONS)
+    # Ahead of the write check, so a refusal here never reads MyMdC.
+    @strawberry.mutation(
+        permission_classes=[_SentOverHTTP, _ViewsWritable, *PROPOSAL_WRITE_PERMISSIONS]
+    )
     async def change_default_view(
         self,
         info: Info,
@@ -139,6 +168,7 @@ class Subscription:
             _proposal_number(database),
             kind.value,
             after,
+            read_only=info.context.views_read_only,
         )
         async with aclosing(changes):
             try:

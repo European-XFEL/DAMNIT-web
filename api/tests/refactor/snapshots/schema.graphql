@@ -113,6 +113,7 @@ type Query {
   read_only_for_user(proposal_number: Int!): Boolean
   proposal_metadata(proposal_numbers: [Int!]!): [ProposalMeta!]
   default_view(database: DatabaseInput!, kind: ViewKind!): View!
+  views_read_only: Boolean!
 }
 
 type RunId {

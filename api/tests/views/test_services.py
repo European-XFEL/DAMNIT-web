@@ -1,5 +1,5 @@
 import asyncio
-from contextlib import aclosing
+from contextlib import aclosing, suppress
 from uuid import uuid4
 
 import pytest
@@ -258,7 +258,9 @@ async def test_watching_a_backlog_yields_the_page_after_a_full_one_without_waiti
     await _change(views_db, {"columnOrder": ["b"]})
     last = await _change(views_db, {"columnOrder": ["c"]})
 
-    watched = services.watch_default_view_changes(views_db, PROPOSAL, KIND, 0)
+    watched = services.watch_default_view_changes(
+        views_db, PROPOSAL, KIND, 0, read_only=False
+    )
     async with aclosing(watched) as batches:
         # A full first page
         first = await asyncio.wait_for(anext(batches), timeout=5)
@@ -281,7 +283,7 @@ async def test_watching_changes_yields_each_newer_change_once_with_its_tab_id(
     newer = await _change(views_db, {"columnOrder": ["a", "b"]}, tab_id="tab-2")
 
     watched = services.watch_default_view_changes(
-        views_db, PROPOSAL, KIND, seen.last_change_id
+        views_db, PROPOSAL, KIND, seen.last_change_id, read_only=False
     )
     async with aclosing(watched) as batches:
         # The change the watcher had not seen
@@ -315,10 +317,38 @@ async def test_watching_from_past_the_newest_change_is_refused(views_db):
     await _change(views_db, {"columnOrder": ["a"]})
 
     # A tab that saw change 40 in the views.sqlite this one replaced
-    watched = services.watch_default_view_changes(views_db, PROPOSAL, KIND, 40)
+    watched = services.watch_default_view_changes(
+        views_db, PROPOSAL, KIND, 40, read_only=False
+    )
     async with aclosing(watched) as batches:
         with pytest.raises(InvalidInputError, match="past the view's newest change, 1"):
             await asyncio.wait_for(anext(batches), timeout=5)
+
+
+@pytest.mark.asyncio
+async def test_watching_while_read_only_yields_no_change_the_file_holds(
+    views_db, monkeypatch
+):
+    monkeypatch.setattr(services, "POLL_INTERVAL", 0)
+    await _change(views_db, {"columnOrder": ["a"]})
+
+    watched = services.watch_default_view_changes(
+        views_db, PROPOSAL, KIND, 0, read_only=True
+    )
+    async with aclosing(watched) as batches:
+        # The change the file held when the tab subscribed comes at once
+        batch = await asyncio.wait_for(anext(batches), timeout=5)
+        assert [change.id for change in batch] == [1]
+
+        # A change written after that is never read
+        await _change(views_db, {"columnOrder": ["b"]})
+        next_batch = asyncio.ensure_future(anext(batches))
+        done, _ = await asyncio.wait({next_batch}, timeout=0.5)
+        next_batch.cancel()
+        with suppress(asyncio.CancelledError):
+            await next_batch
+
+    assert done == set()
 
 
 @pytest.mark.asyncio

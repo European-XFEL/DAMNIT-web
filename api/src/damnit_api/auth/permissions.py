@@ -7,13 +7,9 @@ from strawberry.types import Info
 from .. import get_logger
 from ..metadata.services import check_user_may_view, check_user_may_write
 from ..shared.errors import ForbiddenError, UnauthenticatedError
+from ..shared.models import proposal_number
 
 logger = get_logger()
-
-
-def proposal_number(proposal: str) -> int:
-    """The number of a proposal written as `p1234` or `1234`."""
-    return int(proposal.strip("p"))
 
 
 class IsAuthenticated(BasePermission):
