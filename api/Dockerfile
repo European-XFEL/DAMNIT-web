@@ -11,14 +11,18 @@ ENV \
   UV_LINK_MODE=copy \
   UV_CACHE_DIR=/opt/uv-cache/
 
-# Copy workspace root + API project metadata for dependency install
+# Copy workspace root + member metadata for dependency install
 COPY pyproject.toml uv.lock ./
 COPY api/pyproject.toml api/
+COPY libs/core/pyproject.toml libs/core/
+COPY libs/mymdc/pyproject.toml libs/mymdc/
 
+# Not --frozen: it also installs the root project's dev group, which the next sync drops
 RUN --mount=type=cache,target=/opt/uv-cache/ \
-  uv sync --locked --package damnit-api --no-install-project
+  uv sync --locked --package damnit-api --no-install-workspace
 
 # Copy only the files needed to install the project
+COPY libs/ libs/
 COPY api/README.md api/
 COPY api/src/ api/src/
 
