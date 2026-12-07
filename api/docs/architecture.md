@@ -24,9 +24,11 @@ For more information, see [ADR-000](adr/000-vertical-slice-architecture.md).
 | `contextfile/`                    | Context-file viewing                    | File reading, watching, its routes                                                                                        | Done    | As-is                                                                     |
 | `graphql/`                        | GraphQL transport only                  | Schema assembly, context, directives, controller binding - no resolvers, no domain logic                                  | Partial | Assembly still in `shared/gql.py`; resolvers still here                   |
 | `databases/`                      | The app's own DB files (infrastructure) | One subpackage per file with its engine, migrations, models: `views/` for `views.sqlite`, `proposals/` for `proposals.sqlite` | Partial | `views/` done; `proposals/` migrations, engine still in `_db/`            |
-| `mymdc/`                          | MyMdC client (infrastructure)           | Ports, clients, vendored models                                                                                           | Planned | `_mymdc/`                                                                 |
-| `core/`                           | Cross-cutting, framework-free           | Shared error classes (see [ADR-001](adr/001-error-classes.md)), `DamnitType`, value types, converters                     | Planned | `shared/` + `utils.py`                                                    |
+| `mymdc/`                          | MyMdC client (infrastructure)           | Ports, clients, vendored models                                                                                           | Partial | Library `libs/mymdc` (`damnit_web_mymdc`); the client global and its dependency stay in `_mymdc/`   |
+| `core/`                           | Cross-cutting, framework-free           | Shared error classes (see [ADR-001](adr/001-error-classes.md)), `DamnitType`, value types, converters                     | Partial | Value types in library `libs/core` (`damnit_web_core.types`); the rest in `shared/` + `utils.py`    |
 | `main.py` / `app.py` / `state.py` | Composition root                        | `AppState`, `create_*` factories, `create_app()` - the only place that may import everything and read settings            | Partial | `main.py` only                                                            |
+
+The infrastructure and `core` code that the sync services share with the API lives in uv workspace libraries under `libs/`. A library never imports `damnit_api`, and takes its configuration as arguments. The API's composition root keeps the global client and engines that it builds from them.
 
 Where new code goes:
 
@@ -42,8 +44,8 @@ Where new code goes:
 flowchart LR
     root["<b>composition root</b> (main/state)<br/>may import everything; nothing imports it"]
     slices["<b>slices</b>: runs, proposals, auth, contextfile, graphql (transport)<br/>no slice → slice imports, except via a slice's public interface"]
-    infra["<b>infrastructure</b>: databases, mymdc<br/>never import slices"]
-    core["<b>core</b>: errors, types, converters<br/>imports nothing app-specific"]
+    infra["<b>infrastructure</b>: databases, libs/mymdc<br/>never import slices"]
+    core["<b>core</b>: libs/core types; errors, converters<br/>imports nothing app-specific"]
 
     root --> slices --> infra --> core
 ```
@@ -60,7 +62,7 @@ The key rules are:
   - This means that services should not apply authorisation rules themselves.
 5. **No `if settings.is_local:` outside the composition root:** Local mode is selected by composition, not conditionals throughout the codebase.
 
-Note that these are currently only enforced by convention/review. Import linter/archetecture check tool is planned to be added.
+Note that these are currently only enforced by convention/review. Import linter/architecture check tool is planned to be added. One edge is checked already: Ruff bans `damnit_api` imports under `libs/`, and CI imports each library in an environment without `damnit_api`.
 
 !!! warning "Current issues"
 
