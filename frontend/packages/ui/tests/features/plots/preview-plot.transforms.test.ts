@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import { indexRunCells } from '#src/data/table/table-data.transforms'
 import {
   describeHiddenRuns,
+  describeLeftOutRuns,
   describeOutdatedRuns,
   outdatedRuns,
   recordReloadedTimes,
@@ -226,5 +227,17 @@ test('a heatmap over several runs says heatmaps show one run', () => {
 test('one run left out is named in the singular', () => {
   expect(describeHiddenRuns({ kind: 'image', hiddenCount: 1 })).toBe(
     'Images show one run at a time. 1 other run with data is not shown.'
+  )
+})
+
+test('a preview over 300 runs says the other 250 are not shown', () => {
+  expect(describeLeftOutRuns(250)).toBe(
+    'A preview reads at most 50 runs. The other 250 runs are not shown.'
+  )
+})
+
+test('a preview over 51 runs names the one left out in the singular', () => {
+  expect(describeLeftOutRuns(1)).toBe(
+    'A preview reads at most 50 runs. The other run is not shown.'
   )
 })

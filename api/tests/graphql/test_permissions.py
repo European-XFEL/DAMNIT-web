@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock
 import pytest
 from strawberry.exceptions import StrawberryGraphQLError
 
-from damnit_api.auth.permissions import IsAuthenticated, IsProposalMember
+from damnit_api.auth.permissions import IsAuthenticated, IsProposalViewer
 from damnit_api.shared.errors import ForbiddenError
 
 
@@ -48,30 +48,30 @@ async def test_is_authenticated_with_oauth_user():
 
 
 # -----------------------------------------------------------------------------
-# IsProposalMember
+# IsProposalViewer
 
 
 @pytest.mark.asyncio
-async def test_is_proposal_member_missing_database():
+async def test_is_proposal_viewer_missing_database():
     """Database input is required for proposal authorization, if it's missing that
     should be a specific error."""
     info = _info(_context())
     with pytest.raises(StrawberryGraphQLError, match="misconfigured"):
-        await IsProposalMember().has_permission(None, info)
+        await IsProposalViewer().has_permission(None, info)
 
 
 @pytest.mark.asyncio
-async def test_is_proposal_member_none_proposal():
+async def test_is_proposal_viewer_none_proposal():
     info = _info(_context())
     database = SimpleNamespace(proposal=None)
-    result = await IsProposalMember().has_permission(None, info, database=database)
+    result = await IsProposalViewer().has_permission(None, info, database=database)
     assert result is False
 
 
 @pytest.mark.asyncio
-async def test_is_proposal_member_malformed_proposal():
+async def test_is_proposal_viewer_malformed_proposal():
     # Parsing fails before any user resolution / network call, so no mocks needed.
-    perm = IsProposalMember()
+    perm = IsProposalViewer()
     info = _info(_context())
     database = SimpleNamespace(proposal="not-a-number")
 
@@ -81,15 +81,15 @@ async def test_is_proposal_member_malformed_proposal():
 
 
 @pytest.mark.asyncio
-async def test_is_proposal_member_allowed(mocker):
+async def test_is_proposal_viewer_allowed(mocker):
     check = mocker.patch(
-        "damnit_api.auth.permissions._check_user_allowed",
+        "damnit_api.auth.permissions.check_user_may_view",
         new_callable=mocker.AsyncMock,
     )
     ctx = _context(user="resolved-user")
     database = SimpleNamespace(proposal="p1234")
 
-    result = await IsProposalMember().has_permission(
+    result = await IsProposalViewer().has_permission(
         None, _info(ctx), database=database
     )
     assert result is True
@@ -98,7 +98,7 @@ async def test_is_proposal_member_allowed(mocker):
 
 
 @pytest.mark.asyncio
-async def test_is_proposal_member_safe_upstream_error():
+async def test_is_proposal_viewer_safe_upstream_error():
     """Upstream errors should not leak info to the client."""
     ctx = _context()
     ctx.get_user.side_effect = RuntimeError(
@@ -107,20 +107,20 @@ async def test_is_proposal_member_safe_upstream_error():
     database = SimpleNamespace(proposal="p1234")
 
     with pytest.raises(StrawberryGraphQLError) as excinfo:
-        await IsProposalMember().has_permission(None, _info(ctx), database=database)
+        await IsProposalViewer().has_permission(None, _info(ctx), database=database)
     assert "sensitive error beep boop" not in str(excinfo.value)
 
 
 @pytest.mark.asyncio
-async def test_is_proposal_member_forbidden(mocker):
+async def test_is_proposal_viewer_forbidden(mocker):
     mocker.patch(
-        "damnit_api.auth.permissions._check_user_allowed",
+        "damnit_api.auth.permissions.check_user_may_view",
         new_callable=mocker.AsyncMock,
         side_effect=ForbiddenError("nope"),
     )
     database = SimpleNamespace(proposal="1234")
 
-    result = await IsProposalMember().has_permission(
+    result = await IsProposalViewer().has_permission(
         None, _info(_context()), database=database
     )
     assert result is False

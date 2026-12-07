@@ -20,3 +20,18 @@ export const PREVIEW_DTYPES = new Set<string>([
   ...PREVIEW_ARRAY_DTYPES,
   ...PREVIEW_SCALAR_DTYPES,
 ])
+
+type CellIdParts = {
+  database: string
+  proposal: string
+  run: number
+  name: string
+}
+
+// The server's cell id, built the same way `DamnitRun._iter_cells` builds it.
+// Apollo keys `Cell` on it, so anything that spells it differently mints a
+// second entity for the same cell. `database` leads and is not the proposal: a
+// guest run is served through one database and reports another proposal.
+export function cellId({ database, proposal, run, name }: CellIdParts): string {
+  return `${database}:${proposal}:${run}:${name}`
+}

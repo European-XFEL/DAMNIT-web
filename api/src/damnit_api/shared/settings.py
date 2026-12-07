@@ -3,6 +3,8 @@ from typing import Annotated
 
 from pydantic import (
     BaseModel,
+    DirectoryPath,
+    Field,
     FilePath,
     HttpUrl,
     SecretStr,
@@ -13,6 +15,8 @@ from pydantic import (
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .._mymdc.settings import MyMdCClientSettings, MyMdCMockSettings
+
+DEFAULT_DATA_ROOT = Path("/gpfs/exfel/exp")
 
 
 class AuthSettings(BaseModel):
@@ -50,6 +54,10 @@ class Settings(BaseSettings):
 
     damnit_path: Path | None = None
 
+    # The default is not checked, since CI and laptops have no `/gpfs`.
+    data_root: DirectoryPath = Field(default=DEFAULT_DATA_ROOT, validate_default=False)
+    """The folder that holds proposals, as `<instrument>/<cycle>/p<number>`."""
+
     proposals_db_path: Path = (
         Path(__file__).parents[3] / "databases" / "proposals.sqlite"
     )
@@ -67,6 +75,15 @@ class Settings(BaseSettings):
     @property
     def is_local(self) -> bool:
         return self.damnit_path is not None
+
+    @field_validator("data_root", mode="after")
+    @classmethod
+    def data_root_must_be_absolute(cls, v):
+        """Reject a blank value too, which reads as the current folder."""
+        if not v.is_absolute():
+            msg = f"data_root must be an absolute path, not '{v}'"
+            raise ValueError(msg)
+        return v
 
     @model_validator(mode="after")
     def _apply_local_mode(self):

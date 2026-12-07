@@ -92,9 +92,8 @@ export function usePreviewPlotData({
     [runsKey]
   )
 
-  // A summary plot calls this hook disabled, over every run in the proposal.
-  // Building that document costs a megabyte of string and a quarter second for
-  // a query `skip` guarantees will never be sent.
+  // A summary plot calls this hook disabled, so it builds no document for a
+  // query `skip` guarantees will never be sent.
   const query = useMemo(
     () => (enabled ? buildPreviewQuery(stableRuns) : EMPTY_PREVIEW_QUERY),
     [enabled, stableRuns]
