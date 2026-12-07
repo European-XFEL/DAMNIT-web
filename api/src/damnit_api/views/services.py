@@ -13,6 +13,11 @@ from .table.models import LAYOUT_VERSION
 
 _DEFAULT_VIEW_NAME = "All runs"
 _VIEW_ID_LENGTH = 8
+# Crockford's base32 in lowercase, so an address read aloud or copied by hand
+# keeps its id.
+_VIEW_ID_ALPHABET = string.digits + "".join(
+    letter for letter in string.ascii_lowercase if letter not in "ilou"
+)
 
 
 def inverse_patch(document: dict, patch: dict) -> dict:
@@ -29,9 +34,7 @@ def inverse_patch(document: dict, patch: dict) -> dict:
 
 
 def _new_view_id() -> str:
-    return "".join(
-        secrets.choice(string.ascii_lowercase) for _ in range(_VIEW_ID_LENGTH)
-    )
+    return "".join(secrets.choice(_VIEW_ID_ALPHABET) for _ in range(_VIEW_ID_LENGTH))
 
 
 async def read_default_view(engine: AsyncEngine, proposal: int, kind: str) -> View:

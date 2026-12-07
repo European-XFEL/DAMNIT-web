@@ -65,6 +65,13 @@ def test_inverse_patch_gives_back_a_removed_map_whole():
     assert services.inverse_patch(document, {"columnSizing": None}) == document
 
 
+def test_a_view_id_is_8_characters_of_lowercase_crockford_base32():
+    ids = [services._new_view_id() for _ in range(200)]
+
+    assert {len(id_) for id_ in ids} == {8}
+    assert set("".join(ids)) <= set("0123456789abcdefghjkmnpqrstvwxyz")
+
+
 @pytest.mark.asyncio
 async def test_reading_a_view_nobody_changed_writes_no_row(views_db):
     saved = await services.read_default_view(views_db, PROPOSAL, KIND)
