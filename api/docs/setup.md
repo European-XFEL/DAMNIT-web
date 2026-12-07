@@ -24,6 +24,12 @@ If using `VSCode`, the following `launch.json` file can be used to start the ser
 
 ## Configuration
 
+### Data Root
+
+`DW_API_DATA_ROOT` sets the folder that holds the proposals, as `<instrument>/<cycle>/p<number>`. Its default is `/gpfs/exfel/exp`. When MyMdC gives a proposal folder under `/gpfs/exfel/exp`, the API looks for it at the same place under the data root. Point it at a folder of copies to open a proposal's copy in place of the real one. The folder must exist, and its path must be absolute.
+
+The API's own database keeps the folder of each proposal it has read. Give each data root its own database file with `DW_API_DB_PATH`. Otherwise the API keeps using the folders of the previous root. With both variables set, `uv run -m damnit_api._db.bootstrap` creates the file.
+
 ### Mocked Data
 
 Mocked data sources are implemented in some of the modules.

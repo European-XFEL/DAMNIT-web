@@ -1,4 +1,4 @@
-import { HEAVY_DTYPES } from '../constants'
+import { HEAVY_DTYPES, cellId } from '../constants'
 
 import type { Meta, RunData } from './types'
 
@@ -30,14 +30,6 @@ export function shapeMetadata(
     tags: meta.tags,
     groups: meta.groups ?? {},
   }
-}
-
-// The server's cell id, built the same way `DamnitRun._iter_cells` builds it.
-// Apollo keys `Cell` on it, so anything that spells it differently mints a
-// second entity for the same cell. `database` leads and is not the proposal: a
-// guest run is served through one database and reports another proposal.
-export function cellId({ database, proposal, run, name }: CellIdParts): string {
-  return `${database}:${proposal}:${run}:${name}`
 }
 
 // One cell's wire object, shared by the query and subscription mocks so the
@@ -109,11 +101,130 @@ export function shapeTableData(
   }
 }
 
-type CellIdParts = {
+function toBase64(bytes: ArrayBuffer) {
+  let text = ''
+  for (const byte of new Uint8Array(bytes)) {
+    text += String.fromCharCode(byte)
+  }
+
+  return btoa(text)
+}
+
+// The examples save a NaN as null, as the old JSON answer did
+export function encodeFloat32(values: (number | null)[]) {
+  return toBase64(Float32Array.from(values, (value) => value ?? NaN).buffer)
+}
+
+export function encodeFloat64(values: (number | null)[]) {
+  return toBase64(Float64Array.from(values, (value) => value ?? NaN).buffer)
+}
+
+type ShapePreviewOptions = {
+  full: boolean
+  computedAt?: number | null
+}
+
+// An example stores its preview in the old `extracted_data` format. This
+// converts it to `Cell.preview`, the type round's fields alone unless `full`.
+export function shapePreview(
+  preview: ExamplePreview,
+  { full, computedAt = null }: ShapePreviewOptions
+) {
+  if (preview.dtype === 'none') {
+    return {
+      __typename: 'PreviewUnavailable',
+      reason: 'unsupported',
+      detail: null,
+    }
+  }
+
+  const rows = Array.isArray(preview.data) ? (preview.data as unknown[]) : null
+  const isArray = preview.dtype === 'array1d' || preview.dtype === 'array2d'
+  const type = {
+    __typename: 'PreviewData',
+    dtype: preview.dtype,
+    name: preview.name,
+    dims: preview.dtype === 'image' ? ['y', 'x'] : (preview.dims ?? []),
+    shape: arrayShape(preview, rows),
+  }
+  if (!full) {
+    return type
+  }
+
+  const coords = Object.fromEntries(
+    Object.entries(preview.coords ?? {}).map(([dim, values]) => [
+      dim,
+      values.every((value) => typeof value === 'number')
+        ? encodeFloat64(values as number[])
+        : values,
+    ])
+  )
+
+  const encode = preview.dtype === 'array1d' ? encodeFloat64 : encodeFloat32
+
+  return {
+    ...type,
+    coords: isArray ? coords : null,
+    attrs: preview.attrs ?? {},
+    data: isArray
+      ? encode((rows ?? []).flat() as (number | null)[])
+      : preview.data,
+    computed_at: computedAt,
+  }
+}
+
+function arrayShape(preview: ExamplePreview, rows: unknown[] | null): number[] {
+  switch (preview.dtype) {
+    case 'image':
+      return preview.attrs?.shape ?? []
+    case 'array2d':
+      return rows ? [rows.length, (rows[0] as unknown[]).length] : []
+    case 'array1d':
+      return rows ? [rows.length] : []
+    default:
+      return []
+  }
+}
+
+export type ExamplePreview = {
+  dtype: string
+  name: string
+  data: unknown
+  dims?: string[]
+  coords?: Record<string, (number | string)[]>
+  attrs?: { shape?: number[]; [attr: string]: unknown }
+}
+
+type ShapePreviewRunOptions = {
   database: string
   proposal: string
   run: number
-  name: string
+  variable: string
+  // The fields the round selects past the cell's id and name
+  cell: Record<string, unknown>
+}
+
+export function shapePreviewRun({
+  database,
+  proposal,
+  run,
+  variable,
+  cell,
+}: ShapePreviewRunOptions) {
+  return {
+    __typename: 'DamnitRun',
+    database,
+    proposal,
+    run,
+    cells: [
+      {
+        __typename: 'Cell',
+        id: cellId({ database, proposal, run, name: variable }),
+        name: variable,
+        ...cell,
+      },
+    ],
+  }
 }
 
 type ShapeCellOptions = {

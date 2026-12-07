@@ -689,8 +689,8 @@ async def test_run_updates_unauthorized(graphql_schema_no_auth, current_timestam
 
 
 @pytest.mark.asyncio
-async def test_run_updates_forbidden(graphql_schema_authenticated_non_member):
-    gen = await graphql_schema_authenticated_non_member.subscribe(
+async def test_run_updates_forbidden(graphql_schema_authenticated_non_viewer):
+    gen = await graphql_schema_authenticated_non_viewer.subscribe(
         f"""
         subscription {{
           run_updates(database: {{ proposal: "{PROPOSAL}" }}, since: 0) {{

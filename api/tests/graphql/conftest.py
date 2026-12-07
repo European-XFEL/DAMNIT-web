@@ -25,23 +25,23 @@ def mocked_database_mtime(mocker):
     )
 
 
-def _patch_permissions(mocker, *, authenticated: bool, member: bool) -> None:
+def _patch_permissions(mocker, *, authenticated: bool, viewer: bool) -> None:
     mocker.patch(
         "damnit_api.auth.permissions.IsAuthenticated.has_permission",
         new_callable=mocker.AsyncMock,
         return_value=authenticated,
     )
     mocker.patch(
-        "damnit_api.auth.permissions.IsProposalMember.has_permission",
+        "damnit_api.auth.permissions.IsProposalViewer.has_permission",
         new_callable=mocker.AsyncMock,
-        return_value=member,
+        return_value=viewer,
     )
 
 
 @pytest.fixture
 def bypass_proposal_permission(mocker):
     """Bypass all proposal permission checks so tests focus on resolver logic."""
-    _patch_permissions(mocker, authenticated=True, member=True)
+    _patch_permissions(mocker, authenticated=True, viewer=True)
 
 
 # `fetch_metadata` folds tags into variables and variables into tags by
@@ -118,7 +118,7 @@ def graphql_schema(
 
 
 @pytest.fixture
-def graphql_schema_authenticated_non_member(mocker, graphql_schema_no_auth):
-    """Schema where the user is authenticated but not a proposal member."""
-    _patch_permissions(mocker, authenticated=True, member=False)
+def graphql_schema_authenticated_non_viewer(mocker, graphql_schema_no_auth):
+    """Schema where the user is authenticated but may not view the proposal."""
+    _patch_permissions(mocker, authenticated=True, viewer=False)
     return graphql_schema_no_auth

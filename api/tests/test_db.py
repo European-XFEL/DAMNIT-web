@@ -17,7 +17,6 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.pool import NullPool
 
-from damnit_api import utils
 from damnit_api.runs.sqlite import (
     DAMNIT_PATH,
     DatabaseSessionManager,
@@ -25,6 +24,7 @@ from damnit_api.runs.sqlite import (
     get_connection,
     get_session,
 )
+from damnit_api.shared.settings import settings
 
 # -----------------------------------------------------------------------------
 # Fixtures
@@ -160,7 +160,7 @@ def test_reads_on_two_databases_overlap(tmp_path):
 
 def test_reads_through_1234_and_001234_run_one_after_the_other(tmp_path, monkeypatch):
     _make_damnit_db(tmp_path / "MID" / "202401" / "p001234")
-    monkeypatch.setattr(utils, "DATA_ROOT_DIR", str(tmp_path))
+    monkeypatch.setattr(settings, "data_root", tmp_path)
 
     steps = asyncio.run(_read_at_once(get_session("1234"), get_session("001234")))
 

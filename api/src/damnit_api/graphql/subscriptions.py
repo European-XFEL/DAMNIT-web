@@ -5,7 +5,7 @@ import strawberry
 from async_lru import alru_cache
 
 from .. import get_logger
-from ..auth.permissions import PROPOSAL_PERMISSIONS
+from ..auth.permissions import PROPOSAL_VIEW_PERMISSIONS
 from ..runs.sqlite import async_latest_rows, async_max, async_table, get_database_mtime
 from ..runs.types import DamnitRun, TableMeta, Timestamp
 from .metadata import fetch_metadata, read_metadata
@@ -132,7 +132,7 @@ def filter_for_client(snapshot, since, metadata=None):
 
 @strawberry.type
 class Subscription:
-    @strawberry.subscription(permission_classes=PROPOSAL_PERMISSIONS)
+    @strawberry.subscription(permission_classes=PROPOSAL_VIEW_PERMISSIONS)
     async def run_updates(
         self,
         database: DatabaseInput,
