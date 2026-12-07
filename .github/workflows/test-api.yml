@@ -5,12 +5,14 @@ on:
     branches: [main]
     paths:
       - "api/**"
+      - "libs/**"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/test-api.yml"
   pull_request:
     paths:
       - "api/**"
+      - "libs/**"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/test-api.yml"
@@ -46,10 +48,27 @@ jobs:
         run: uv sync --locked --group test --group lint
 
       - name: Ruff check
-        run: uv run --no-sync ruff check .
+        run: uv run --no-sync ruff check . ../libs
 
       - name: Ruff format check
-        run: uv run --no-sync ruff format --check .
+        run: uv run --no-sync ruff format --check . ../libs
+
+      # Each library alone, so an import of the API or a missing dependency fails
+      - name: Libraries in isolation
+        working-directory: .
+        run: |
+          for lib in libs/*/; do
+            name=$(basename "$lib")
+            uv run --isolated --package "damnit-web-$name" python -c "
+          import importlib, pkgutil, sys
+          package = importlib.import_module(sys.argv[1])
+          for module in pkgutil.walk_packages(package.__path__, package.__name__ + '.'):
+              importlib.import_module(module.name)
+          " "damnit_web_$name"
+            if [ -d "$lib/tests" ]; then
+              uv run --isolated --package "damnit-web-$name" --group test pytest "$lib"
+            fi
+          done
 
       - name: Pytest
         run: uv run --no-sync pytest
