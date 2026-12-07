@@ -61,6 +61,27 @@ function mergeSummary(
   return heldBackBlank ? existing : mergeObjects(existing, incoming)
 }
 
+// A failed read never reaches the cache, so a stored preview is always an
+// answer. One of another type, such as a variable now too large, replaces it.
+function mergePreview(
+  existing: StoreObject | undefined,
+  incoming: StoreObject,
+  { mergeObjects }: FieldFunctionOptions
+): StoreObject {
+  if (
+    existing === undefined ||
+    existing.__typename !== incoming.__typename ||
+    existing.dtype !== incoming.dtype
+  ) {
+    return incoming
+  }
+
+  // A header's shape and dims are the stored array's, not the downsampled data's
+  const headerOverData = 'data' in existing && !('data' in incoming)
+
+  return headerOverData ? existing : mergeObjects(existing, incoming)
+}
+
 export const typePolicies: TypePolicies = {
   DamnitRun: {
     keyFields: ['database', 'proposal', 'run'],
@@ -76,6 +97,13 @@ export const typePolicies: TypePolicies = {
   },
   Cell: {
     keyFields: ['id'],
+    fields: {
+      // A preview has no id, so the meta round's answer and the data round's
+      // would replace each other. Both describe one value, so they merge.
+      preview: {
+        merge: mergePreview,
+      },
+    },
   },
   CellSummary: {
     // The value guard lives here rather than on `Cell` because a merge function
@@ -99,6 +127,14 @@ export const typePolicies: TypePolicies = {
       runs: {
         keyArgs: ['database'],
         merge: mergeRefsByIdentity,
+      },
+      // A preview plot's own cells by id, so its watch reads one cell per run
+      // rather than every cell the table holds. A cell not cached drops out.
+      cachedCells: {
+        read: (_, { args, toReference }) =>
+          (args?.ids as string[]).map((id) =>
+            toReference({ __typename: 'Cell', id })
+          ),
       },
     },
   },
