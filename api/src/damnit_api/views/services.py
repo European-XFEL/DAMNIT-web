@@ -1,16 +1,24 @@
 """The shared default view of each proposal and kind, in `views.sqlite`."""
 
+import asyncio
 import json
 import secrets
 import string
+from collections.abc import AsyncGenerator
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from .. import get_logger
+from ..shared.errors import InvalidInputError
 from ..users.services import record_user
-from .models import Editor, View
+from .models import Change, Editor, View
 from .table.models import LAYOUT_VERSION
 
+logger = get_logger()
+
+POLL_INTERVAL = 1  # s
+CHANGES_PAGE_SIZE = 100
 _DEFAULT_VIEW_NAME = "All runs"
 _VIEW_ID_LENGTH = 8
 # Crockford's base32 in lowercase, so an address read aloud or copied by hand
@@ -210,3 +218,81 @@ async def _write_change(
     )
 
     return result.scalar_one()
+
+
+async def read_changes_after(
+    engine: AsyncEngine, proposal: int, kind: str, after: int
+) -> list[Change]:
+    """The oldest CHANGES_PAGE_SIZE changes to the default view newer than `after`."""
+    async with engine.connect() as connection:
+        result = await connection.execute(
+            text("""
+                SELECT change.id, change.patch, change.before, change.tab_id
+                FROM view_change AS change
+                JOIN view ON view.id = change.view_id
+                WHERE view.proposal_number = :proposal AND view.kind = :kind
+                  AND view.is_default AND change.id > :after
+                ORDER BY change.id
+                LIMIT :limit
+            """),
+            {
+                "proposal": proposal,
+                "kind": kind,
+                "after": after,
+                "limit": CHANGES_PAGE_SIZE,
+            },
+        )
+        rows = result.all()
+
+    return [
+        Change(
+            id=id_, patch=json.loads(patch), before=json.loads(before), tab_id=tab_id
+        )
+        for id_, patch, before, tab_id in rows
+    ]
+
+
+async def watch_default_view_changes(
+    engine: AsyncEngine, proposal: int, kind: str, after: int
+) -> AsyncGenerator[list[Change]]:
+    """Each batch of newer changes to the default view, polled every POLL_INTERVAL.
+
+    Raises:
+        InvalidInputError: `after` is past the view's newest change, so the tab
+            reads the view again. A `views.sqlite` made anew shows here only
+            while it holds fewer changes than the tab has seen.
+    """
+    newest = (await read_default_view(engine, proposal, kind)).last_change_id
+    if after > newest:
+        msg = f"Change {after} is past the view's newest change, {newest}"
+        raise InvalidInputError(msg)
+
+    failing = False
+    changes = []
+
+    while True:
+        # A full page leaves more changes waiting, so the next page goes at once.
+        if len(changes) < CHANGES_PAGE_SIZE:
+            await asyncio.sleep(POLL_INTERVAL)
+
+        try:
+            changes = await read_changes_after(engine, proposal, kind, after)
+        # Any error, as run_updates does: a subscription that ends here makes
+        # the tab read the whole view again and show Layout not loaded.
+        except Exception as exc:
+            changes = []
+            if not failing:
+                await logger.awarning(
+                    "Default view changes poll failed, retrying",
+                    proposal=proposal,
+                    kind=kind,
+                    error=repr(exc),
+                    exc_info=True,
+                )
+            failing = True
+            continue
+
+        failing = False
+        if changes:
+            after = changes[-1].id
+            yield changes
