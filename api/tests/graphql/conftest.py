@@ -25,7 +25,10 @@ def mocked_database_mtime(mocker):
     )
 
 
-def _patch_permissions(mocker, *, authenticated: bool, viewer: bool) -> None:
+def _patch_permissions(
+    mocker, *, authenticated: bool, viewer: bool, writer: bool | None = None
+) -> None:
+    """`writer` follows `viewer` unless given, so a test can let a user view only."""
     mocker.patch(
         "damnit_api.auth.permissions.IsAuthenticated.has_permission",
         new_callable=mocker.AsyncMock,
@@ -35,6 +38,12 @@ def _patch_permissions(mocker, *, authenticated: bool, viewer: bool) -> None:
         "damnit_api.auth.permissions.IsProposalViewer.has_permission",
         new_callable=mocker.AsyncMock,
         return_value=viewer,
+    )
+    # Without its own patch, `IsProposalWriter` inherits the viewer's and cannot differ
+    mocker.patch(
+        "damnit_api.auth.permissions.IsProposalWriter.has_permission",
+        new_callable=mocker.AsyncMock,
+        return_value=viewer if writer is None else writer,
     )
 
 

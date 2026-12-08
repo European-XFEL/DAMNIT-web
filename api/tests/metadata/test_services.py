@@ -4,16 +4,23 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
+import pytest_asyncio
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from damnit_api._mymdc.clients import MyMdCClientMock
 from damnit_api._mymdc.models import Proposal, User, UserProposals
 from damnit_api.auth.models import DEV_USER
 from damnit_api.auth.models import User as WebUser
+from damnit_api.databases import proposals
 from damnit_api.metadata.services import (
     _fetch_proposal_meta,
+    _get_proposal_meta_many,
+    _proposal_folder,
     _search_damnit_dir,
     check_user_may_write,
     is_proposal_writer,
+    upsert_proposal_meta,
 )
 from damnit_api.shared.errors import ForbiddenError
 from damnit_api.shared.settings import settings
@@ -101,6 +108,17 @@ class GpfsMyMdCClientMock(MyMdCClientMock):
         }
 
 
+@pytest_asyncio.fixture
+async def engine(tmp_path):
+    """An async engine on a new, migrated `proposals.sqlite`."""
+    path = tmp_path / "proposals.sqlite"
+    await proposals.migrate(path)
+
+    engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
+    yield engine
+    await engine.dispose()
+
+
 @pytest.mark.asyncio
 async def test_only_amore_counts_as_the_damnit_folder(tmp_path):
     amore = tmp_path / "usr/Shared/amore"
@@ -112,6 +130,71 @@ async def test_only_amore_counts_as_the_damnit_folder(tmp_path):
     # amore exists too
     amore.mkdir()
     assert await _search_damnit_dir(tmp_path) == (amore, [amore])
+
+
+@pytest.mark.asyncio
+async def test_the_details_say_when_the_embargo_ends_and_if_the_data_is_open(
+    recorded_mymdc,
+):
+    meta = await _fetch_proposal_meta(recorded_mymdc, 900001)
+
+    assert str(meta.embargo_ends_at) == "2020-07-11 14:23:52+02:00"
+    assert meta.open_data is True
+    assert meta.details_read_at is not None
+    assert meta.details_read_at > datetime.now(tz=UTC) - timedelta(minutes=1)
+
+
+def test_a_proposal_mymdc_gives_an_empty_path_for_fails_with_a_value_error():
+    with pytest.raises(ValueError, match="no path for proposal 900001"):
+        _proposal_folder(900001, "")
+
+
+@pytest.mark.asyncio
+async def test_a_row_another_process_stored_first_is_updated_not_inserted_twice(
+    recorded_mymdc, engine
+):
+    details = await _fetch_proposal_meta(recorded_mymdc, 900001)
+    async with engine.begin() as connection:
+        await connection.exec_driver_sql(
+            "INSERT INTO proposalmeta (id, number, cycle, instrument, path, title,"
+            " principal_investigator, proposal_read_only, open_data)"
+            " VALUES (?, 900001, '201730', 'FXE', '', 'Stale', 'X', 0, 0)",
+            (details.id,),
+        )
+
+    async with AsyncSession(engine) as session:
+        await upsert_proposal_meta(session, details)
+        await session.commit()
+
+    async with engine.connect() as connection:
+        result = await connection.exec_driver_sql(
+            "SELECT number, title, open_data, updated_at IS NOT NULL FROM proposalmeta"
+        )
+        rows = result.fetchall()
+    assert rows == [(900001, details.title, 1, 1)]
+
+
+@pytest.mark.asyncio
+async def test_start_after_with_a_zone_keeps_the_proposals_that_start_later(
+    recorded_mymdc, engine
+):
+    async def numbers_after(start_after):
+        async with AsyncSession(engine, expire_on_commit=False) as session:
+            rows = await _get_proposal_meta_many(
+                recorded_mymdc,
+                [900001],
+                session,
+                only_with_damnit=False,
+                start_after=start_after,
+            )
+        return [row.number for row in rows]
+
+    # 900001 starts on 2017-07-04 at 14:23:52 in Hamburg, 12:23:52 UTC
+    # First read, from MyMdC
+    assert await numbers_after(datetime(2017, 7, 4, 12, tzinfo=UTC)) == [900001]
+
+    # Second read, from the stored row
+    assert await numbers_after(datetime(2017, 7, 4, 12, 30, tzinfo=UTC)) == []
 
 
 @pytest.mark.asyncio
@@ -216,7 +299,7 @@ async def test_outsider_check_requests_only_the_team_ids_without_login(mymdc):
 async def test_user_without_access_is_refused_before_any_mymdc_read(mymdc, user):
     user._accessible_proposals = []
 
-    with pytest.raises(ForbiddenError, match="not authorised for proposal 1234"):
+    with pytest.raises(ForbiddenError, match="not authorized for proposal 1234"):
         await check_user_may_write(mymdc, PROPOSAL, user)
 
     mymdc.fetch_user_proposals.assert_not_awaited()
