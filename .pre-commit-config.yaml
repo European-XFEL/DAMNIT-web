@@ -12,7 +12,7 @@ repos:
           - id: check-toml
           - id: check-yaml
           # Patch files carry significant whitespace: a blank context line is a
-          # single space, and normalising it stops pnpm applying the patch.
+          # single space, and normalizing it stops pnpm applying the patch.
           - id: end-of-file-fixer
             stages: [pre-commit]
             exclude: ^frontend/(apps/demo/public/|patches/)
