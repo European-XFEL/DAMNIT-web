@@ -32,11 +32,12 @@ class Mutation:
     ) -> SaveResult:
         """Save a run's comment, unless it changed from `previous` meanwhile."""
         await _check_editable(info, database.proposal)
+        run_id = run.key()
         conflict = await save_comment(
-            database.proposal, _run_id(run), text, previous=previous
+            database.proposal, run_id, text, previous=previous
         )
         if conflict is None:
-            await _log_saved(info, run, "comment")
+            await _log_saved(info, run_id, "comment")
 
         return _result(conflict)
 
@@ -55,11 +56,12 @@ class Mutation:
         An empty or null `text` clears the value.
         """
         await _check_editable(info, database.proposal)
+        run_id = run.key()
         conflict = await save_variable(
-            database.proposal, _run_id(run), name, text, previous=previous
+            database.proposal, run_id, name, text, previous=previous
         )
         if conflict is None:
-            await _log_saved(info, run, name)
+            await _log_saved(info, run_id, name)
 
         return _result(conflict)
 
@@ -71,18 +73,13 @@ async def _check_editable(info, proposal):
         raise ForbiddenError(msg)
 
 
-def _run_id(run):
-    # DAMNIT's tables declare no column types, so a proposal sent as text would
-    # match none of the integers stored in them.
-    return (int(run.proposal), run.run)
-
-
-async def _log_saved(info, run, name):
+async def _log_saved(info, run_id, name):
     # DAMNIT stores no author, and the web saves every value as one account.
+    proposal, run = run_id
     await logger.ainfo(
         "Saved run value",
-        proposal=int(run.proposal),
-        run=run.run,
+        proposal=proposal,
+        run=run,
         name=name,
         user=info.context.oauth_user.preferred_username,
     )
