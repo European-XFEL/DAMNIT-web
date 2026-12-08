@@ -13,6 +13,7 @@ from damnit_web.core.paths import DAMNIT_PATH
 from damnit_web.core.types import ProposalNumber, proposal_number
 from damnit_web.databases.proposals.models import (
     ProposalMeta,
+    ProposalMetaBase,
     ProposalReadFailure,
     utc_now,
 )
@@ -232,6 +233,17 @@ async def _load_failures(session: AsyncSession) -> dict[ProposalNumber, FailedRe
     }
 
 
+async def _check_read_only(proposal_folder: Path) -> bool:
+    """Whether nobody may write to the proposal's folder. False when it cannot be
+    checked."""
+    try:
+        mode = (await APath(proposal_folder).stat()).st_mode
+    except OSError:
+        return False
+
+    return mode & 0o222 == 0
+
+
 async def _is_gone(row: ProposalMeta) -> bool:
     """Whether the proposal's DAMNIT folder surely does not exist.
 
@@ -255,30 +267,44 @@ async def _read_details(
     folder: Path,
 ) -> None:
     try:
-        details = await fetch_proposal_meta(mymdc, number, root)
-    except _READ_ERRORS as error:
-        await logger.awarning(
-            "Could not read a proposal's details, so a later pass tries again after"
-            " a wait",
-            proposal=number,
-            error=repr(error),
-        )
-        await _record_failed_read(session, number)
-        return
-    except Exception:
-        # A bug in one proposal's read must not stop every other proposal's.
-        await logger.aexception(
-            "An unexpected error stopped a proposal's read, so a later pass tries"
-            " again after a wait",
-            proposal=number,
-        )
-        await _record_failed_read(session, number)
-        return
+        try:
+            details = await fetch_proposal_meta(mymdc, number, root)
+        except _READ_ERRORS as error:
+            await logger.awarning(
+                "Could not read a proposal's details, so a later pass tries again"
+                " after a wait",
+                proposal=number,
+                error=repr(error),
+            )
+            await _record_failed_read(session, number)
+            return
 
-    details.damnit_path = str(folder)
-    await upsert_proposal_meta(session, details)
+        await _store_details(session, details, folder)
+    except OperationalError:
+        # Such as a locked database, which stops the whole pass
+        raise
+    except Exception:
+        # A bug in one proposal's read or write must not stop every other proposal's.
+        await logger.aexception(
+            "An unexpected error stopped a proposal's read or write, so a later pass"
+            " tries again after a wait",
+            proposal=number,
+        )
+        await _record_failed_read(session, number)
+
+
+async def _store_details(
+    session: AsyncSession, details: ProposalMetaBase, folder: Path
+) -> None:
+    # The folder search found the folder, so the read checks none under it again.
+    stored = details.model_copy()
+    stored.damnit_path = str(folder)
+    stored.damnit_paths_searched = [str(folder)]
+    stored.damnit_path_last_check = utc_now()
+    stored.proposal_read_only = await _check_read_only(Path(details.path))
+    await upsert_proposal_meta(session, stored)
     await session.execute(
-        delete(ProposalReadFailure).where(ProposalReadFailure.number == number)
+        delete(ProposalReadFailure).where(ProposalReadFailure.number == details.number)
     )
     await session.commit()
 
