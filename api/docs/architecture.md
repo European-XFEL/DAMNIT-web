@@ -18,7 +18,7 @@ For more information, see [ADR-000](adr/000-vertical-slice-architecture.md).
 
 | Package                           | Capability                              | What belongs there                                                                                                        | Status  | Today                                                                     |
 | --------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------- |
-| `runs/`                           | Run/variable data - the core domain     | Domain models, repository interface + implementations, serialisation, preview extraction, its GraphQL types and resolvers | Planned | `db.py` + `data.py`; resolvers in `graphql/queries.py`/`subscriptions.py` |
+| `runs/`                           | Run/variable data - the core domain     | Domain models, repository interface + implementations, serialization, preview extraction, its GraphQL types and resolvers | Planned | `db.py` + `data.py`; resolvers in `graphql/queries.py`/`subscriptions.py` |
 | `proposals/`                      | Proposal metadata and lookup            | Proposal models, MyMdC-backed metadata services, path locator                                                             | Planned | `metadata/`                                                               |
 | `auth/`                           | Authentication and authorization        | OAuth flow, sessions, token store, `User`, permission classes, the access policy                                          | Partial | Policy still in `metadata/services.py`                                    |
 | `contextfile/`                    | Context-file viewing                    | File reading, watching, its routes                                                                                        | Done    | As-is                                                                     |
@@ -58,8 +58,8 @@ The key rules are:
 2. **Composition root is the top:** it may import everything, but nothing is allowed to import it.
   - If importing a slice from the composition root forces a function-body import to avoid cycles, the type probably belongs in `core/`.
 3. **Composition root reads settings:** everything else receives configuration as parameters.
-4. **Authorisation applied at the edge:** routes and resolvers use dependencies and permission classes.
-  - This means that services should not apply authorisation rules themselves.
+4. **Authorization applied at the edge:** routes and resolvers use dependencies and permission classes.
+  - This means that services should not apply authorization rules themselves.
 5. **No `if settings.is_local:` outside the composition root:** Local mode is selected by composition, not conditionals throughout the codebase.
 
 Note that these are currently only enforced by convention/review. Import linter/archetecture check tool is planned to be added.
