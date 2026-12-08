@@ -3,38 +3,39 @@ name: damnit-web-prod
 services:
   site:
     build:
-      dockerfile: ./apps/site/Dockerfile
+      dockerfile: ./apps/Dockerfile
       target: build
       args:
-        APP_URL: ${PUBLIC_URL?}${APP_BASE_PATH?}
-        DEMO_URL: ${PUBLIC_URL?}${DEMO_BASE_PATH?}
-        UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID}
-        UMAMI_HOST_URL: ${UMAMI_HOST_URL}
-        UMAMI_ENABLED: true
+        APP_DIR: apps/site
+        VITE_APP_URL: ${PUBLIC_URL?}${APP_BASE_PATH?}
+        VITE_DEMO_URL: ${PUBLIC_URL?}${DEMO_BASE_PATH?}
+        VITE_UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID}
+        VITE_UMAMI_HOST_URL: ${UMAMI_HOST_URL}
+        VITE_UMAMI_ENABLED: true
     image: damnit-web-site:latest
 
   demo:
     build:
-      dockerfile: ./apps/demo/Dockerfile
+      dockerfile: ./apps/Dockerfile
       target: build
       args:
-        SITE_URL: ${PUBLIC_URL?}
-        BASE_PATH: ${DEMO_BASE_PATH?}
-        UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID}
-        UMAMI_HOST_URL: ${UMAMI_HOST_URL}
-        UMAMI_ENABLED: true
+        APP_DIR: apps/demo
+        VITE_BASE_URL: ${DEMO_BASE_PATH?}
+        VITE_UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID}
+        VITE_UMAMI_HOST_URL: ${UMAMI_HOST_URL}
+        VITE_UMAMI_ENABLED: true
     image: damnit-web-demo:latest
 
   app:
     build:
-      dockerfile: ./apps/app/Dockerfile
+      dockerfile: ./apps/Dockerfile
       target: build
       args:
-        SITE_URL: ${PUBLIC_URL?}
-        BASE_PATH: ${APP_BASE_PATH?}
-        UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID}
-        UMAMI_HOST_URL: ${UMAMI_HOST_URL}
-        UMAMI_ENABLED: true
+        APP_DIR: apps/app
+        VITE_BASE_URL: ${APP_BASE_PATH?}
+        VITE_UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID}
+        VITE_UMAMI_HOST_URL: ${UMAMI_HOST_URL}
+        VITE_UMAMI_ENABLED: true
     image: damnit-web-app:latest
 
   frontend:

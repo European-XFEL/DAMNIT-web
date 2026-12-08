@@ -1,13 +1,9 @@
 # -------------------------------------------------
-# Globals
-# -------------------------------------------------
-ARG APP_DIR=apps/app
-
-# -------------------------------------------------
 # Base: Node + pnpm + dependencies
 # -------------------------------------------------
 FROM node:24-alpine AS base
 ARG APP_DIR
+RUN test -n "$APP_DIR" || { echo "Set APP_DIR to apps/app, apps/demo or apps/site" >&2; exit 1; }
 
 RUN corepack enable
 WORKDIR /usr/src/app
@@ -31,20 +27,14 @@ RUN pnpm install --recursive --frozen-lockfile
 FROM base AS build
 ARG APP_DIR
 
-ARG SITE_URL
-ENV VITE_SITE_URL=${SITE_URL}
-
-ARG BASE_PATH
-ENV VITE_BASE_URL=${BASE_PATH}
-
-ARG UMAMI_ENABLED=false
-ENV VITE_UMAMI_ENABLED=${UMAMI_ENABLED}
-
-ARG UMAMI_WEBSITE_ID
-ENV VITE_UMAMI_WEBSITE_ID=${UMAMI_WEBSITE_ID}
-
-ARG UMAMI_HOST_URL
-ENV VITE_UMAMI_HOST_URL=${UMAMI_HOST_URL}
+# An argument with no default stays unset when compose does not pass it, so
+# each app builds with only its own variables.
+ARG VITE_BASE_URL
+ARG VITE_APP_URL
+ARG VITE_DEMO_URL
+ARG VITE_UMAMI_ENABLED=false
+ARG VITE_UMAMI_WEBSITE_ID
+ARG VITE_UMAMI_HOST_URL
 
 # Copy the rest of the codebase
 COPY . .
@@ -61,11 +51,11 @@ ARG APP_DIR
 ARG PREVIEW_PORT=4173
 ENV PREVIEW_PORT=${PREVIEW_PORT}
 
-ARG BASE_PATH
-ENV VITE_BASE_URL=${BASE_PATH}
+ARG VITE_BASE_URL
+ENV VITE_BASE_URL=${VITE_BASE_URL}
 
-ARG API_URL
-ENV VITE_API=${API_URL}
+ARG VITE_API
+ENV VITE_API=${VITE_API}
 
 # Copy the rest of the codebase
 COPY . .
