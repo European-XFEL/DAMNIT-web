@@ -6,11 +6,16 @@ import { Provider } from 'react-redux'
 import { render } from 'vitest-browser-react'
 import { beforeEach, expect, test, vi } from 'vitest'
 
+import { cellId, shapePreviewRun } from '@damnit-frontend/shared/mocks'
 import { resetProposal } from '#src/app/store/actions'
 import { useAppDispatch } from '#src/app/store/hooks'
 import { setupStore, type AppStore } from '#src/app/store/store'
 import { setProposalPending } from '#src/data/metadata/metadata.slice'
 import { LIGHTWEIGHT_TABLE_DATA_QUERY } from '#src/data/table/table-data.queries'
+import {
+  PREVIEW_CELL_TIME,
+  writePreviewCells,
+} from '#src/features/plots/preview-plot.graphql'
 import { cache } from '#src/graphql/apollo'
 import { serverCell } from '#tests/support/cells'
 
@@ -175,6 +180,38 @@ test('leaving a proposal drops its cached runs', async () => {
     expect(cacheEntriesFor('A')).toHaveLength(0)
     expect(cacheEntriesFor('B')).not.toHaveLength(0)
   })
+})
+
+test("leaving a proposal drops a plot's previews, whose run the table never loaded", async () => {
+  const network = createNetwork()
+  const store = setupStore()
+  const client = new ApolloClient({ cache, link: network.link })
+  const screen = await render(tree(store, client, 'A'))
+
+  // A plot fetches run 7, which is in no page of the table
+  writePreviewCells(cache, {
+    fragment: PREVIEW_CELL_TIME,
+    data: {
+      runs: [
+        shapePreviewRun({
+          database: 'A',
+          proposal: 'A',
+          run: 7,
+          variable: 'energy',
+          cell: { computed_at: 1000 },
+        }),
+      ],
+    },
+  })
+  const previewCell = cache.identify({
+    __typename: 'Cell',
+    id: cellId({ database: 'A', proposal: 'A', run: 7, name: 'energy' }),
+  })
+  expect(cacheEntriesFor('A')).toContain(previewCell)
+
+  await screen.rerender(tree(store, client, 'B'))
+
+  await vi.waitFor(() => expect(cacheEntriesFor('A')).toHaveLength(0))
 })
 
 test('leaving a proposal does not refetch the one just left', async () => {
