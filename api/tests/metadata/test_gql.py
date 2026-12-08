@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 import strawberry
-from damnit_web_mymdc.models import Proposal, UserProposals
+from damnit_web.mymdc.models import Proposal, UserProposals
 from strawberry.schema.config import StrawberryConfig
 
 from damnit_api.metadata.gql import Query

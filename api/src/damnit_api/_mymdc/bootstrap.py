@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from damnit_web_mymdc.clients import create_client
+from damnit_web.mymdc.clients import create_client
 
 from .. import get_logger
 

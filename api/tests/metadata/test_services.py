@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 import pytest_asyncio
-from damnit_web_mymdc.clients import MyMdCClientMock
-from damnit_web_mymdc.models import Proposal, User, UserProposals
+from damnit_web.mymdc.clients import MyMdCClientMock
+from damnit_web.mymdc.models import Proposal, User, UserProposals
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 

@@ -1,6 +1,6 @@
 # Notes
 
-::: damnit_web_mymdc.vendor
+::: damnit_web.mymdc.vendor
     options:
       heading: "Vendored MyMdC Model Generation"
       toc_label: "Vendored MyMdC Model Generation"
@@ -15,6 +15,6 @@
 
     ```sh
 
-    --8<-- "libs/mymdc/src/damnit_web_mymdc/vendor/generate.sh"
+    --8<-- "libs/mymdc/src/damnit_web/mymdc/vendor/generate.sh"
 
     ```

@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from damnit_web_mymdc import clients
+from damnit_web.mymdc import clients
 from fastapi import Depends
 
 from .. import _mymdc

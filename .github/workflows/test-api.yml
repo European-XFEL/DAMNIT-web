@@ -64,7 +64,7 @@ jobs:
           package = importlib.import_module(sys.argv[1])
           for module in pkgutil.walk_packages(package.__path__, package.__name__ + '.'):
               importlib.import_module(module.name)
-          " "damnit_web_$name"
+          " "damnit_web.$name"
             if [ -d "$lib/tests" ]; then
               uv run --isolated --package "damnit-web-$name" --group test pytest "$lib"
             fi
