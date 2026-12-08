@@ -11,7 +11,6 @@ from .repository import (
     order_by_active,
 )
 from .session import (
-    DAMNIT_PATH,
     DatabaseSessionManager,
     get_connection,
     get_damnit_path,
@@ -20,7 +19,6 @@ from .session import (
 )
 
 __all__ = [
-    "DAMNIT_PATH",
     "DEFAULT_PROPOSAL",
     "DatabaseSessionManager",
     "async_active_proposal",
