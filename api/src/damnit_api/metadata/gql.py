@@ -25,6 +25,30 @@ class ProposalMeta:
 @strawberry.type
 class Query:
     @strawberry.field(permission_classes=[IsAuthenticated])
+    async def read_only_for_user(
+        self, info: strawberry.Info[Context], proposal_number: int
+    ) -> bool | None:
+        """Whether the user may not write to the proposal, or null when MyMdC fails.
+
+        A query of its own, not a `ProposalMeta` field, so a proposal list never sends
+        two uncached MyMdC reads per proposal.
+        """
+        # The OAuth login needs no MyMdC read, unlike `get_user`
+        login = info.context.oauth_user.preferred_username
+        try:
+            writer = await services.is_proposal_writer(
+                info.context.mymdc, proposal_number, login
+            )
+        except Exception:
+            # Do not respond with upstream errors directly, as in the permission check
+            await logger.aexception(
+                "Could not check write access", proposal=proposal_number
+            )
+            return None
+
+        return not writer
+
+    @strawberry.field(permission_classes=[IsAuthenticated])
     async def proposal_metadata(
         self,
         info: strawberry.Info[Context],

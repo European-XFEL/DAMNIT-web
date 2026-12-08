@@ -4,10 +4,14 @@ import asyncio
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
+from zoneinfo import ZoneInfo
 
 import httpx
 from anyio import Path as APath
+from sqlalchemy import func
+from sqlalchemy.dialects.sqlite import insert
 from sqlmodel import col, select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from .. import get_logger
 from ..runs.sqlite import DAMNIT_PATH
@@ -22,6 +26,9 @@ if TYPE_CHECKING:
     from .._mymdc.clients import MyMdCClient
     from .._mymdc.models import Proposal
     from ..auth.dependencies import User
+
+
+MYMDC_ZONE = ZoneInfo("Europe/Berlin")
 
 
 def _local_proposal_meta(proposal_number: ProposalNumber) -> ProposalMeta:
@@ -49,16 +56,15 @@ async def _local_proposal_number() -> int | None:
     return await async_active_proposal(DEFAULT_PROPOSAL)
 
 
-async def _fetch_proposal_meta(
-    client: "MyMdCClient", proposal_number: ProposalNumber
-) -> ProposalMetaBase:
-    """Get proposal metadata by proposal number, using the provided MyMdC Client."""
-    proposal = await client.get_proposal_by_number(proposal_number)
-    cycle = await client.get_cycle_by_id(proposal.instrument_cycle_id)
+def _proposal_folder(proposal_number: ProposalNumber, def_proposal_path: str) -> Path:
+    """The proposal's folder on GPFS, from MyMdC's `def_proposal_path`."""
+    if not def_proposal_path:
+        msg = f"MyMdC has no path for proposal {proposal_number}"
+        raise ValueError(msg)
 
     # This **should** always be the raw path,
     # e.g. `/gpfs/exfel/exp/SCS/202131/p900212/raw`
-    path_raw = Path(proposal.def_proposal_path)
+    path_raw = Path(def_proposal_path)
 
     if path_raw.parts[-1] != "raw":
         # Unless it's not
@@ -73,7 +79,16 @@ async def _fetch_proposal_meta(
             # TODO: better exception
             raise ValueError(msg)
 
-    path = _under_data_root(path_raw.parent)
+    return _under_data_root(path_raw.parent)
+
+
+async def _fetch_proposal_meta(
+    client: "MyMdCClient", proposal_number: ProposalNumber
+) -> ProposalMetaBase:
+    """Get proposal metadata by proposal number, using the provided MyMdC Client."""
+    proposal = await client.get_proposal_by_number(proposal_number)
+    cycle = await client.get_cycle_by_id(proposal.instrument_cycle_id)
+    path = _proposal_folder(proposal_number, proposal.def_proposal_path)
 
     try:
         path_read_only = (await APath(path).stat()).st_mode & 0o222 == 0
@@ -90,7 +105,7 @@ async def _fetch_proposal_meta(
     await logger.adebug(
         "Damnit path info",
         damnit_path=damnit_path,
-        damnit_paths_searched=[str(path) for p in damnit_paths_searched],
+        damnit_paths_searched=[str(p) for p in damnit_paths_searched],
     )
 
     principal_investigator = None
@@ -105,6 +120,7 @@ async def _fetch_proposal_meta(
         if pi:
             principal_investigator = pi.name
 
+    now = datetime.now(tz=UTC)
     return ProposalMetaBase(
         id=proposal.id,
         number=proposal.number,
@@ -118,7 +134,12 @@ async def _fetch_proposal_meta(
         damnit_path=str(damnit_path) if damnit_path else None,
         damnit_paths_searched=[str(p) for p in damnit_paths_searched],
         proposal_read_only=path_read_only,
-        damnit_path_last_check=datetime.now(tz=UTC),
+        damnit_path_last_check=now,
+        embargo_ends_at=(
+            datetime.fromisoformat(proposal.release_at) if proposal.release_at else None
+        ),
+        open_data=bool(proposal.flg_public),
+        details_read_at=now,
     )
 
 
@@ -168,7 +189,7 @@ async def check_user_may_view(
             "Access refused", proposal=proposal_number, user=user.preferred_username
         )
         msg = (
-            f"User not authorised for proposal {proposal_number}, or proposal does not "
+            f"User not authorized for proposal {proposal_number}, or proposal does not "
             "exist."
         )
         raise ForbiddenError(msg)
@@ -306,10 +327,32 @@ async def _get_proposal_meta(
         return result
 
     fetched = await _fetch_proposal_meta(client, proposal_number)
-    result = ProposalMeta(**fetched.model_dump())
-    session.add(result)
+    result = await upsert_proposal_meta(session, fetched)
     await session.commit()
     return result
+
+
+async def upsert_proposal_meta(
+    session: AsyncSession, details: ProposalMetaBase
+) -> ProposalMeta:
+    """Store `details` as its proposal's row, over any row another process stored
+    since this one looked. The caller commits."""
+    values = details.model_dump(exclude={"semester"})
+    statement = (
+        insert(ProposalMeta)
+        .values(values)
+        .on_conflict_do_update(
+            index_elements=["id"],
+            # An upsert skips the column's onupdate.
+            set_={**values, "updated_at": func.now()},
+        )
+        .returning(ProposalMeta)
+    )
+    result = await session.exec(
+        statement, execution_options={"populate_existing": True}
+    )
+
+    return result.scalar_one()
 
 
 def _chunks(list_, n=10):
@@ -333,6 +376,9 @@ async def _get_proposal_meta_many(
         filters.append(lambda p: p.damnit_path is not None)
 
     if start_after:
+        if start_after.tzinfo:
+            # SQLite keeps start_date as MyMdC's local time, with no zone.
+            start_after = start_after.astimezone(MYMDC_ZONE).replace(tzinfo=None)
         filters.append(lambda p: p.start_date and p.start_date >= start_after)
 
     results = list((await session.exec(statement)).all())
@@ -346,14 +392,12 @@ async def _get_proposal_meta_many(
             *[_fetch_proposal_meta(client, number) for number in chunk],
             return_exceptions=True,
         )
-        new = [
-            ProposalMeta(**p.model_dump())
-            for p in new_fetched
-            if not isinstance(p, BaseException)
-        ]
-        session.add_all(new)
+        results.extend([
+            await upsert_proposal_meta(session, details)
+            for details in new_fetched
+            if not isinstance(details, BaseException)
+        ])
         await session.commit()
-        results.extend(new)
 
     return [p for p in results if all(f(p) for f in filters)]
 

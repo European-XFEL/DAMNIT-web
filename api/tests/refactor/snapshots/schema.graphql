@@ -106,6 +106,7 @@ type Query {
   runs(database: DatabaseInput!, page: Int! = 1, per_page: Int! = 10, ids: [RunIdInput!] = null): [DamnitRun!]!
   metadata(database: DatabaseInput!): TableMeta!
   extracted_data(database: DatabaseInput!, variable: String!, run: Int = null, id: RunIdInput = null): JSON
+  read_only_for_user(proposal_number: Int!): Boolean
   proposal_metadata(proposal_numbers: [Int!]!): [ProposalMeta!]
 }
 
