@@ -141,7 +141,7 @@ def scrub_response(response):
 
 
 async def record():
-    from damnit_web_mymdc.clients import MyMdCAuth, MyMdCClientAsync
+    from damnit_web.mymdc.clients import MyMdCAuth, MyMdCClientAsync
 
     auth = MyMdCAuth(
         client_id=os.environ["DW_API_MYMDC__CLIENT_ID"],

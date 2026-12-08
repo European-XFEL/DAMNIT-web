@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from damnit_web_core.types import ProposalCycle, ProposalNumber
+from damnit_web.core.types import ProposalCycle, ProposalNumber
 from pydantic import computed_field
 from sqlalchemy import Column
 from sqlalchemy.types import TypeDecorator

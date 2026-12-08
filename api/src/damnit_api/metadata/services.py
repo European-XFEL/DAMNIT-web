@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from anyio import Path as APath
-from damnit_web_core.types import ProposalNumber
+from damnit_web.core.types import ProposalNumber
 from damnit_web_databases.proposals.models import ProposalMeta, ProposalMetaBase
 from sqlalchemy import func
 from sqlalchemy.dialects.sqlite import insert
@@ -22,8 +22,8 @@ from ..shared.errors import ForbiddenError
 logger = get_logger()
 
 if TYPE_CHECKING:
-    from damnit_web_mymdc.clients import MyMdCClient
-    from damnit_web_mymdc.models import Proposal
+    from damnit_web.mymdc.clients import MyMdCClient
+    from damnit_web.mymdc.models import Proposal
 
     from .._db.dependencies import DBSession
     from ..auth.dependencies import User

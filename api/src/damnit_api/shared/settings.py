@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Annotated
 
-from damnit_web_mymdc.settings import MyMdCClientSettings, MyMdCMockSettings
+from damnit_web.mymdc.settings import MyMdCClientSettings, MyMdCMockSettings
 from pydantic import (
     BaseModel,
     DirectoryPath,

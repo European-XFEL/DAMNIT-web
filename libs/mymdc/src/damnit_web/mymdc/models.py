@@ -1,6 +1,6 @@
 """MyMdC models, re-exported from vendor models and the core types."""
 
-from damnit_web_core.types import ProposalNumber
+from damnit_web.core.types import ProposalNumber
 
 from .vendor import GetProposals, InstrumentCycles, Users, UsersProposal, UsersProposals
 

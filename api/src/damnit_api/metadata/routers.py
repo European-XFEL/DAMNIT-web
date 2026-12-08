@@ -1,6 +1,6 @@
 """Metadata routers."""
 
-from damnit_web_core.types import ProposalNumber
+from damnit_web.core.types import ProposalNumber
 from damnit_web_databases.proposals.models import ProposalMeta
 from fastapi import APIRouter
 

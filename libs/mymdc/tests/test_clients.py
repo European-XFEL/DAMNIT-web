@@ -4,7 +4,7 @@ from itertools import pairwise
 
 import httpx
 import pytest
-from damnit_web_mymdc.clients import MyMdCAuth, MyMdCClientAsync
+from damnit_web.mymdc.clients import MyMdCAuth, MyMdCClientAsync
 
 TOKEN_URL = "https://mymdc.test/oauth/token"  # noqa: S105  # a URL, not a secret
 

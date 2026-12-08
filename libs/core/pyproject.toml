@@ -9,3 +9,7 @@ dependencies = ["pydantic~=2.12"]
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+# A namespace package: no damnit_web/__init__.py, so the members share damnit_web
+[tool.hatch.build.targets.wheel]
+packages = ["src/damnit_web"]

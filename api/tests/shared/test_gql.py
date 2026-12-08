@@ -1,6 +1,6 @@
 import httpx
 import pytest
-from damnit_web_mymdc.clients import MyMdCClientMock
+from damnit_web.mymdc.clients import MyMdCClientMock
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
