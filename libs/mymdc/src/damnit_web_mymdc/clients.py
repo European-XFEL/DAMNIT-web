@@ -158,9 +158,9 @@ class MyMdCClientMock(MyMdCMockSettings, ports.MyMdCPort):
     """Mock MyMdC provider for testing and local development.
 
     Replays responses from the recorded, scrubbed cassette
-    (`tests/mock/mymdc/mymdc.yaml`). The cassette is indexed by request path relative to
-    `api/`, built with the same path strings as `MyMdCClientAsync` uses, so the
-    mock and the real client cannot drift on URL shape.
+    (`api/tests/mock/mymdc/mymdc.yaml`). The cassette is indexed by request path
+    below MyMdC's `/api/`, built with the same path strings as `MyMdCClientAsync`
+    uses, so the mock and the real client cannot drift on URL shape.
     """
 
     # Port methods should be cached, which requires the class to be
@@ -194,8 +194,9 @@ class MyMdCClientMock(MyMdCMockSettings, ports.MyMdCPort):
         except KeyError:
             msg = (
                 f"MyMdC mock has no recording for GET {path}. Add the entity "
-                "to tests/mock/mymdc/identity_map.py and re-record: "
-                "uv run --group test python tests/mock/mymdc/record.py"
+                "to api/tests/mock/mymdc/identity_map.py and re-record from the "
+                "repo root: uv run --package damnit-api --group test python "
+                "api/tests/mock/mymdc/record.py"
             )
             raise MyMdCMockMissError(msg) from None
         return orjson.loads(body)

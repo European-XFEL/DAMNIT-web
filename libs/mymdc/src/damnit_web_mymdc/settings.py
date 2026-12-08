@@ -28,7 +28,7 @@ class MyMdCMockSettings(BaseSettings):
     """Mock MyMdC data for testing and local development.
 
     The data source is a recorded vcrpy cassette which contains/replays saved
-    MyMdC responses (can be refreshed with `tests/mock/record_corpus.py`).
+    MyMdC responses (can be refreshed with `api/tests/mock/mymdc/record.py`).
     """
 
     cassette_file: FilePath | None = None
