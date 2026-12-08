@@ -30,3 +30,18 @@ services:
     # ports:
     #   - 8443:8443
     restart: unless-stopped
+
+  proposal-sync:
+    build:
+      context: ..
+      dockerfile: workers/proposal-sync/Dockerfile
+    volumes:
+      # It migrates proposals.sqlite, and keeps each proposal's folder and details there.
+      - ./db:/db
+      - /gpfs:/gpfs:ro
+    env_file:
+      - .env
+    environment:
+      - DW_API_PROPOSALS_DB_PATH=/db/proposals.sqlite
+    network_mode: host
+    restart: unless-stopped
