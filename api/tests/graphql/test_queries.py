@@ -7,11 +7,11 @@ import numpy as np
 import pytest
 import pytest_asyncio
 from damnit.backend.db import DamnitDB
+from damnit_web.core.paths import DAMNIT_PATH
 from sqlalchemy import text
 
 from damnit_api.runs.preview_pool import PreviewPool, new_preview_loader
 from damnit_api.runs.sqlite import (
-    DAMNIT_PATH,
     DatabaseSessionManager,
     async_variables,
     get_damnit_path,
