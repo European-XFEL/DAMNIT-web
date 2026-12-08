@@ -25,3 +25,7 @@ default-groups = ["dev"]
 
 [tool.uv.workspace]
 members = ["api", "libs/*"]
+
+[tool.uv.sources]
+damnit-web-core = { workspace = true }
+damnit-web-mymdc = { workspace = true }
