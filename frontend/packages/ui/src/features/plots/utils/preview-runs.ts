@@ -100,12 +100,17 @@ export function requestRuns(
   }
 }
 
+type NextAnsweredOptions = {
+  fields: PreviewFields
+  settled: Settled
+}
+
 // A missing run gets its metadata again once its cell is back, and its data
 // again once it has metadata. Until then its data counts as answered: the
 // cache may still show the stale cell.
 function nextAnswered(
   { meta, data }: RunsState['answered'],
-  { fields, settled }: { fields: PreviewFields; settled: Settled }
+  { fields, settled }: NextAnsweredOptions
 ): RunsState['answered'] {
   const { answered, missing } = settled
 
