@@ -10,6 +10,8 @@ dependencies = [
     "damnit-web-mymdc",
     "anyio>=4.11.0",
     "httpx~=0.27",
+    "pydantic~=2.12",
+    "pydantic-settings~=2.2",
     "sqlalchemy[asyncio]~=2.0",
     "structlog~=26.1",
 ]
