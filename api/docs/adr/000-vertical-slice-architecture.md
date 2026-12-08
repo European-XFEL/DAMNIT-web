@@ -112,7 +112,7 @@ damnit_api/
   - `auth → proposals`: the access policy needs proposal metadata.
   - `views → users`: a change records the person who made it.
   - `views → auth`: its fields' permission classes.
-- A slice may import the GraphQL input types that several slices take, in `graphql/inputs.py`, which imports nothing from a slice. Importing it still runs `graphql/__init__.py`, which loads `queries` and `subscriptions`.
+- A slice may import the GraphQL input types that several slices take, in `graphql/inputs.py`, which imports nothing from a slice.
 - Infrastructure (`mymdc`, `databases`) imports only `core` and `settings`.
 - `graphql/schema.py` and `app.py` may import everything (composition).
 - Domain and service modules never import Litestar or Strawberry; framework types appear only in `routers.py`, `gql.py`, `dependencies.py`, and permission classes.
