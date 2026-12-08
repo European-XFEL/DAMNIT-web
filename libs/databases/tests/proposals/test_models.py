@@ -1,12 +1,11 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 import pytest_asyncio
+from damnit_web_databases import proposals
+from damnit_web_databases.proposals.models import ProposalMeta, semester_of
 from sqlalchemy.exc import StatementError
 from sqlmodel import Session, create_engine, select
-
-from damnit_api.databases import proposals
-from damnit_api.metadata.models import ProposalMeta
 
 CEST = timezone(timedelta(hours=2))
 
@@ -56,3 +55,15 @@ def test_a_time_with_no_zone_is_not_stored(engine):
 
         with pytest.raises(StatementError, match="has no time zone"):
             session.commit()
+
+
+def test_a_start_before_july_falls_in_the_first_semester():
+    assert semester_of(datetime(2022, 6, 30, tzinfo=UTC)) == "202201"
+
+
+def test_a_start_from_july_falls_in_the_second_semester():
+    assert semester_of(datetime(2022, 7, 1, tzinfo=UTC)) == "202202"
+
+
+def test_no_start_date_has_no_semester():
+    assert semester_of(None) is None

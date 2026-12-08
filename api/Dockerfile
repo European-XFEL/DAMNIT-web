@@ -15,6 +15,7 @@ ENV \
 COPY pyproject.toml uv.lock ./
 COPY api/pyproject.toml api/
 COPY libs/core/pyproject.toml libs/core/
+COPY libs/databases/pyproject.toml libs/databases/
 COPY libs/mymdc/pyproject.toml libs/mymdc/
 
 # Not --frozen: it also installs the root project's dev group, which the next sync drops

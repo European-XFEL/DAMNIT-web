@@ -6,13 +6,12 @@ import sqlite3
 from contextlib import closing
 
 import pytest
-
-from damnit_api.databases import views
-from damnit_api.databases.migrate import ForeignKeyError
-from damnit_api.databases.views.migrate import MIGRATIONS
+from damnit_web_databases import views
+from damnit_web_databases.migrate import ForeignKeyError
+from damnit_web_databases.views.migrate import MIGRATIONS
 
 # The package's `migrate` function shadows the submodule of that name.
-migrate_module = importlib.import_module("damnit_api.databases.views.migrate")
+migrate_module = importlib.import_module("damnit_web_databases.views.migrate")
 
 REBUILD_VIEW = """
 from alembic import op
@@ -230,8 +229,11 @@ async def test_a_deleted_change_leaves_its_id_unused(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_foreign_keys_are_on_after_a_migration(views_db):
-    async with views_db.connect() as connection:
+async def test_foreign_keys_are_on_after_a_migration(tmp_path):
+    async with (
+        views.open_engine(tmp_path / "views.sqlite") as engine,
+        engine.connect() as connection,
+    ):
         result = await connection.exec_driver_sql("PRAGMA foreign_keys")
 
         assert result.scalar() == 1

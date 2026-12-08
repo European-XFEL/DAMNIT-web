@@ -54,8 +54,9 @@ async def unauthenticated_handler(
 
 
 def create_app():
+    from damnit_web_databases import views
+
     from . import _db, _logging, _mymdc, auth, contextfile, metadata
-    from .databases import views
     from .runs import preview_pool
     from .shared import gql
     from .shared.settings import settings

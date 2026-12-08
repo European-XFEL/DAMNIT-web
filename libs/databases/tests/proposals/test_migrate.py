@@ -1,11 +1,10 @@
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
+from damnit_web_databases import proposals
+from damnit_web_databases.proposals import models  # noqa: F401  # registers the table
 from sqlalchemy import create_engine
 from sqlmodel import SQLModel
-
-from damnit_api.databases import proposals
-from damnit_api.metadata.models import ProposalMeta  # noqa: F401  # registers the table
 
 
 @pytest.mark.asyncio

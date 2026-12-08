@@ -28,4 +28,5 @@ members = ["api", "libs/*"]
 
 [tool.uv.sources]
 damnit-web-core = { workspace = true }
+damnit-web-databases = { workspace = true }
 damnit-web-mymdc = { workspace = true }

@@ -5,7 +5,6 @@ import pytest
 import pytest_asyncio
 from asgi_lifespan import LifespanManager
 
-from damnit_api.databases import views
 from damnit_api.graphql import subscriptions
 from damnit_api.graphql.metadata import fetch_metadata
 from damnit_api.runs.sqlite import (
@@ -101,15 +100,6 @@ def _fresh_app_db(tmp_path, monkeypatch):
     from damnit_api.shared.settings import settings
 
     monkeypatch.setattr(settings, "proposals_db_path", tmp_path / "proposals.sqlite")
-
-
-@pytest_asyncio.fixture
-async def views_db():
-    """The engine of a freshly migrated `views.sqlite`, the file the app opens."""
-    from damnit_api.shared.settings import settings
-
-    async with views.open_engine(settings.views_db_path) as engine:
-        yield engine
 
 
 @pytest.fixture

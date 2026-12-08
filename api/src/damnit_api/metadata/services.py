@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from anyio import Path as APath
 from damnit_web_core.types import ProposalNumber
+from damnit_web_databases.proposals.models import ProposalMeta, ProposalMetaBase
 from sqlalchemy import func
 from sqlalchemy.dialects.sqlite import insert
 from sqlmodel import col, select
@@ -17,7 +18,6 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from .. import get_logger
 from ..runs.sqlite import DAMNIT_PATH
 from ..shared.errors import ForbiddenError
-from .models import ProposalMeta, ProposalMetaBase
 
 logger = get_logger()
 
