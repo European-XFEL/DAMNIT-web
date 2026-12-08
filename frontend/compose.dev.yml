@@ -7,12 +7,12 @@ networks:
 services:
   app:
     build:
-      dockerfile: ./apps/app/Dockerfile
+      dockerfile: ./apps/Dockerfile
       target: preview
       args:
+        APP_DIR: apps/app
         PREVIEW_PORT: ${APP_PREVIEW_PORT?}
-        SITE_URL: https://damnit-test.xfel.eu
-        API_URL: http://max-exfl463.desy.de:8123
+        VITE_API: http://max-exfl463.desy.de:8123
     volumes:
       - ./certs:/certs
     networks:
