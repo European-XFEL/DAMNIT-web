@@ -427,23 +427,8 @@ async def _update_proposal_meta(
     session: "DBSession",
 ) -> ProposalMeta:
     fetched = await _fetch_proposal_meta(client, proposal_number)
-
-    # Upsert into DB
-    statement = select(ProposalMeta).where(ProposalMeta.number == proposal_number)
-    result = (await session.exec(statement)).one_or_none()
-
-    if not result:
-        new = ProposalMeta(**fetched.model_dump())
-        session.add(new)
-        await session.commit()
-        return new
-
-    for key, value in fetched.model_dump().items():
-        if getattr(result, key) != value:
-            setattr(result, key, value)
-
+    result = await upsert_proposal_meta(session, fetched)
     await session.commit()
-    await session.refresh(result)
 
     return result
 
