@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 import httpx
 from anyio import Path as APath
 from damnit_web.core.types import ProposalNumber
-from damnit_web_databases.proposals.models import ProposalMeta, ProposalMetaBase
+from damnit_web.databases.proposals.models import ProposalMeta, ProposalMetaBase
 from sqlalchemy import func
 from sqlalchemy.dialects.sqlite import insert
 from sqlmodel import col, select

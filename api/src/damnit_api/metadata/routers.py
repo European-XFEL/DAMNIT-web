@@ -1,7 +1,7 @@
 """Metadata routers."""
 
 from damnit_web.core.types import ProposalNumber
-from damnit_web_databases.proposals.models import ProposalMeta
+from damnit_web.databases.proposals.models import ProposalMeta
 from fastapi import APIRouter
 
 from .._db.dependencies import DBSession

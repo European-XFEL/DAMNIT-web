@@ -2,8 +2,8 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 import pytest_asyncio
-from damnit_web_databases import proposals
-from damnit_web_databases.proposals.models import ProposalMeta, semester_of
+from damnit_web.databases import proposals
+from damnit_web.databases.proposals.models import ProposalMeta, semester_of
 from sqlalchemy.exc import StatementError
 from sqlmodel import Session, create_engine, select
 

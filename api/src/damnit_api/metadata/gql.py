@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import strawberry
 import strawberry.experimental.pydantic as st_pydantic
-from damnit_web_databases.proposals import models
+from damnit_web.databases.proposals import models
 
 from .. import get_logger
 from ..auth.permissions import IsAuthenticated

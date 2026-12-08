@@ -6,7 +6,7 @@ and dependencies for FastAPI integration.
 
 from typing import TYPE_CHECKING
 
-from damnit_web_databases import proposals
+from damnit_web.databases import proposals
 
 from .. import get_logger
 

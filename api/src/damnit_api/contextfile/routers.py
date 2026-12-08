@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from anyio import Path as APath
-from damnit_web_databases.proposals.models import ProposalMeta
+from damnit_web.databases.proposals.models import ProposalMeta
 from fastapi import APIRouter, Depends
 
 from ..metadata.routers import get_proposal_meta
