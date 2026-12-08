@@ -30,7 +30,7 @@ function requested(fields: PreviewFields, runs: number[]): RunsState {
   return requestRuns(EMPTY_RUNS, { meta: [], data: [], [fields]: runs })
 }
 
-test('a run with a preview is answered, one with a null preview failed, and one with no cell or left out is missing', () => {
+test('a run with a preview is loaded, one with a null preview failed, and one with no cell or left out is missing', () => {
   const settled = settledRuns([1, 2, 3, 4], {
     runs: [
       { run: 1, cells: [cellOf(spectrum)] },
@@ -39,12 +39,12 @@ test('a run with a preview is answered, one with a null preview failed, and one 
     ],
   })
 
-  expect(settled).toEqual({ answered: [1], failed: [2], missing: [3, 4] })
+  expect(settled).toEqual({ loaded: [1], failed: [2], missing: [3, 4] })
 })
 
 test('a request whose runs field failed, with null data, fails every run it asked for', () => {
   expect(settledRuns([1, 2], null)).toEqual({
-    answered: [],
+    loaded: [],
     failed: [1, 2],
     missing: [],
   })
@@ -72,7 +72,7 @@ test('metadata goes in one request, and data in requests of 50 runs', () => {
 test('a request takes a key no earlier request had, even once that one settled', () => {
   const settled = settleRequest(requested('meta', [1]), {
     key: 0,
-    settled: { answered: [1], failed: [], missing: [] },
+    settled: { loaded: [1], failed: [], missing: [] },
   })
 
   const { requests } = requestRuns(settled, { meta: [], data: [1] })
@@ -83,33 +83,33 @@ test('a request takes a key no earlier request had, even once that one settled',
 test('a run whose metadata is read again loads its data again', () => {
   const state: RunsState = {
     ...requested('meta', [1]),
-    answered: { meta: new Set(), data: new Set([1, 2]) },
+    done: { meta: new Set(), data: new Set([1, 2]) },
   }
 
-  const { answered } = settleRequest(state, {
+  const { done } = settleRequest(state, {
     key: 0,
-    settled: { answered: [1], failed: [], missing: [] },
+    settled: { loaded: [1], failed: [], missing: [] },
   })
 
-  expect(answered).toEqual({ meta: new Set([1]), data: new Set([2]) })
+  expect(done).toEqual({ meta: new Set([1]), data: new Set([2]) })
 })
 
 test('a run gone by its data request is asked for its metadata again, and for its data only once it has metadata', () => {
   const state: RunsState = {
     ...requested('data', [1]),
-    answered: { meta: new Set([1]), data: new Set() },
+    done: { meta: new Set([1]), data: new Set() },
   }
 
-  const { answered, missing } = settleRequest(state, {
+  const { done, missing } = settleRequest(state, {
     key: 0,
-    settled: { answered: [], failed: [], missing: [1] },
+    settled: { loaded: [], failed: [], missing: [1] },
   })
 
-  expect(answered).toEqual({ meta: new Set(), data: new Set([1]) })
+  expect(done).toEqual({ meta: new Set(), data: new Set([1]) })
   expect(missing).toEqual(new Set([1]))
 })
 
-test('a missing run that is answered is missing no more', () => {
+test('a missing run that loads is missing no more', () => {
   const state: RunsState = {
     ...requested('meta', [1, 2]),
     missing: new Set([1, 2]),
@@ -117,7 +117,7 @@ test('a missing run that is answered is missing no more', () => {
 
   const { missing } = settleRequest(state, {
     key: 0,
-    settled: { answered: [1], failed: [], missing: [2] },
+    settled: { loaded: [1], failed: [], missing: [2] },
   })
 
   expect(missing).toEqual(new Set([2]))
@@ -128,7 +128,7 @@ test('an answer to a request that is gone changes nothing', () => {
 
   const next = settleRequest(state, {
     key: 7,
-    settled: { answered: [1], failed: [], missing: [] },
+    settled: { loaded: [1], failed: [], missing: [] },
   })
 
   expect(next).toBe(state)

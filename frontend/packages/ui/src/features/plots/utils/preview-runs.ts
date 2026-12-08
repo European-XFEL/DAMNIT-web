@@ -19,9 +19,9 @@ export type RunsState = {
   requests: readonly PreviewRequest[]
   // Never starts over, so no two requests share a key.
   nextKey: number
-  // Runs a request answered, which the cache may not have broadcast yet.
-  answered: Record<PreviewFields, ReadonlySet<number>>
-  // Runs answered with no cell, which the cache cannot hold.
+  // Runs a request is done with, which the cache may not have broadcast yet.
+  done: Record<PreviewFields, ReadonlySet<number>>
+  // Runs that came back with no cell, which the cache cannot hold.
   missing: ReadonlySet<number>
   failed: ReadonlySet<number>
 }
@@ -29,13 +29,13 @@ export type RunsState = {
 export const EMPTY_RUNS: RunsState = {
   requests: [],
   nextKey: 0,
-  answered: { meta: new Set(), data: new Set() },
+  done: { meta: new Set(), data: new Set() },
   missing: new Set(),
   failed: new Set(),
 }
 
 export type Settled = {
-  answered: number[]
+  loaded: number[]
   failed: number[]
   missing: number[]
 }
@@ -48,15 +48,15 @@ const remove = (set: ReadonlySet<number>, runs: number[]) => {
   return new Set([...set].filter((run) => !removed.has(run)))
 }
 
-// A run answered with no cell, or left out, has no such variable, so it settles
-// as missing.
+// A run that comes back with no cell, or is left out, has no such variable, so
+// it settles as missing.
 export function settledRuns(
   runs: number[],
   // Null when the root field failed, such as on a refused proposal
   data: PreviewRunsResult | null | undefined
 ): Settled {
   if (data == null) {
-    return { answered: [], failed: runs, missing: [] }
+    return { loaded: [], failed: runs, missing: [] }
   }
 
   const cellOf = new Map(data.runs.map((run) => [run.run, run.cells[0]]))
@@ -64,12 +64,12 @@ export function settledRuns(
     runs,
     (run) => cellOf.get(run) === undefined
   )
-  const [failed, answered] = partition(
+  const [failed, loaded] = partition(
     found,
     (run) => cellOf.get(run)?.preview == null
   )
 
-  return { answered, failed, missing }
+  return { loaded, failed, missing }
 }
 
 // Metadata goes in one request, and data in several.
@@ -100,28 +100,28 @@ export function requestRuns(
   }
 }
 
-type NextAnsweredOptions = {
+type NextDoneOptions = {
   fields: PreviewFields
   settled: Settled
 }
 
 // A missing run gets its metadata again once its cell is back, and its data
-// again once it has metadata. Until then its data counts as answered: the
-// cache may still show the stale cell.
-function nextAnswered(
-  { meta, data }: RunsState['answered'],
-  { fields, settled }: NextAnsweredOptions
-): RunsState['answered'] {
-  const { answered, missing } = settled
+// again once it has metadata. Until then its data counts as done: the cache
+// may still show the stale cell.
+function nextDone(
+  { meta, data }: RunsState['done'],
+  { fields, settled }: NextDoneOptions
+): RunsState['done'] {
+  const { loaded, missing } = settled
 
   return fields === 'meta'
     ? {
-        meta: add(remove(meta, missing), answered),
-        data: remove(data, answered),
+        meta: add(remove(meta, missing), loaded),
+        data: remove(data, loaded),
       }
     : {
         meta: remove(meta, missing),
-        data: add(data, [...answered, ...missing]),
+        data: add(data, [...loaded, ...missing]),
       }
 }
 
@@ -142,8 +142,8 @@ export function settleRequest(
   return {
     ...state,
     requests: state.requests.filter((other) => other !== request),
-    answered: nextAnswered(state.answered, { fields: request.fields, settled }),
-    missing: add(remove(state.missing, settled.answered), settled.missing),
+    done: nextDone(state.done, { fields: request.fields, settled }),
+    missing: add(remove(state.missing, settled.loaded), settled.missing),
     failed: add(state.failed, settled.failed),
   }
 }
