@@ -274,6 +274,28 @@ async def test_a_pass_over_a_missing_data_root_keeps_every_stored_folder(
     ]
 
 
+async def _user_deleted(_client, id):  # noqa: RUF029  # stands in for a MyMdC read
+    request = httpx.Request("GET", f"https://in.xfel.eu/metadata/api/users/{id}")
+    msg = "Not Found"
+    raise httpx.HTTPStatusError(
+        msg, request=request, response=httpx.Response(404, request=request)
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_proposal_whose_pi_mymdc_deleted_is_stored_with_no_pi_name(
+    root, recorded_mymdc, sessions, db_path, monkeypatch
+):
+    amore = _damnit_folder(root, "MID", "202401", 6996)
+    monkeypatch.setattr(MyMdCClientMock, "_get_user_by_id", _user_deleted)
+
+    await run_pass(root, recorded_mymdc, sessions, now=time.time())
+
+    assert _execute(
+        db_path, "SELECT number, damnit_path, principal_investigator FROM proposal_meta"
+    ) == [(6996, str(amore), "Unknown")]
+
+
 @pytest.mark.asyncio
 async def test_a_proposal_mymdc_cannot_read_is_logged_and_the_pass_goes_on(
     root, recorded_mymdc, sessions, db_path, monkeypatch, logs

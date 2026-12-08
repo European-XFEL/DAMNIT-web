@@ -4,18 +4,17 @@ Copied from the API's `metadata/services.py`, whose copy goes once the API reads
 every proposal from `proposals.sqlite`.
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 
+import httpx
+from damnit_web.core.paths import DEFAULT_DATA_ROOT
 from damnit_web.core.types import ProposalNumber
-from damnit_web.databases.proposals.models import ProposalMetaBase
+from damnit_web.databases.proposals.models import ProposalMetaBase, utc_now
 from damnit_web.mymdc.clients import MyMdCClient
 from structlog import get_logger
 
 logger = get_logger()
-
-# MyMdC gives every proposal's path under it, whatever the data root.
-DEFAULT_DATA_ROOT = Path("/gpfs/exfel/exp")
 
 
 def _proposal_folder(
@@ -67,17 +66,9 @@ async def fetch_proposal_meta(
 
     await logger.ainfo("Proposal metadata", path=path)
 
-    principal_investigator = None
-    if proposal.users_info:
-        for user in proposal.users_info:
-            if user.user_id == proposal.principal_investigator_id:
-                principal_investigator = user.name
-                break
-
-    if not principal_investigator:
-        pi = await client.get_user_by_id(proposal.principal_investigator_id)
-        if pi:
-            principal_investigator = pi.name
+    principal_investigator = await _fetch_user_name(
+        client, proposal.principal_investigator_id
+    )
 
     return ProposalMetaBase(
         id=proposal.id,
@@ -94,5 +85,17 @@ async def fetch_proposal_meta(
             datetime.fromisoformat(proposal.release_at) if proposal.release_at else None
         ),
         open_data=bool(proposal.flg_public),
-        details_read_at=datetime.now(tz=UTC),
+        details_read_at=utc_now(),
     )
+
+
+async def _fetch_user_name(client: MyMdCClient, user_id: int) -> str | None:
+    """The user's name, or None for a user MyMdC deleted, such as a proposal's PI."""
+    try:
+        user = await client.get_user_by_id(user_id)
+    except httpx.HTTPStatusError as error:
+        if error.response.status_code == httpx.codes.NOT_FOUND:
+            return None
+        raise
+
+    return user.name
