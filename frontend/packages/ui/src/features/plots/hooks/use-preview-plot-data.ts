@@ -55,10 +55,6 @@ const MISSING: CellPreview = {
 
 const hasData = (preview: PreviewData) => 'data' in preview
 
-// A plot first asks every run for its preview's metadata, from the headers,
-// then fetches data for the runs it draws: every run of a line, the first run
-// of anything else. The plot reads both kinds back from the cache, so it draws
-// what an earlier plot fetched.
 export function usePreviewPlotData({
   runs: plotRuns,
   variable,
