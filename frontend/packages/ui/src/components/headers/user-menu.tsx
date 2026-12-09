@@ -9,7 +9,7 @@ import {
 } from '@mantine/core'
 import { IconLogout, IconMail, IconChevronDown } from '@tabler/icons-react'
 
-import { CONTACT_EMAIL } from '#src/constants'
+import { FEEDBACK_MAILTO, VERSION } from '#src/constants'
 
 import classes from './user-menu.module.css'
 
@@ -99,7 +99,7 @@ export function UserMenu({
       <Menu.Dropdown>
         <Menu.Item
           component="a"
-          href={`mailto:${CONTACT_EMAIL}`}
+          href={FEEDBACK_MAILTO}
           leftSection={
             <IconMail
               style={{ width: rem(16), height: rem(16) }}
@@ -120,6 +120,10 @@ export function UserMenu({
         >
           Logout
         </Menu.Item>
+        <Menu.Divider />
+        <Text size="xxs" c="gray.7" className={classes.version}>
+          DAMNIT-web {VERSION}
+        </Text>
       </Menu.Dropdown>
     </Menu>
   )

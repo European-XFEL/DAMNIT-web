@@ -59,3 +59,12 @@
     background-color: var(--mantine-color-gray-2);
   }
 }
+
+/* A plain line, not a menu item, so it can be selected and copied. Its height
+   and inset match the popovers' footer bar. */
+.version {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 var(--floating-row-inset);
+}
