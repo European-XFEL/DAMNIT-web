@@ -6,7 +6,7 @@
 
     Code may not have been refactored to match this pattern yet.
 
-`damnit_api` is organised as vertical feature slices with port/adapter edges.
+`damnit_api` is organized as vertical feature slices with port/adapter edges.
 
 Vertical slices means that each capability owns a module containing everything from its HTTP/GraphQL surface down to its data access.
 
@@ -18,10 +18,12 @@ For more information, see [ADR-000](adr/000-vertical-slice-architecture.md).
 
 | Package                           | Capability                              | What belongs there                                                                                                        | Status  | Today                                                                     |
 | --------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------- |
-| `runs/`                           | Run/variable data - the core domain     | Domain models, repository interface + implementations, serialisation, preview extraction, its GraphQL types and resolvers | Planned | `db.py` + `data.py`; resolvers in `graphql/queries.py`/`subscriptions.py` |
+| `runs/`                           | Run/variable data - the core domain     | Domain models, repository interface + implementations, serialization, preview extraction, its GraphQL types and resolvers | Planned | `db.py` + `data.py`; resolvers in `graphql/queries.py`/`subscriptions.py` |
 | `proposals/`                      | Proposal metadata and lookup            | Proposal models, MyMdC-backed metadata services, path locator                                                             | Planned | `metadata/`                                                               |
-| `auth/`                           | Authentication and authorisation        | OAuth flow, sessions, token store, `User`, permission classes, the membership policy                                      | Partial | Policy still in `metadata/services.py`                                    |
+| `auth/`                           | Authentication and authorization        | OAuth flow, sessions, token store, `User`, permission classes, the access policy                                          | Partial | Policy still in `metadata/services.py`                                    |
 | `contextfile/`                    | Context-file viewing                    | File reading, watching, its routes                                                                                        | Done    | As-is                                                                     |
+| `views/`                          | Saved views of every kind               | The views and their change log, the change mutation, one sub-package per kind's layout model: `table/`                    | Done    | As-is                                                                     |
+| `users/`                          | The people who change saved views       | Writing a person, or their newest name, inside the caller's transaction                                                   | Done    | As-is                                                                     |
 | `graphql/`                        | GraphQL transport only                  | Schema assembly, context, directives, controller binding - no resolvers, no domain logic                                  | Partial | Assembly still in `shared/gql.py`; resolvers still here                   |
 | `databases/`                      | The app's own DB files (infrastructure) | One subpackage per file with its engine, migrations, models: `views/` for `views.sqlite`, `proposals/` for `proposals.sqlite` | Partial | `views/` done; `proposals/` migrations, engine still in `_db/`            |
 | `mymdc/`                          | MyMdC client (infrastructure)           | Ports, clients, vendored models                                                                                           | Planned | `_mymdc/`                                                                 |
@@ -41,7 +43,7 @@ Where new code goes:
 ```mermaid
 flowchart LR
     root["<b>composition root</b> (main/state)<br/>may import everything; nothing imports it"]
-    slices["<b>slices</b>: runs, proposals, auth, contextfile, graphql (transport)<br/>no slice → slice imports, except via a slice's public interface"]
+    slices["<b>slices</b>: runs, proposals, auth, contextfile, views, users, graphql (transport)<br/>no slice → slice imports, except via a slice's public interface"]
     infra["<b>infrastructure</b>: databases, mymdc<br/>never import slices"]
     core["<b>core</b>: errors, types, converters<br/>imports nothing app-specific"]
 
@@ -56,8 +58,8 @@ The key rules are:
 2. **Composition root is the top:** it may import everything, but nothing is allowed to import it.
   - If importing a slice from the composition root forces a function-body import to avoid cycles, the type probably belongs in `core/`.
 3. **Composition root reads settings:** everything else receives configuration as parameters.
-4. **Authorisation applied at the edge:** routes and resolvers use dependencies and permission classes.
-  - This means that services should not apply authorisation rules themselves.
+4. **Authorization applied at the edge:** routes and resolvers use dependencies and permission classes.
+  - This means that services should not apply authorization rules themselves.
 5. **No `if settings.is_local:` outside the composition root:** Local mode is selected by composition, not conditionals throughout the codebase.
 
 Note that these are currently only enforced by convention/review. Import linter/archetecture check tool is planned to be added.

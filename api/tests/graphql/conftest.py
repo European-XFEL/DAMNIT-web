@@ -9,6 +9,7 @@ from damnit_api.graphql.queries import Query
 from damnit_api.graphql.subscriptions import Subscription
 from damnit_api.runs.types import SCALAR_MAP, Cell
 
+from ..conftest import patch_permissions
 from .const import (
     EXAMPLE_TAGS,
     EXAMPLE_VARIABLE_TAGS,
@@ -23,34 +24,6 @@ def mocked_database_mtime(mocker):
     return mocker.patch(
         "damnit_api.graphql.subscriptions.get_database_mtime", return_value=1
     )
-
-
-def _patch_permissions(
-    mocker, *, authenticated: bool, viewer: bool, writer: bool | None = None
-) -> None:
-    """`writer` follows `viewer` unless given, so a test can let a user view only."""
-    mocker.patch(
-        "damnit_api.auth.permissions.IsAuthenticated.has_permission",
-        new_callable=mocker.AsyncMock,
-        return_value=authenticated,
-    )
-    mocker.patch(
-        "damnit_api.auth.permissions.IsProposalViewer.has_permission",
-        new_callable=mocker.AsyncMock,
-        return_value=viewer,
-    )
-    # Without its own patch, `IsProposalWriter` inherits the viewer's and cannot differ
-    mocker.patch(
-        "damnit_api.auth.permissions.IsProposalWriter.has_permission",
-        new_callable=mocker.AsyncMock,
-        return_value=viewer if writer is None else writer,
-    )
-
-
-@pytest.fixture
-def bypass_proposal_permission(mocker):
-    """Bypass all proposal permission checks so tests focus on resolver logic."""
-    _patch_permissions(mocker, authenticated=True, viewer=True)
 
 
 # `fetch_metadata` folds tags into variables and variables into tags by
@@ -129,5 +102,5 @@ def graphql_schema(
 @pytest.fixture
 def graphql_schema_authenticated_non_viewer(mocker, graphql_schema_no_auth):
     """Schema where the user is authenticated but may not view the proposal."""
-    _patch_permissions(mocker, authenticated=True, viewer=False)
+    patch_permissions(mocker, authenticated=True, viewer=False)
     return graphql_schema_no_auth

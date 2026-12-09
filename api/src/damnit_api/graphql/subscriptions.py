@@ -8,8 +8,9 @@ from .. import get_logger
 from ..auth.permissions import PROPOSAL_VIEW_PERMISSIONS
 from ..runs.sqlite import async_latest_rows, async_max, async_table, get_database_mtime
 from ..runs.types import DamnitRun, TableMeta, Timestamp
+from .inputs import DatabaseInput
 from .metadata import fetch_metadata, read_metadata
-from .utils import DatabaseInput, LatestData, fetch_info
+from .utils import LatestData, fetch_info
 
 logger = get_logger()
 

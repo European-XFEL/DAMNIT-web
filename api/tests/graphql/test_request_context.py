@@ -35,6 +35,8 @@ def context(mocker):
         oauth_user=mocker.Mock(),
         session=mocker.Mock(),
         preview_pool=mocker.Mock(),
+        views_db=mocker.Mock(),
+        views_read_only=False,
     )
 
 

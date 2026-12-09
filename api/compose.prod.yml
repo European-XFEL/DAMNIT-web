@@ -15,6 +15,8 @@ services:
     environment:
       - DW_API_PROPOSALS_DB_PATH=/db/proposals.sqlite
       - DW_API_VIEWS_DB_PATH=/db/views.sqlite
+      # Saved views store logins only once the data protection officer agrees.
+      - DW_API_VIEWS_READ_ONLY=true
       - DW_API_UVICORN__HOST=0.0.0.0
       - DW_API_UVICORN__PORT=8443
       - DW_API_UVICORN__SSL_CERTFILE=/certs/cert.bundle

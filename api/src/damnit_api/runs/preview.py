@@ -32,7 +32,7 @@ class Unavailable:
     reason: PreviewReason
     detail: str | None = None
 
-    def as_dict(self):
+    def to_dict(self):
         return {"reason": self.reason.value, "detail": self.detail}
 
 
@@ -66,7 +66,7 @@ def read_preview(proposal, run_id, variable):
     """
     preview = load_preview(proposal, run_id, variable)
     if isinstance(preview, Unavailable):
-        return preview.as_dict()
+        return preview.to_dict()
 
     return encode(preview, name=variable)
 
@@ -471,7 +471,7 @@ def read_preview_type(proposal, run_id, variable):
     """
     var_data = find_variable(proposal, run_id, variable)
     if var_data is None:
-        return Unavailable(PreviewReason.MISSING).as_dict()
+        return Unavailable(PreviewReason.MISSING).to_dict()
 
     with h5py.File(var_data.file) as file:
         header = read_header(
@@ -479,7 +479,7 @@ def read_preview_type(proposal, run_id, variable):
             var_data.name,  # FIX: # pyright: ignore[reportAttributeAccessIssue]
         )
     if isinstance(header, Unavailable):
-        return header.as_dict()
+        return header.to_dict()
 
     return {
         "dtype": header.dtype.value,

@@ -7,6 +7,7 @@ from strawberry.types import Info
 from .. import get_logger
 from ..metadata.services import check_user_may_view, check_user_may_write
 from ..shared.errors import ForbiddenError, UnauthenticatedError
+from ..shared.models import proposal_number
 
 logger = get_logger()
 
@@ -40,7 +41,7 @@ class IsProposalViewer(BasePermission):
             return False
 
         try:
-            proposal = int(proposal_str.strip("p"))
+            proposal = proposal_number(proposal_str)
         except (ValueError, TypeError):
             await logger.ainfo("Invalid proposal identifier", proposal=proposal_str)
             # NOTE: Strawberry shares one permission instance across all requests, so a
