@@ -25,9 +25,11 @@ const y = numberVars[0]
 const windowUrl = new RegExp(`/plots/summary\\?x=run&y=${y}&window$`)
 const dashboardUrl = new RegExp(`/plots/summary\\?x=run&y=${y}$`)
 
+type OpenPlotPopupOptions = { context: BrowserContext; example: Example }
+
 async function openPlotPopup(
   page: Page,
-  { context, example }: { context: BrowserContext; example: Example }
+  { context, example }: OpenPlotPopupOptions
 ) {
   await openProposal(page, example)
   await rightClickHeader(page, { col: columnOf(example, y) })

@@ -9,11 +9,13 @@ import {
 } from '@damnit-frontend/testing/playwright/table'
 import { columnOf } from '#tests/integration/support/example'
 
+type RefuseWhileDownOptions = { operation: string; failureReport: RegExp }
+
 // Registered after the fixture's routes, so Playwright's last-wins order sees
 // the page fetches first.
 async function refuseWhileDown(
   page: Page,
-  { operation, failureReport }: { operation: string; failureReport: RegExp }
+  { operation, failureReport }: RefuseWhileDownOptions
 ) {
   const server = {
     down: true,
