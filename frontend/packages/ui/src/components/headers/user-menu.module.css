@@ -60,11 +60,10 @@
   }
 }
 
-/* A plain line, not a menu item, so it can be selected and copied. Its height
-   and inset match the popovers' footer bar. */
+/* A plain line, not a menu item, so it can be selected and copied. */
 .version {
   display: flex;
   align-items: center;
-  min-height: 24px;
+  min-height: var(--floating-bar-height);
   padding: 0 var(--floating-row-inset);
 }
