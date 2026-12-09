@@ -102,11 +102,19 @@ export const createPriorityLink = ({
       pendingOperations.splice(position, 0, pending)
       processNextOperation()
 
+      // client.query never unsubscribes, so its caller lets go by aborting the
+      // signal it passed in its fetch options. The error runs the teardown.
+      const signal: AbortSignal | undefined =
+        operation.getContext().fetchOptions?.signal
+      const abort = () => observer.error(signal?.reason)
+      signal?.addEventListener('abort', abort)
+
       // Nobody is waiting for this any more: the page that asked for it has
       // scrolled away, or the proposal it belongs to has been left. Without
       // this the request runs to completion regardless, and everything queued
       // behind it waits out an answer with no reader.
-      const drop = () => {
+      return () => {
+        signal?.removeEventListener('abort', abort)
         const queuedAt = pendingOperations.indexOf(pending)
         if (queuedAt !== -1) {
           pendingOperations.splice(queuedAt, 1)
@@ -118,21 +126,6 @@ export const createPriorityLink = ({
         if (wasActive) {
           processNextOperation()
         }
-      }
-
-      // client.query never unsubscribes, so its caller lets go by aborting the
-      // signal it passed in its fetch options.
-      const signal: AbortSignal | undefined =
-        operation.getContext().fetchOptions?.signal
-      const abort = () => {
-        drop()
-        observer.error(signal?.reason)
-      }
-      signal?.addEventListener('abort', abort, { once: true })
-
-      return () => {
-        signal?.removeEventListener('abort', abort)
-        drop()
       }
     })
   })
