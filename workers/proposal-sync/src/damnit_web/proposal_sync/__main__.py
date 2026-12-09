@@ -10,13 +10,9 @@ from damnit_web.mymdc.clients import MyMdCAuth, MyMdCClientAsync
 from structlog import get_logger
 
 from .settings import Settings
-from .sync import run_passes
+from .sync import MYMDC_REQUEST_GAP, run_passes
 
 logger = get_logger()
-
-# 10 requests a minute, 40 with the comment sync's 30: under MyMdC's limit of about
-# 49 a minute from one host.
-MYMDC_REQUEST_GAP = 6  # s
 
 
 def main():

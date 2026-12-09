@@ -28,9 +28,13 @@ from .details import fetch_proposal_meta
 
 logger = get_logger()
 
+# 10 requests a minute, 40 with the comment sync's 30: under MyMdC's limit of about
+# 49 a minute from one host.
+MYMDC_REQUEST_GAP = 6  # s
 _PASS_INTERVAL = 60  # s
-# Leaves the rest of the minute to a usual folder search and the database writes.
-READ_BUDGET = 50  # s
+# A read sends up to 3 requests, and a cold folder search usually takes about 4 s.
+# With the 2 s of slack left over, a usual pass ends inside its minute.
+READ_BUDGET = _PASS_INTERVAL - 4 - 3 * MYMDC_REQUEST_GAP - 2  # s
 _DAY = 24 * 60 * 60  # s
 _FIRST_RETRY_WAIT = 60  # s
 
