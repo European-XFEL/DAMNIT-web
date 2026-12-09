@@ -89,3 +89,41 @@ def test_a_retried_handshake_is_acknowledged_once_mymdc_answers(
     # MyMdC answers again
     mocker.stop(mymdc_down)
     assert start_live_updates(client) == {"type": "connection_ack"}
+
+
+@pytest.mark.usefixtures("bypass_proposal_permission")
+def test_a_change_to_a_saved_view_over_live_updates_is_refused(client):
+    with client.websocket_connect(
+        "/graphql", subprotocols=["graphql-transport-ws"]
+    ) as websocket:
+        websocket.send_json({"type": "connection_init"})
+        assert websocket.receive_json() == {"type": "connection_ack"}
+
+        websocket.send_json({
+            "id": "1",
+            "type": "subscribe",
+            "payload": {
+                "query": """
+                    mutation {
+                      change_default_view(
+                        database: {proposal: "999001"}
+                        kind: TABLE
+                        patch: {columnVisibility: {run_length: false}}
+                        tab_id: "tab-1"
+                        idempotency_key: "op-1"
+                      ) {
+                        last_change_id
+                      }
+                    }
+                """
+            },
+        })
+        refused = websocket.receive_json()
+
+    assert refused["type"] == "next"
+    assert refused["payload"]["data"] is None
+    error = refused["payload"]["errors"][0]
+    assert error["message"] == (
+        "Send a change to a saved view over HTTP, not over live updates."
+    )
+    assert error["extensions"] == {"code": 403}

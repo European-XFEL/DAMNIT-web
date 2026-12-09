@@ -21,7 +21,7 @@ from strawberry.schema.config import StrawberryConfig
 from damnit_api.graphql import directives as gql_directives
 from damnit_api.runs import types as run_types
 from damnit_api.runs.types import DamnitRun
-from damnit_api.shared.gql import Query, Subscription
+from damnit_api.shared.gql import Mutation, Query, Subscription
 
 from ..graphql.const import (
     EXAMPLE_DATA,
@@ -50,6 +50,7 @@ def full_schema() -> strawberry.Schema:
     """
     return strawberry.Schema(
         query=Query,
+        mutation=Mutation,
         subscription=Subscription,
         types=[run_types.Cell],
         directives=[gql_directives.lightweight],

@@ -4,6 +4,7 @@ import httpx
 import pytest
 import pytest_asyncio
 from asgi_lifespan import LifespanManager
+from damnit_web.databases import views
 
 from damnit_api.graphql import subscriptions
 from damnit_api.graphql.metadata import fetch_metadata
@@ -100,6 +101,43 @@ def _fresh_app_db(tmp_path, monkeypatch):
     from damnit_api.shared.settings import settings
 
     monkeypatch.setattr(settings, "proposals_db_path", tmp_path / "proposals.sqlite")
+
+
+@pytest_asyncio.fixture
+async def views_db():
+    """The engine of a freshly migrated `views.sqlite`, the file the app opens."""
+    from damnit_api.shared.settings import settings
+
+    async with views.open_engine(settings.views_db_path) as engine:
+        yield engine
+
+
+def patch_permissions(
+    mocker, *, authenticated: bool, viewer: bool, writer: bool | None = None
+) -> None:
+    """`writer` follows `viewer` unless given, so a test can let a user view only."""
+    mocker.patch(
+        "damnit_api.auth.permissions.IsAuthenticated.has_permission",
+        new_callable=mocker.AsyncMock,
+        return_value=authenticated,
+    )
+    mocker.patch(
+        "damnit_api.auth.permissions.IsProposalViewer.has_permission",
+        new_callable=mocker.AsyncMock,
+        return_value=viewer,
+    )
+    # Without its own patch, `IsProposalWriter` inherits the viewer's and cannot differ
+    mocker.patch(
+        "damnit_api.auth.permissions.IsProposalWriter.has_permission",
+        new_callable=mocker.AsyncMock,
+        return_value=viewer if writer is None else writer,
+    )
+
+
+@pytest.fixture
+def bypass_proposal_permission(mocker):
+    """Bypass all proposal permission checks so tests focus on resolver logic."""
+    patch_permissions(mocker, authenticated=True, viewer=True)
 
 
 @pytest.fixture

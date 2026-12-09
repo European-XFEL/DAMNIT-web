@@ -83,7 +83,10 @@ def create_app():
         app.state.preview_pool = preview_pool.PreviewPool(preview_pool.new_process_pool)
         try:
             async with views.open_engine(settings.views_db_path) as views_db:
-                yield {"views_db": views_db}
+                yield {
+                    "views_db": views_db,
+                    "views_read_only": settings.views_read_only,
+                }
         finally:
             await app.state.preview_pool.shutdown()
 

@@ -6,7 +6,7 @@ date: 2026-06-29
 
 ## Context and Problem Statement
 
-The API backend in its current state ([2026-06-16](https://github.com/European-XFEL/DAMNIT-web/tree/f63f49564b195a2546f8ba6ee6ff0388603eba93)) is difficult to reason about as behaviour is spread across modules, singletons, and import-time side effects, with features split between generic modules (`shared/`, `utils.py`, a monolithic `graphql/`) rather than owned in one place. Modules import each other in unexpected ways, and a change to one feature often requires touching several unrelated modules.
+The API backend in its current state ([2026-06-16](https://github.com/European-XFEL/DAMNIT-web/tree/f63f49564b195a2546f8ba6ee6ff0388603eba93)) is difficult to reason about as behavior is spread across modules, singletons, and import-time side effects, with features split between generic modules (`shared/`, `utils.py`, a monolithic `graphql/`) rather than owned in one place. Modules import each other in unexpected ways, and a change to one feature often requires touching several unrelated modules.
 
 To try and improve this, we decided to formally define the architecture of the project, targeting a specific package layout, and defining some rules and best practices.
 
@@ -16,7 +16,7 @@ To try and improve this, we decided to formally define the architecture of the p
 - [Domain-Driven Design (tactical patterns)](https://martinfowler.com/bliki/DomainDrivenDesign.html) - application services, aggregates, domain events
 - [Hexagonal Architecture (Ports and Adapters)](https://alistair.cockburn.us/hexagonal-architecture/) - isolate the application core from external systems behind ports, with swappable adapters
 - [Layered architecture](https://martinfowler.com/bliki/PresentationDomainDataLayering.html) - horizontal technical layers (`api/services/domain/infrastructure`)
-- [Vertical Slice Architecture](https://www.jimmybogard.com/vertical-slice-architecture/) - organise by feature; each slice owns everything from transport binding down to data access
+- [Vertical Slice Architecture](https://www.jimmybogard.com/vertical-slice-architecture/) - organize by feature; each slice owns everything from transport binding down to data access
 
 ## Decision Outcome
 
@@ -44,7 +44,7 @@ A 'slice' is a single sub-package which owns a feature end to end. A slice impor
 ```text
 {slice}/               # new sub-package
 ├── models.py          # domain types: plain dataclasses/pydantic models (no framework imports)
-├── services.py        # behaviour: fetch/compute/store/etc..., takes dependencies as arguments (DI)
+├── services.py        # behavior: fetch/compute/store/etc..., takes dependencies as arguments (DI)
 ├── dependencies.py    # aliases that hand services what they need
 └── {routers,gql}.py  # entrypoints: (REST, GQL)
 ```
@@ -52,6 +52,8 @@ A 'slice' is a single sub-package which owns a feature end to end. A slice impor
 A slice can have more or less modules in it depending on what it needs to do.
 
 `models.py` and `services.py` are pretty much always required, with entrypoints and `dependencies.py` depending on the use case.
+
+A slice may hold sub-packages for parts that exist only within it, as [Netflix Dispatch's `case/type/`](https://github.com/Netflix/dispatch/tree/main/src/dispatch/case/type) holds the types of a case. `views/table/` holds the table's layout model, which only a table view has. The view, its change log and the change mutation stay at the top of `views/`.
 
 ### Target Layout
 
@@ -84,6 +86,9 @@ damnit_api/
 │   └── gql.py       #   Strawberry types + Query/Subscription contributions
 │
 ├── auth/            # OIDC flow, sessions, tokens, users, authz policy
+├── users/           # the people who change what is saved
+├── views/           # saved views of every kind and their changes
+│   └── table/       #   the table's layout model
 ├── contextfile/     # context-file (REST) endpoints
 ├── mymdc/           # MyMdC port
 ├── databases/       # the API's own database files, one subpackage each:
@@ -103,7 +108,11 @@ damnit_api/
 ### Dependency Direction
 
 - `core` imports nothing from the application.
-- Feature packages (`runs`, `proposals`, `auth`, `contextfile`) may import `core` and infrastructure (`mymdc`, `databases`), never each other's internals. Allowed cross-feature edges are explicit and narrow: `auth → proposals` (membership needs proposal metadata) - never the reverse.
+- Feature packages (`runs`, `proposals`, `auth`, `contextfile`, `views`, `users`) may import `core` and infrastructure (`mymdc`, `databases`), never each other's internals. Only these cross-feature edges are allowed, and never in reverse:
+  - `auth → proposals`: the access policy needs proposal metadata.
+  - `views → users`: a change records the person who made it.
+  - `views → auth`: its fields' permission classes.
+- A slice may import the GraphQL input types that several slices take, in `graphql/inputs.py`, which imports nothing from a slice. Importing it still runs `graphql/__init__.py`, which loads `queries` and `subscriptions`.
 - Infrastructure (`mymdc`, `databases`) imports only `core` and `settings`.
 - `graphql/schema.py` and `app.py` may import everything (composition).
 - Domain and service modules never import Litestar or Strawberry; framework types appear only in `routers.py`, `gql.py`, `dependencies.py`, and permission classes.

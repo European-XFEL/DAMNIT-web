@@ -18,10 +18,12 @@ For more information, see [ADR-000](adr/000-vertical-slice-architecture.md).
 
 | Package                           | Capability                              | What belongs there                                                                                                        | Status  | Today                                                                     |
 | --------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------- |
-| `runs/`                           | Run/variable data - the core domain     | Domain models, repository interface + implementations, serialisation, preview extraction, its GraphQL types and resolvers | Planned | `db.py` + `data.py`; resolvers in `graphql/queries.py`/`subscriptions.py` |
+| `runs/`                           | Run/variable data - the core domain     | Domain models, repository interface + implementations, serialization, preview extraction, its GraphQL types and resolvers | Planned | `db.py` + `data.py`; resolvers in `graphql/queries.py`/`subscriptions.py` |
 | `proposals/`                      | Proposal metadata and lookup            | Proposal models, MyMdC-backed metadata services, path locator                                                             | Planned | `metadata/`                                                               |
-| `auth/`                           | Authentication and authorization        | OAuth flow, sessions, token store, `User`, permission classes, the membership policy                                      | Partial | Policy still in `metadata/services.py`                                    |
+| `auth/`                           | Authentication and authorization        | OAuth flow, sessions, token store, `User`, permission classes, the access policy                                          | Partial | Policy still in `metadata/services.py`                                    |
 | `contextfile/`                    | Context-file viewing                    | File reading, watching, its routes                                                                                        | Done    | As-is                                                                     |
+| `views/`                          | Saved views of every kind               | The views and their change log, the change mutation, one sub-package per kind's layout model: `table/`                    | Done    | As-is                                                                     |
+| `users/`                          | The people who change saved views       | Writing a person, or their newest name, inside the caller's transaction                                                   | Done    | As-is                                                                     |
 | `graphql/`                        | GraphQL transport only                  | Schema assembly, context, directives, controller binding - no resolvers, no domain logic                                  | Partial | Assembly still in `shared/gql.py`; resolvers still here                   |
 | `databases/`                      | The app's own DB files (infrastructure) | One subpackage per file with its engine, migrations, models: `views/` for `views.sqlite`, `proposals/` for `proposals.sqlite` | Partial | Library `libs/databases` (`damnit_web.databases`); the engine global and `DBSession` stay in `_db/` |
 | `mymdc/`                          | MyMdC client (infrastructure)           | Ports, clients, vendored models                                                                                           | Partial | Library `libs/mymdc` (`damnit_web.mymdc`); the client global and its dependency stay in `_mymdc/`   |
@@ -43,7 +45,7 @@ Where new code goes:
 ```mermaid
 flowchart LR
     root["<b>composition root</b> (main/state)<br/>may import everything; nothing imports it"]
-    slices["<b>slices</b>: runs, proposals, auth, contextfile, graphql (transport)<br/>no slice → slice imports, except via a slice's public interface"]
+    slices["<b>slices</b>: runs, proposals, auth, contextfile, views, users, graphql (transport)<br/>no slice → slice imports, except via a slice's public interface"]
     infra["<b>infrastructure</b>: libs/databases, libs/mymdc<br/>never import slices"]
     core["<b>core</b>: libs/core types; errors, converters<br/>imports nothing app-specific"]
 

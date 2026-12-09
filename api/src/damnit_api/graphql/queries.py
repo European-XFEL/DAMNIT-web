@@ -14,8 +14,9 @@ from ..runs.sqlite import (
     order_by_active,
 )
 from ..runs.types import KNOWN_DTYPES, DamnitRun, TableMeta
+from .inputs import DatabaseInput, RunIdInput
 from .metadata import fetch_metadata
-from .utils import DatabaseInput, RunIdInput, fetch_info
+from .utils import fetch_info
 
 logger = get_logger()
 

@@ -2,23 +2,9 @@ from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
-import strawberry
 from sqlalchemy import select, tuple_
 
 from ..runs.sqlite import async_table, get_session
-from ..shared.const import DEFAULT_PROPOSAL
-
-
-@strawberry.input
-class DatabaseInput:
-    proposal: str | None = strawberry.field(default=DEFAULT_PROPOSAL)
-    path: str | None = strawberry.field(default=strawberry.UNSET)
-
-
-@strawberry.input
-class RunIdInput:
-    proposal: str
-    run: int
 
 
 @dataclass
