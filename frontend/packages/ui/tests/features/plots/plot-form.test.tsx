@@ -28,10 +28,9 @@ async function renderForm() {
 
 type Form = Awaited<ReturnType<typeof renderForm>>['form']
 
-async function choose(
-  form: Form,
-  { label, option }: { label: string; option: string }
-) {
+type ChooseOptions = { label: string; option: string }
+
+async function choose(form: Form, { label, option }: ChooseOptions) {
   await form.getByLabelText(label).fill(option)
   await form.getByRole('option', { name: option }).click()
 }

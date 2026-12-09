@@ -137,11 +137,10 @@ async function tabToMatch() {
   await userEvent.tab()
 }
 
+type DragOptions = { label: string; key?: 'ArrowDown' | 'ArrowUp' }
+
 // One place along, by the keyboard half of the gesture.
-async function drag(
-  screen: Screen,
-  { label, key = 'ArrowDown' }: { label: string; key?: 'ArrowDown' | 'ArrowUp' }
-) {
+async function drag(screen: Screen, { label, key = 'ArrowDown' }: DragOptions) {
   handle(screen, label).element().focus()
   await userEvent.keyboard('{Space}')
   await userEvent.keyboard(`{${key}}`)
