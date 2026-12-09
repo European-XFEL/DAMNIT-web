@@ -1019,21 +1019,21 @@
 <td>The app's own DB files (infrastructure)</td>
 <td>One subpackage per file with its engine, migrations, models: <code>views/</code> for <code>views.sqlite</code>, <code>proposals/</code> for <code>proposals.sqlite</code></td>
 <td>Partial</td>
-<td><code>views/</code> done; <code>proposals/</code> migrations, engine still in <code>_db/</code></td>
+<td>Library <code>libs/databases</code> (<code>damnit_web.databases</code>); the engine global and <code>DBSession</code> stay in <code>_db/</code></td>
 </tr>
 <tr>
 <td><code>mymdc/</code></td>
 <td>MyMdC client (infrastructure)</td>
 <td>Ports, clients, vendored models</td>
-<td>Planned</td>
-<td><code>_mymdc/</code></td>
+<td>Partial</td>
+<td>Library <code>libs/mymdc</code> (<code>damnit_web.mymdc</code>); the client global and its dependency stay in <code>_mymdc/</code></td>
 </tr>
 <tr>
 <td><code>core/</code></td>
 <td>Cross-cutting, framework-free</td>
 <td>Shared error classes (see <a href="../adr/001-error-classes/">ADR-001</a>), <code>DamnitType</code>, value types, converters</td>
-<td>Planned</td>
-<td><code>shared/</code> + <code>utils.py</code></td>
+<td>Partial</td>
+<td>Value types in library <code>libs/core</code> (<code>damnit_web.core.types</code>); the rest in <code>shared/</code> + <code>utils.py</code></td>
 </tr>
 <tr>
 <td><code>main.py</code> / <code>app.py</code> / <code>state.py</code></td>
@@ -1044,6 +1044,7 @@
 </tr>
 </tbody>
 </table>
+<p>The infrastructure and <code>core</code> code that the sync services share with the API lives in uv workspace libraries under <code>libs/</code>. A library never imports <code>damnit_api</code>, and takes its configuration as arguments. The API's composition root keeps the global client and engines that it builds from them.</p>
 <p>Where new code goes:</p>
 <ul>
 <li>Business logic: the slice that owns the capability.</li>
@@ -1056,8 +1057,8 @@
 <div class="highlight"><pre><span></span><code>flowchart LR
     root[&quot;&lt;b&gt;composition root&lt;/b&gt; (main/state)&lt;br/&gt;may import everything; nothing imports it&quot;]
     slices[&quot;&lt;b&gt;slices&lt;/b&gt;: runs, proposals, auth, contextfile, views, users, graphql (transport)&lt;br/&gt;no slice → slice imports, except via a slice&#39;s public interface&quot;]
-    infra[&quot;&lt;b&gt;infrastructure&lt;/b&gt;: databases, mymdc&lt;br/&gt;never import slices&quot;]
-    core[&quot;&lt;b&gt;core&lt;/b&gt;: errors, types, converters&lt;br/&gt;imports nothing app-specific&quot;]
+    infra[&quot;&lt;b&gt;infrastructure&lt;/b&gt;: libs/databases, libs/mymdc&lt;br/&gt;never import slices&quot;]
+    core[&quot;&lt;b&gt;core&lt;/b&gt;: libs/core types; errors, converters&lt;br/&gt;imports nothing app-specific&quot;]
 
     root --&gt; slices --&gt; infra --&gt; core
 </code></pre></div>
@@ -1073,7 +1074,7 @@
 <li>This means that services should not apply authorization rules themselves.</li>
 <li><strong>No <code>if settings.is_local:</code> outside the composition root:</strong> Local mode is selected by composition, not conditionals throughout the codebase.</li>
 </ol>
-<p>Note that these are currently only enforced by convention/review. Import linter/archetecture check tool is planned to be added.</p>
+<p>Note that these are currently only enforced by convention/review. Import linter/architecture check tool is planned to be added. One edge is checked already: Ruff bans <code>damnit_api</code> imports under <code>libs/</code>, and CI imports each library in an environment without <code>damnit_api</code>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Current issues</p>
 <ul>
