@@ -37,6 +37,8 @@ type TableProps = {
   plotWindowLink?: (plot: PlotSpec) => string
 }
 
+type ShowPlotMenuOptions = { plot: PlotSpec; subtitle: string }
+
 function Table({ onPlot, plotWindowLink }: TableProps) {
   const gridRef = useRef<RunGridRef>(null)
 
@@ -97,7 +99,7 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
   // menus differ only in the plot that entry draws.
   const showPlotMenu = (
     position: Point,
-    { plot, subtitle }: { plot: PlotSpec; subtitle: string }
+    { plot, subtitle }: ShowPlotMenuOptions
   ) => {
     setContextMenu({
       position,
