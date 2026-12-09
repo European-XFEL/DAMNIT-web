@@ -1,4 +1,4 @@
-import { chunk, partition } from 'lodash-es'
+import { chunk, difference, partition } from 'lodash-es'
 
 import type { PreviewRunsResult } from '#src/features/plots/preview-plot.graphql'
 import type { PreviewReason } from '#src/features/plots/preview-plot.types'
@@ -42,11 +42,8 @@ export type Settled = {
 
 const add = (set: ReadonlySet<number>, runs: number[]) =>
   new Set([...set, ...runs])
-const remove = (set: ReadonlySet<number>, runs: number[]) => {
-  const removed = new Set(runs)
-
-  return new Set([...set].filter((run) => !removed.has(run)))
-}
+const remove = (set: ReadonlySet<number>, runs: number[]) =>
+  new Set(difference([...set], runs))
 
 // A run that comes back with no cell, or is left out, has no such variable, so
 // it settles as missing.
