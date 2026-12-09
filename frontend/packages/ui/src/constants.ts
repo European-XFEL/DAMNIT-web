@@ -26,6 +26,9 @@ export const CONTACT_EMAIL = 'da@xfel.eu'
 
 export const BASE_URL = formatUrl(import.meta.env.VITE_BASE_URL)
 export const VERSION: string = import.meta.env.VITE_VERSION
+export const FEEDBACK_MAILTO = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
+  `DAMNIT-web ${VERSION} feedback`
+)}`
 export const HTTP_URL = window.location.origin + BASE_URL
 
 const wsProtocol = window.location.origin.startsWith('https') ? 'wss' : 'ws'
