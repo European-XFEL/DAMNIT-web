@@ -1,5 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import { useApolloClient, useQuery, useReactiveVar } from '@apollo/client/react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import { useApolloClient, useReactiveVar } from '@apollo/client/react'
 import { useDidUpdate } from '@mantine/hooks'
 import { max, min, partition } from 'lodash-es'
 
@@ -64,6 +70,38 @@ const MISSING: CellPreview = {
 
 const hasData = (preview: PreviewData) => 'data' in preview
 
+// Read in render, and re-rendered by the cache's own broadcast. A useQuery
+// watch reports a write a task late, after the request that wrote it settled.
+function useCachedCells(ids: string[]) {
+  const { cache } = useApolloClient()
+  const idsKey = ids.join(',')
+  const subscribe = useCallback(
+    (onChange: () => void) =>
+      idsKey
+        ? cache.watch({
+            query: CACHED_PREVIEWS_QUERY,
+            variables: { ids: idsKey.split(',') },
+            optimistic: true,
+            returnPartialData: true,
+            callback: onChange,
+          })
+        : () => {},
+    [cache, idsKey]
+  )
+
+  // The cache hands back the same result until a watched cell changes
+  return useSyncExternalStore(subscribe, () =>
+    ids.length
+      ? cache.diff<{ cachedCells: PreviewCell[] }>({
+          query: CACHED_PREVIEWS_QUERY,
+          variables: { ids },
+          optimistic: true,
+          returnPartialData: true,
+        }).result
+      : undefined
+  )
+}
+
 export function usePreviewPlotData({
   runs: plotRuns,
   variable,
@@ -80,15 +118,7 @@ export function usePreviewPlotData({
   const idOf = (run: number) =>
     cellId({ database: proposal, proposal, run, name: variable })
   const runOf = new Map(runs.map((run) => [idOf(run), run]))
-  const { data: cached } = useQuery<{ cachedCells: PreviewCell[] }>(
-    CACHED_PREVIEWS_QUERY,
-    {
-      variables: { ids: [...runOf.keys()] },
-      fetchPolicy: 'cache-only',
-      returnPartialData: true,
-      skip,
-    }
-  )
+  const cached = useCachedCells([...runOf.keys()])
 
   const [runsState, update] = useState(EMPTY_RUNS)
   const { requests, done, missing, attempts, waiting, ticks, reloads } =
@@ -293,11 +323,9 @@ export function usePreviewPlotData({
     (run) => needed.has(run) && !canTry(attempts, run)
   )
 
-  // A run whose data answered still loads until the cache broadcasts the write
   const loading =
     requests.some(({ runs }) => runs.some((run) => !rechecking.has(run))) ||
     wanted.data.length > 0 ||
-    unloaded.some(({ run }) => done.data.has(run)) ||
     [...waiting].some((run) => !rechecking.has(run) && canTry(attempts, run)) ||
     withoutMeta.some((run) => canTry(attempts, run))
   const status = previewStatus({
