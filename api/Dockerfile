@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 FROM python:3.13-slim
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.11.4 /uv /uvx /bin/
 
 WORKDIR /src/damnit-web
 
@@ -11,14 +11,19 @@ ENV \
   UV_LINK_MODE=copy \
   UV_CACHE_DIR=/opt/uv-cache/
 
-# Copy workspace root + API project metadata for dependency install
+# Copy workspace root + member metadata for dependency install
 COPY pyproject.toml uv.lock ./
 COPY api/pyproject.toml api/
+COPY libs/core/pyproject.toml libs/core/
+COPY libs/databases/pyproject.toml libs/databases/
+COPY libs/mymdc/pyproject.toml libs/mymdc/
 
+# Not --frozen: it also installs the root project's dev group, which the next sync drops
 RUN --mount=type=cache,target=/opt/uv-cache/ \
-  uv sync --locked --package damnit-api --no-install-project
+  uv sync --locked --package damnit-api --no-install-workspace
 
 # Copy only the files needed to install the project
+COPY libs/ libs/
 COPY api/README.md api/
 COPY api/src/ api/src/
 

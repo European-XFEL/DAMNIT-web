@@ -1,5 +1,6 @@
 """Strawberry permissions for GraphQL authorization."""
 
+from damnit_web.core.types import proposal_number
 from strawberry.exceptions import StrawberryGraphQLError
 from strawberry.permission import BasePermission
 from strawberry.types import Info
@@ -7,7 +8,6 @@ from strawberry.types import Info
 from .. import get_logger
 from ..metadata.services import check_user_may_view, check_user_may_write
 from ..shared.errors import ForbiddenError, UnauthenticatedError
-from ..shared.models import proposal_number
 
 logger = get_logger()
 

@@ -1,13 +1,13 @@
 """Metadata routers."""
 
+from damnit_web.core.types import ProposalNumber
+from damnit_web.databases.proposals.models import ProposalMeta
 from fastapi import APIRouter
 
 from .._db.dependencies import DBSession
 from .._mymdc.dependencies import MyMdCClient
 from ..auth.dependencies import User
-from ..shared.models import ProposalNumber
 from . import services
-from .models import ProposalMeta
 
 router = APIRouter(prefix="/metadata", tags=["metadata"])
 

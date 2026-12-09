@@ -1,11 +1,11 @@
 import httpx
 import pytest
+from damnit_web.mymdc.clients import MyMdCClientMock
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 import damnit_api._db
-from damnit_api._mymdc.clients import MyMdCClientMock
-from damnit_api._mymdc.ports import MyMdCPort
+from damnit_api._mymdc.dependencies import get_client
 from damnit_api.auth.models import OAuthUserInfo
 from damnit_api.main import create_app
 from damnit_api.shared.settings import settings
@@ -48,7 +48,7 @@ def app(monkeypatch, _fresh_app_db):
     mymdc = MyMdCClientMock(cassette_file=MYMDC_CASSETTE)
     app = create_app()
     app.dependency_overrides[OAuthUserInfo.from_connection] = lambda: USER
-    app.dependency_overrides[MyMdCPort.from_global] = lambda: mymdc
+    app.dependency_overrides[get_client] = lambda: mymdc
 
     return app
 

@@ -1,8 +1,18 @@
 from typing import Annotated
 
+from damnit_web.mymdc import clients
 from fastapi import Depends
 
-from . import clients, ports
+from .. import _mymdc
 
-MyMdCClient = Annotated[clients.MyMdCClient, Depends(ports.MyMdCPort.from_global)]
+
+async def get_client() -> clients.MyMdCClient:  # noqa: RUF029  # async first
+    if _mymdc.CLIENT is None:
+        msg = "MyMdC client has not been initialized. Call bootstrap() first."
+        raise RuntimeError(msg)
+
+    return _mymdc.CLIENT
+
+
+MyMdCClient = Annotated[clients.MyMdCClient, Depends(get_client)]
 """Type alias for the MyMdC client dependency."""

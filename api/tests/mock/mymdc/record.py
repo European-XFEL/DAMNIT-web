@@ -1,13 +1,13 @@
-"""Record the MyMdC cassette (`tests/mock/mymdc/mymdc.yaml`).
+"""Record the MyMdC cassette (`api/tests/mock/mymdc/mymdc.yaml`).
 
 The cassette is the source of saved MyMdC data. The mock client replays it at runtime
 and in tests. To refresh it after a MyMdC API change:
 
 1. Put `DW_API_MYMDC__*` credentials in the repo-root `.env` (never committed).
-2. Run, from `api/`:
+2. Run, from the repo root:
 
-       set -a; source ../.env; set +a
-       uv run --group test python tests/mock/mymdc/record.py
+       set -a; source .env; set +a
+       uv run --package damnit-api --group test python api/tests/mock/mymdc/record.py
 
 3. Review the cassette diff, checking that no real identities or secrets remain
   (the scrub hooks below strip them, but verify before committing), then commit.
@@ -141,7 +141,7 @@ def scrub_response(response):
 
 
 async def record():
-    from damnit_api._mymdc.clients import MyMdCAuth, MyMdCClientAsync
+    from damnit_web.mymdc.clients import MyMdCAuth, MyMdCClientAsync
 
     auth = MyMdCAuth(
         client_id=os.environ["DW_API_MYMDC__CLIENT_ID"],

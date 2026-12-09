@@ -4,6 +4,7 @@ from enum import Enum
 
 import strawberry
 import strawberry.experimental.pydantic as st_pydantic
+from damnit_web.core.types import proposal_number
 from graphql import GraphQLError
 from pydantic import ValidationError
 from pydantic_core import ErrorDetails
@@ -19,7 +20,6 @@ from ..auth.permissions import (
 )
 from ..graphql.inputs import DatabaseInput
 from ..shared.errors import ForbiddenError, InvalidInputError
-from ..shared.models import proposal_number
 from . import models, services
 from .table.models import LayoutPatch
 

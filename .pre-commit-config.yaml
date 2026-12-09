@@ -12,7 +12,7 @@ repos:
           - id: check-toml
           - id: check-yaml
           # Patch files carry significant whitespace: a blank context line is a
-          # single space, and normalising it stops pnpm applying the patch.
+          # single space, and normalizing it stops pnpm applying the patch.
           - id: end-of-file-fixer
             stages: [pre-commit]
             exclude: ^frontend/(apps/demo/public/|patches/)
@@ -38,9 +38,9 @@ repos:
       rev: v0.15.8
       hooks:
           - id: ruff-check
-            files: ^(api|scripts)/
+            files: ^(api|libs|scripts)/
           - id: ruff-format
-            files: ^(api|scripts)/
+            files: ^(api|libs|scripts)/
 
     # Local hooks cd into subdirectories and strip the prefix from
     # file arguments so tools see project-relative paths.
@@ -50,7 +50,7 @@ repos:
             name: uv-lock
             entry: uv lock
             language: system
-            files: (^|api/)pyproject\.toml$|^uv\.lock$
+            files: (^|/)pyproject\.toml$|^uv\.lock$
             pass_filenames: false
 
           - id: check-characters

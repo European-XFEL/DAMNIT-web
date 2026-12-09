@@ -8,7 +8,9 @@ on:
       - "api/README.md"
       - "api/src/**"
       - "api/zensical.toml"
+      - "libs/*/src/**"
       - "api/pyproject.toml"
+      - "libs/*/pyproject.toml"
       - "uv.lock"
       - ".github/workflows/deploy-docs.yml"
   workflow_dispatch:

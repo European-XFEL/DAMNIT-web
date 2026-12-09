@@ -5,14 +5,14 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 import pytest_asyncio
+from damnit_web.databases import proposals
+from damnit_web.mymdc.clients import MyMdCClientMock
+from damnit_web.mymdc.models import Proposal, User, UserProposals
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from damnit_api._mymdc.clients import MyMdCClientMock
-from damnit_api._mymdc.models import Proposal, User, UserProposals
 from damnit_api.auth.models import DEV_USER
 from damnit_api.auth.models import User as WebUser
-from damnit_api.databases import proposals
 from damnit_api.metadata.services import (
     _fetch_proposal_meta,
     _get_proposal_meta_many,

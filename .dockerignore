@@ -17,3 +17,6 @@ api/tmp-*
 
 # Frontend (not needed for API image)
 frontend/
+
+# Library tests (not needed for API image)
+libs/*/tests

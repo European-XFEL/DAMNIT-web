@@ -1,6 +1,5 @@
 import pytest
-
-from damnit_api.shared.models import proposal_number
+from damnit_web.core.types import proposal_number
 
 
 def test_a_proposal_of_zero_or_past_sqlites_largest_integer_is_refused():

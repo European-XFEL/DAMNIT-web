@@ -6,6 +6,7 @@ on:
     paths:
       - "frontend/**"
       - "api/**"
+      - "libs/**"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/test-e2e.yml"
@@ -13,6 +14,7 @@ on:
     paths:
       - "frontend/**"
       - "api/**"
+      - "libs/**"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/test-e2e.yml"

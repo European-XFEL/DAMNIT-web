@@ -6,10 +6,11 @@ from typing import TYPE_CHECKING
 
 import strawberry
 import strawberry.experimental.pydantic as st_pydantic
+from damnit_web.databases.proposals import models
 
 from .. import get_logger
 from ..auth.permissions import IsAuthenticated
-from . import models, services
+from . import services
 
 if TYPE_CHECKING:
     from ..shared.gql import Context

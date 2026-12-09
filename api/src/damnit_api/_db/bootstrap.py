@@ -6,14 +6,9 @@ and dependencies for FastAPI integration.
 
 from typing import TYPE_CHECKING
 
-from sqlalchemy.ext.asyncio import (
-    async_sessionmaker,
-    create_async_engine,
-)
-from sqlmodel.ext.asyncio.session import AsyncSession
+from damnit_web.databases import proposals
 
 from .. import get_logger
-from ..databases import proposals
 
 logger = get_logger()
 
@@ -34,9 +29,10 @@ async def bootstrap(settings: "Settings") -> None:
 
     await proposals.migrate(settings.proposals_db_path)
 
-    db_url = f"sqlite+aiosqlite:///{settings.proposals_db_path}"
-    await logger.ainfo("Configuring database engine", db_url=db_url)
-    damnit_api._db.__ENGINE = create_async_engine(str(db_url), echo=False, future=True)
-    damnit_api._db.__SESSION_LOCAL = async_sessionmaker(
-        bind=damnit_api._db.__ENGINE, class_=AsyncSession, expire_on_commit=False
+    await logger.ainfo(
+        "Configuring database engine", db_path=str(settings.proposals_db_path)
+    )
+    damnit_api._db.__ENGINE = await proposals.create_engine(settings.proposals_db_path)
+    damnit_api._db.__SESSION_LOCAL = await proposals.create_sessionmaker(
+        damnit_api._db.__ENGINE
     )
