@@ -637,8 +637,8 @@ describe('watching runs change', () => {
     expect(preview().status).toBe('ready')
   })
 
-  test("a run whose data another plot's metadata drops leaves the plot ready, not loading", async () => {
-    const { cache, wrapper } = setup()
+  test("a run whose data another plot's metadata drops is asked for its data again, and draws", async () => {
+    const { server, cache, wrapper } = setup()
     const { preview } = await renderPreview([1, 2], wrapper)
     await vi.waitFor(() => {
       expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
@@ -669,7 +669,10 @@ describe('watching runs change', () => {
     })
 
     await vi.waitFor(() => {
-      expect(tracedRuns(preview())).toEqual(['Run 1'])
+      expect(server.dataRequests()).toEqual([[1, 2], [2]])
+    })
+    await vi.waitFor(() => {
+      expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
     })
     expect(preview().status).toBe('ready')
   })

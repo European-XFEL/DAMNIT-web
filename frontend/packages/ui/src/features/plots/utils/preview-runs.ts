@@ -29,13 +29,15 @@ export type RunsState = {
   requests: readonly PreviewRequest[]
   // Never starts over, so no two requests share a key.
   nextKey: number
-  // Runs a request is done with, which the cache may not have broadcast yet.
-  done: Record<PreviewFields, ReadonlySet<number>>
+  // Runs either request loaded since the plot opened, so a cached reason is
+  // asked again once.
+  rechecked: ReadonlySet<number>
   // Runs that came back with no cell, which the cache cannot hold.
   missing: ReadonlySet<number>
   // Failed reads per run, counted until one answers.
   attempts: ReadonlyMap<number, number>
-  // Runs that failed since the last retry, waiting for the retry clock.
+  // Runs that failed since the last retry and can try again, waiting for the
+  // retry clock.
   waiting: ReadonlySet<number>
   // Each tick of the retry clock counts, so the clock starts again for a run
   // that failed in the same render as the tick.
@@ -48,7 +50,7 @@ export type RunsState = {
 export const EMPTY_RUNS: RunsState = {
   requests: [],
   nextKey: 0,
-  done: { meta: new Set(), data: new Set() },
+  rechecked: new Set(),
   missing: new Set(),
   attempts: new Map(),
   waiting: new Set(),
@@ -129,30 +131,6 @@ export function requestRuns(
   }
 }
 
-type NextDoneOptions = {
-  fields: PreviewFields
-  settled: Settled
-}
-
-// A missing run gets its metadata again once its cell is back, then its data.
-// Until then its data counts as done, as the cache may show a stale cell.
-function nextDone(
-  { meta, data }: RunsState['done'],
-  { fields, settled }: NextDoneOptions
-): RunsState['done'] {
-  const { loaded, missing } = settled
-
-  return fields === 'meta'
-    ? {
-        meta: add(remove(meta, missing), loaded),
-        data: remove(data, loaded),
-      }
-    : {
-        meta: remove(meta, missing),
-        data: add(data, [...loaded, ...missing]),
-      }
-}
-
 // A run that answers starts its next request on a fresh count.
 function nextAttempts(
   attempts: RunsState['attempts'],
@@ -211,14 +189,19 @@ export function settleRequest(
   }
 
   const fresh = [...settled.loaded, ...settled.missing]
+  const attempts = nextAttempts(state.attempts, settled)
 
   return {
     ...state,
     requests: state.requests.filter((other) => other !== request),
-    done: nextDone(state.done, { fields: request.fields, settled }),
+    // A missing run's reason is asked again once its cell is back
+    rechecked: add(remove(state.rechecked, settled.missing), settled.loaded),
     missing: add(remove(state.missing, settled.loaded), settled.missing),
-    attempts: nextAttempts(state.attempts, settled),
-    waiting: add(state.waiting, settled.failed),
+    attempts,
+    waiting: add(
+      state.waiting,
+      settled.failed.filter((run) => canTry(attempts, run))
+    ),
     reloads:
       request.fields === 'data' ? remove(state.reloads, fresh) : state.reloads,
   }

@@ -107,32 +107,29 @@ test('a request takes a key no earlier request had, even once that one settled',
   expect(requests.map(({ key }) => key)).toEqual([1])
 })
 
-test('a run whose metadata is read again loads its data again', () => {
-  const state: RunsState = {
-    ...requested('meta', [1]),
-    done: { meta: new Set(), data: new Set([1, 2]) },
-  }
+test('a run whose metadata loads has its cached reason rechecked', () => {
+  const state = requested('meta', [1, 2])
 
-  const { done } = settleRequest(state, {
+  const { rechecked } = settleRequest(state, {
     key: 0,
-    settled: { loaded: [1], failed: [], missing: [] },
+    settled: { loaded: [1], failed: [2], missing: [] },
   })
 
-  expect(done).toEqual({ meta: new Set([1]), data: new Set([2]) })
+  expect(rechecked).toEqual(new Set([1]))
 })
 
-test('a run gone by its data request is asked for its metadata again, and for its data only once it has metadata', () => {
+test('a run gone by its data request has its cached reason rechecked again', () => {
   const state: RunsState = {
     ...requested('data', [1]),
-    done: { meta: new Set([1]), data: new Set() },
+    rechecked: new Set([1]),
   }
 
-  const { done, missing } = settleRequest(state, {
+  const { rechecked, missing } = settleRequest(state, {
     key: 0,
     settled: { loaded: [], failed: [], missing: [1] },
   })
 
-  expect(done).toEqual({ meta: new Set(), data: new Set([1]) })
+  expect(rechecked).toEqual(new Set())
   expect(missing).toEqual(new Set([1]))
 })
 

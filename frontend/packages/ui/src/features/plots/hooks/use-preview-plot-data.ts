@@ -121,7 +121,7 @@ export function usePreviewPlotData({
   const cached = useCachedCells([...runOf.keys()])
 
   const [runsState, update] = useState(EMPTY_RUNS)
-  const { requests, done, missing, attempts, waiting, ticks, reloads } =
+  const { requests, rechecked, missing, attempts, waiting, ticks, reloads } =
     runsState
 
   // The run's preview as the cache holds it, missing while a request found no
@@ -186,21 +186,15 @@ export function usePreviewPlotData({
       (run) =>
         seen.has(run) &&
         previewOf.get(run)?.__typename === 'PreviewUnavailable' &&
-        !done.meta.has(run)
+        !rechecked.has(run)
     )
   )
   const wanted = {
     meta: runs.filter(
-      (run) =>
-        (!previewOf.has(run) || rechecking.has(run)) &&
-        canAsk(run) &&
-        !done.meta.has(run)
+      (run) => (!previewOf.has(run) || rechecking.has(run)) && canAsk(run)
     ),
     data: toDisplay
-      .filter(
-        ({ run, preview }) =>
-          reloads.has(run) || (!hasData(preview) && !done.data.has(run))
-      )
+      .filter(({ run, preview }) => reloads.has(run) || !hasData(preview))
       .map(({ run }) => run)
       .filter(canAsk),
   }
@@ -294,11 +288,7 @@ export function usePreviewPlotData({
 
   // A failed run tries again on the live-updates clock, up to 3 times in all.
   // The wait follows the run's own tries, so a run that fails late starts short.
-  const triesSoFar = min(
-    [...waiting]
-      .filter((run) => canTry(attempts, run))
-      .map((run) => attempts.get(run) ?? 1)
-  )
+  const triesSoFar = min([...waiting].map((run) => attempts.get(run) ?? 1))
   useEffect(() => {
     if (triesSoFar === undefined) {
       return
@@ -326,7 +316,7 @@ export function usePreviewPlotData({
   const loading =
     requests.some(({ runs }) => runs.some((run) => !rechecking.has(run))) ||
     wanted.data.length > 0 ||
-    [...waiting].some((run) => !rechecking.has(run) && canTry(attempts, run)) ||
+    [...waiting].some((run) => !rechecking.has(run)) ||
     withoutMeta.some((run) => canTry(attempts, run))
   const status = previewStatus({
     loading,
