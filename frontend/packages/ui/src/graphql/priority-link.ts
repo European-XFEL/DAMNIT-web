@@ -75,23 +75,12 @@ export const createPriorityLink = ({
       (definition.kind === 'OperationDefinition' && definition.name?.value) ||
       ''
 
-    return new Observable((observer) => {
-      const rank = queuedOperations.indexOf(operationName)
-      if (rank === -1) {
-        const subscription = forward(operation).subscribe({
-          next: (response) => {
-            observer.next(response)
-          },
-          error: (error) => {
-            observer.error(error)
-          },
-          complete: () => {
-            observer.complete()
-          },
-        })
-        return () => subscription.unsubscribe()
-      }
+    const rank = queuedOperations.indexOf(operationName)
+    if (rank === -1) {
+      return forward(operation)
+    }
 
+    return new Observable((observer) => {
       const pending: PendingOperation = {
         rank,
         execute: () => forward(operation) as Observable<FetchResult>,
