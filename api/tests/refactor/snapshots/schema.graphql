@@ -57,6 +57,10 @@ The `JSON` scalar type represents JSON values as specified by [ECMA-404](https:/
 """
 scalar JSON @specifiedBy(url: "https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf")
 
+type Mutation {
+  change_default_view(database: DatabaseInput!, kind: ViewKind!, patch: JSON!, tab_id: String!, idempotency_key: String!): View!
+}
+
 type PreviewData {
   dtype: DamnitType!
   name: String!
@@ -108,6 +112,8 @@ type Query {
   extracted_data(database: DatabaseInput!, variable: String!, run: Int = null, id: RunIdInput = null): JSON
   read_only_for_user(proposal_number: Int!): Boolean
   proposal_metadata(proposal_numbers: [Int!]!): [ProposalMeta!]
+  default_view(database: DatabaseInput!, kind: ViewKind!): View!
+  views_read_only: Boolean!
 }
 
 type RunId {
@@ -128,6 +134,7 @@ type RunUpdates {
 
 type Subscription {
   run_updates(database: DatabaseInput!, since: Timestamp!): RunUpdates!
+  default_view_changes(database: DatabaseInput!, kind: ViewKind!, after: Int!): [ViewChange!]!
 }
 
 type TableMeta {
@@ -148,4 +155,20 @@ type User {
   name: String!
   preferred_username: String!
   proposals(start_after: DateTime = null): [ProposalMeta!]!
+}
+
+type View {
+  layout: JSON!
+  last_change_id: Int!
+}
+
+type ViewChange {
+  id: Int!
+  patch: JSON!
+  before: JSON!
+  tab_id: String
+}
+
+enum ViewKind {
+  TABLE
 }

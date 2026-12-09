@@ -112,6 +112,34 @@ async def views_db():
         yield engine
 
 
+def patch_permissions(
+    mocker, *, authenticated: bool, viewer: bool, writer: bool | None = None
+) -> None:
+    """`writer` follows `viewer` unless given, so a test can let a user view only."""
+    mocker.patch(
+        "damnit_api.auth.permissions.IsAuthenticated.has_permission",
+        new_callable=mocker.AsyncMock,
+        return_value=authenticated,
+    )
+    mocker.patch(
+        "damnit_api.auth.permissions.IsProposalViewer.has_permission",
+        new_callable=mocker.AsyncMock,
+        return_value=viewer,
+    )
+    # Without its own patch, `IsProposalWriter` inherits the viewer's and cannot differ
+    mocker.patch(
+        "damnit_api.auth.permissions.IsProposalWriter.has_permission",
+        new_callable=mocker.AsyncMock,
+        return_value=viewer if writer is None else writer,
+    )
+
+
+@pytest.fixture
+def bypass_proposal_permission(mocker):
+    """Bypass all proposal permission checks so tests focus on resolver logic."""
+    patch_permissions(mocker, authenticated=True, viewer=True)
+
+
 @pytest.fixture
 def damnit_dir():
     """The DAMNIT folder `local_client` serves; parametrize it to serve another."""

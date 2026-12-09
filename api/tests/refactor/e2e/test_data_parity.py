@@ -153,7 +153,7 @@ async def test_get_user_proposals_wire_shape_unchanged(logged_in_client, snapsho
 
     `_get_proposal_meta_many`'s default `only_with_damnit=True` drops the
     900xxx test proposals (recorded in the mymdc cassette, but with no
-    `usr/Shared/amore` directory in the fixture tree), so the membership set
+    `usr/Shared/amore` directory in the fixture tree), so the accessible set
     of {6996, 900000, 900001, 900549} (`tests/mock/mymdc/identity_map.py`)
     narrows to a single result here.
     """

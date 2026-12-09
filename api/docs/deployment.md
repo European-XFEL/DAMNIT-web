@@ -25,6 +25,11 @@ podman compose \
   up -d --build
 ```
 
+`api/compose.prod.yml` sets `DW_API_VIEWS_READ_ONLY=true`, so the API
+refuses every change to a saved view and stores no login. Its `environment`
+list wins over `api/.env`, so turning saved views on takes a commit that
+removes the line, once the data protection officer has answered.
+
 ### Test
 
 ```sh

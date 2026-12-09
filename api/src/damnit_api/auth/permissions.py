@@ -1,5 +1,6 @@
 """Strawberry permissions for GraphQL authorization."""
 
+from damnit_web.core.types import proposal_number
 from strawberry.exceptions import StrawberryGraphQLError
 from strawberry.permission import BasePermission
 from strawberry.types import Info
@@ -40,7 +41,7 @@ class IsProposalViewer(BasePermission):
             return False
 
         try:
-            proposal = int(proposal_str.strip("p"))
+            proposal = proposal_number(proposal_str)
         except (ValueError, TypeError):
             await logger.ainfo("Invalid proposal identifier", proposal=proposal_str)
             # NOTE: Strawberry shares one permission instance across all requests, so a

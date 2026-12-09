@@ -8,7 +8,7 @@
   },
   "packageManager": "pnpm@10.34.6",
   "scripts": {
-    "lint:prettier": "pnpm -r lint:prettier",
+    "lint:prettier": "prettier --check --cache .",
     "lint:eslint": "pnpm -r lint:eslint",
     "lint:tsc": "pnpm -r lint:tsc",
     "test": "pnpm -r test",

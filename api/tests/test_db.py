@@ -14,6 +14,7 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+import pytest_asyncio
 from sqlalchemy import text
 from sqlalchemy.pool import NullPool
 
@@ -45,6 +46,15 @@ def _make_damnit_db(proposal_root: Path):
         conn.executescript(RUNS_SCHEMA)
 
     return str(proposal_root)
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _keep_the_session_loop():  # noqa: RUF029  # async to run on the session loop
+    # asyncio.run unsets the current loop as it returns, and every async test
+    # in a later module runs on this one.
+    loop = asyncio.get_running_loop()
+    yield
+    asyncio.set_event_loop(loop)
 
 
 @pytest.fixture
@@ -102,8 +112,8 @@ def test_no_lingering_file_descriptor_after_read(damnit_db):
 # Table lookup
 
 
-# The asyncio.run in the test above leaves pytest-asyncio no current loop, so
-# this test runs its own, shared by both lookups: a new loop clears the miss.
+# This test runs its own loop, shared by both lookups: a new loop clears the
+# miss.
 @pytest.mark.filterwarnings("ignore::async_lru.AlruCacheLoopResetWarning")
 def test_a_table_created_after_a_lookup_missed_it_is_found(damnit_db):
     db_file = Path(damnit_db) / DAMNIT_PATH / "runs.sqlite"

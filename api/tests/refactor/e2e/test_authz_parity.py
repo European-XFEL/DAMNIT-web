@@ -1,18 +1,18 @@
 """Check that access-control outcomes stay the same during the refactor.
 
-The minted session user (`e2etester`) is a member of exactly the recorded proposals
-{900000, 900001, 900549} (see `tests/mock/mymdc/identity_map.py`), so membership and
-non-membership are fixture properties, not live MyMdC state.
+The minted session user (`e2etester`) may open exactly the recorded proposals
+{900000, 900001, 900549} (see `tests/mock/mymdc/identity_map.py`), so which proposals
+are accessible is a fixture property, not live MyMdC state.
 """
 
 import pytest
 
 pytestmark = [pytest.mark.vcr, pytest.mark.asyncio]
 
-# The fixture proposal: e2etester is a member AND its data exists on disk
+# The fixture proposal: e2etester may open it AND its data exists on disk
 # (tests/mock/data/gpfs/, wired in by the conftest)
-MEMBER_PROPOSAL = 6996
-NON_MEMBER_PROPOSAL = 700000
+ACCESSIBLE_PROPOSAL = 6996
+INACCESSIBLE_PROPOSAL = 700000
 
 FORBIDDEN_MESSAGE = "Access to this proposal is forbidden."
 
@@ -39,9 +39,11 @@ def metadata_query(proposal: int) -> dict:
     }
 
 
-async def test_runs_query_forbidden_for_non_member_unchanged(logged_in_client):
+async def test_runs_query_forbidden_for_inaccessible_proposal_unchanged(
+    logged_in_client,
+):
     response = await logged_in_client.post(
-        "/graphql", json=runs_query(NON_MEMBER_PROPOSAL)
+        "/graphql", json=runs_query(INACCESSIBLE_PROPOSAL)
     )
 
     assert response.status_code == 200
@@ -50,9 +52,11 @@ async def test_runs_query_forbidden_for_non_member_unchanged(logged_in_client):
     assert [e["message"] for e in payload["errors"]] == [FORBIDDEN_MESSAGE]
 
 
-async def test_metadata_query_forbidden_for_non_member_unchanged(logged_in_client):
+async def test_metadata_query_forbidden_for_inaccessible_proposal_unchanged(
+    logged_in_client,
+):
     response = await logged_in_client.post(
-        "/graphql", json=metadata_query(NON_MEMBER_PROPOSAL)
+        "/graphql", json=metadata_query(INACCESSIBLE_PROPOSAL)
     )
 
     assert response.status_code == 200
@@ -61,14 +65,16 @@ async def test_metadata_query_forbidden_for_non_member_unchanged(logged_in_clien
     assert [e["message"] for e in payload["errors"]] == [FORBIDDEN_MESSAGE]
 
 
-async def test_member_passes_authorization_unchanged(logged_in_client):
-    """A member is not blocked by the permission layer and the query succeeds.
+async def test_accessible_proposal_passes_authorization_unchanged(logged_in_client):
+    """A user who may open the proposal is not blocked, and the query succeeds.
 
     The fixture data tree serves the proposal's DAMNIT database, so this proves
-    the whole path: session -> membership -> path resolution -> run data.
+    the whole path: session -> access check -> path resolution -> run data.
     Detailed wire-shape assertions live in the data parity tests.
     """
-    response = await logged_in_client.post("/graphql", json=runs_query(MEMBER_PROPOSAL))
+    response = await logged_in_client.post(
+        "/graphql", json=runs_query(ACCESSIBLE_PROPOSAL)
+    )
 
     assert response.status_code == 200
     payload = response.json()
@@ -77,7 +83,7 @@ async def test_member_passes_authorization_unchanged(logged_in_client):
 
 
 async def test_graphql_query_without_session_answers_401(e2e_client):
-    response = await e2e_client.post("/graphql", json=runs_query(MEMBER_PROPOSAL))
+    response = await e2e_client.post("/graphql", json=runs_query(ACCESSIBLE_PROPOSAL))
 
     assert response.status_code == 401
     body = response.json()
