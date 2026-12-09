@@ -850,6 +850,38 @@ describe('reloading newer data', () => {
     expect(preview().outdated).toEqual([])
     expect(preview().reloading).toBe(false)
   })
+
+  // Apollo's own write of the response would keep the old cell in the run's
+  // cells, so the reload would draw the old data again.
+  test('a reload of a displayed run whose variable is gone says so', async () => {
+    let gone = false
+    let computedAt = 1000
+    const { cache, wrapper } = setup({
+      previewFor: (run) => (gone ? undefined : spectrumFor(run)),
+      computedAtFor: () => computedAt,
+    })
+
+    // Run 1 draws
+    const { preview } = await renderPreview([1], wrapper)
+    await vi.waitFor(() => {
+      expect(tracedRuns(preview())).toEqual(['Run 1'])
+    })
+
+    // A reprocess moves its cell on, and the next one removes the variable
+    computedAt = 5000
+    pushCell(cache, { run: 1, computedAt: 5000 })
+    await vi.waitFor(() => {
+      expect(preview().outdated).toEqual([1])
+    })
+    gone = true
+
+    // Reload
+    preview().reload()
+
+    await vi.waitFor(() => {
+      expect(preview().unavailable).toBe('missing')
+    })
+  })
 })
 
 describe('reopening a plot over a cached reason', () => {
