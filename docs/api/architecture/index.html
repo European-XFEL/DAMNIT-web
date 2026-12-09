@@ -949,7 +949,7 @@
 <p>This document summarises the <strong>target</strong> architectural pattern for the DAMNIT web API.</p>
 <p>Code may not have been refactored to match this pattern yet.</p>
 </div>
-<p><code>damnit_api</code> is organised as vertical feature slices with port/adapter edges.</p>
+<p><code>damnit_api</code> is organized as vertical feature slices with port/adapter edges.</p>
 <p>Vertical slices means that each capability owns a module containing everything from its HTTP/GraphQL surface down to its data access.</p>
 <p>Port/adapter edges means that I/O boundaries (external databases, MyMdC, etc...) are abstracted behind repositories and ports.</p>
 <p>For more information, see <a href="../adr/000-vertical-slice-architecture/">ADR-000</a>.</p>
@@ -968,7 +968,7 @@
 <tr>
 <td><code>runs/</code></td>
 <td>Run/variable data - the core domain</td>
-<td>Domain models, repository interface + implementations, serialisation, preview extraction, its GraphQL types and resolvers</td>
+<td>Domain models, repository interface + implementations, serialization, preview extraction, its GraphQL types and resolvers</td>
 <td>Planned</td>
 <td><code>db.py</code> + <code>data.py</code>; resolvers in <code>graphql/queries.py</code>/<code>subscriptions.py</code></td>
 </tr>
@@ -981,8 +981,8 @@
 </tr>
 <tr>
 <td><code>auth/</code></td>
-<td>Authentication and authorisation</td>
-<td>OAuth flow, sessions, token store, <code>User</code>, permission classes, the membership policy</td>
+<td>Authentication and authorization</td>
+<td>OAuth flow, sessions, token store, <code>User</code>, permission classes, the access policy</td>
 <td>Partial</td>
 <td>Policy still in <code>metadata/services.py</code></td>
 </tr>
@@ -990,6 +990,20 @@
 <td><code>contextfile/</code></td>
 <td>Context-file viewing</td>
 <td>File reading, watching, its routes</td>
+<td>Done</td>
+<td>As-is</td>
+</tr>
+<tr>
+<td><code>views/</code></td>
+<td>Saved views of every kind</td>
+<td>The views and their change log, the change mutation, one sub-package per kind's layout model: <code>table/</code></td>
+<td>Done</td>
+<td>As-is</td>
+</tr>
+<tr>
+<td><code>users/</code></td>
+<td>The people who change saved views</td>
+<td>Writing a person, or their newest name, inside the caller's transaction</td>
 <td>Done</td>
 <td>As-is</td>
 </tr>
@@ -1041,7 +1055,7 @@
 <h2 id="import-direction">Import direction<a class="headerlink" href="#import-direction" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code>flowchart LR
     root[&quot;&lt;b&gt;composition root&lt;/b&gt; (main/state)&lt;br/&gt;may import everything; nothing imports it&quot;]
-    slices[&quot;&lt;b&gt;slices&lt;/b&gt;: runs, proposals, auth, contextfile, graphql (transport)&lt;br/&gt;no slice → slice imports, except via a slice&#39;s public interface&quot;]
+    slices[&quot;&lt;b&gt;slices&lt;/b&gt;: runs, proposals, auth, contextfile, views, users, graphql (transport)&lt;br/&gt;no slice → slice imports, except via a slice&#39;s public interface&quot;]
     infra[&quot;&lt;b&gt;infrastructure&lt;/b&gt;: databases, mymdc&lt;br/&gt;never import slices&quot;]
     core[&quot;&lt;b&gt;core&lt;/b&gt;: errors, types, converters&lt;br/&gt;imports nothing app-specific&quot;]
 
@@ -1055,8 +1069,8 @@
 <li><strong>Composition root is the top:</strong> it may import everything, but nothing is allowed to import it.</li>
 <li>If importing a slice from the composition root forces a function-body import to avoid cycles, the type probably belongs in <code>core/</code>.</li>
 <li><strong>Composition root reads settings:</strong> everything else receives configuration as parameters.</li>
-<li><strong>Authorisation applied at the edge:</strong> routes and resolvers use dependencies and permission classes.</li>
-<li>This means that services should not apply authorisation rules themselves.</li>
+<li><strong>Authorization applied at the edge:</strong> routes and resolvers use dependencies and permission classes.</li>
+<li>This means that services should not apply authorization rules themselves.</li>
 <li><strong>No <code>if settings.is_local:</code> outside the composition root:</strong> Local mode is selected by composition, not conditionals throughout the codebase.</li>
 </ol>
 <p>Note that these are currently only enforced by convention/review. Import linter/archetecture check tool is planned to be added.</p>

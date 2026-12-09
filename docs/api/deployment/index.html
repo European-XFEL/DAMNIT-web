@@ -1052,6 +1052,10 @@ podman<span class="w"> </span>compose<span class="w"> </span><span class="se">\<
 <span class="w">  </span>--podman-build-args<span class="o">=</span><span class="s2">&quot;--network=host&quot;</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>up<span class="w"> </span>-d<span class="w"> </span>--build
 </code></pre></div>
+<p><code>api/compose.prod.yml</code> sets <code>DW_API_VIEWS_READ_ONLY=true</code>, so the API
+refuses every change to a saved view and stores no login. Its <code>environment</code>
+list wins over <code>api/.env</code>, so turning saved views on takes a commit that
+removes the line, once the data protection officer has answered.</p>
 <h3 id="test">Test<a class="headerlink" href="#test" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>ssh<span class="w"> </span>xdamnprd@max-exfl458.desy.de
 <span class="nb">cd</span><span class="w"> </span>~/srv/damnit-web/damnit-web-test

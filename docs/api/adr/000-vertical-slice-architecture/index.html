@@ -1147,7 +1147,7 @@
 
 <h1 id="adr-000-package-architecture-vertical-feature-slices-with-enforced-boundaries">ADR-000 - Package Architecture: Vertical Feature Slices with Enforced Boundaries<a class="headerlink" href="#adr-000-package-architecture-vertical-feature-slices-with-enforced-boundaries" title="Permanent link">&para;</a></h1>
 <h2 id="context-and-problem-statement">Context and Problem Statement<a class="headerlink" href="#context-and-problem-statement" title="Permanent link">&para;</a></h2>
-<p>The API backend in its current state (<a href="https://github.com/European-XFEL/DAMNIT-web/tree/f63f49564b195a2546f8ba6ee6ff0388603eba93">2026-06-16</a>) is difficult to reason about as behaviour is spread across modules, singletons, and import-time side effects, with features split between generic modules (<code>shared/</code>, <code>utils.py</code>, a monolithic <code>graphql/</code>) rather than owned in one place. Modules import each other in unexpected ways, and a change to one feature often requires touching several unrelated modules.</p>
+<p>The API backend in its current state (<a href="https://github.com/European-XFEL/DAMNIT-web/tree/f63f49564b195a2546f8ba6ee6ff0388603eba93">2026-06-16</a>) is difficult to reason about as behavior is spread across modules, singletons, and import-time side effects, with features split between generic modules (<code>shared/</code>, <code>utils.py</code>, a monolithic <code>graphql/</code>) rather than owned in one place. Modules import each other in unexpected ways, and a change to one feature often requires touching several unrelated modules.</p>
 <p>To try and improve this, we decided to formally define the architecture of the project, targeting a specific package layout, and defining some rules and best practices.</p>
 <h2 id="considered-options">Considered Options<a class="headerlink" href="#considered-options" title="Permanent link">&para;</a></h2>
 <ul>
@@ -1155,7 +1155,7 @@
 <li><a href="https://martinfowler.com/bliki/DomainDrivenDesign.html">Domain-Driven Design (tactical patterns)</a> - application services, aggregates, domain events</li>
 <li><a href="https://alistair.cockburn.us/hexagonal-architecture/">Hexagonal Architecture (Ports and Adapters)</a> - isolate the application core from external systems behind ports, with swappable adapters</li>
 <li><a href="https://martinfowler.com/bliki/PresentationDomainDataLayering.html">Layered architecture</a> - horizontal technical layers (<code>api/services/domain/infrastructure</code>)</li>
-<li><a href="https://www.jimmybogard.com/vertical-slice-architecture/">Vertical Slice Architecture</a> - organise by feature; each slice owns everything from transport binding down to data access</li>
+<li><a href="https://www.jimmybogard.com/vertical-slice-architecture/">Vertical Slice Architecture</a> - organize by feature; each slice owns everything from transport binding down to data access</li>
 </ul>
 <h2 id="decision-outcome">Decision Outcome<a class="headerlink" href="#decision-outcome" title="Permanent link">&para;</a></h2>
 <p>Chosen option: a combination of <strong>Vertical Slice Architecture</strong> and <strong>Ports and Adapters</strong>.</p>
@@ -1174,12 +1174,13 @@
 <p>A 'slice' is a single sub-package which owns a feature end to end. A slice imports <code>core</code> and infrastructure, never another slice's internals. The (rough) shape is:</p>
 <div class="highlight"><pre><span></span><code>{slice}/               # new sub-package
 ├── models.py          # domain types: plain dataclasses/pydantic models (no framework imports)
-├── services.py        # behaviour: fetch/compute/store/etc..., takes dependencies as arguments (DI)
+├── services.py        # behavior: fetch/compute/store/etc..., takes dependencies as arguments (DI)
 ├── dependencies.py    # aliases that hand services what they need
 └── {routers,gql}.py  # entrypoints: (REST, GQL)
 </code></pre></div>
 <p>A slice can have more or less modules in it depending on what it needs to do.</p>
 <p><code>models.py</code> and <code>services.py</code> are pretty much always required, with entrypoints and <code>dependencies.py</code> depending on the use case.</p>
+<p>A slice may hold sub-packages for parts that exist only within it, as <a href="https://github.com/Netflix/dispatch/tree/main/src/dispatch/case/type">Netflix Dispatch's <code>case/type/</code></a> holds the types of a case. <code>views/table/</code> holds the table's layout model, which only a table view has. The view, its change log and the change mutation stay at the top of <code>views/</code>.</p>
 <h3 id="target-layout">Target Layout<a class="headerlink" href="#target-layout" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>damnit_api/
 ├── main.py          # entrypoint: env/args → Settings → create_app
@@ -1209,6 +1210,9 @@
 │   └── gql.py       #   Strawberry types + Query/Subscription contributions
 │
 ├── auth/            # OIDC flow, sessions, tokens, users, authz policy
+├── users/           # the people who change what is saved
+├── views/           # saved views of every kind and their changes
+│   └── table/       #   the table&#39;s layout model
 ├── contextfile/     # context-file (REST) endpoints
 ├── mymdc/           # MyMdC port
 ├── databases/       # the API&#39;s own database files, one subpackage each:
@@ -1227,7 +1231,11 @@
 <h3 id="dependency-direction">Dependency Direction<a class="headerlink" href="#dependency-direction" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>core</code> imports nothing from the application.</li>
-<li>Feature packages (<code>runs</code>, <code>proposals</code>, <code>auth</code>, <code>contextfile</code>) may import <code>core</code> and infrastructure (<code>mymdc</code>, <code>databases</code>), never each other's internals. Allowed cross-feature edges are explicit and narrow: <code>auth → proposals</code> (membership needs proposal metadata) - never the reverse.</li>
+<li>Feature packages (<code>runs</code>, <code>proposals</code>, <code>auth</code>, <code>contextfile</code>, <code>views</code>, <code>users</code>) may import <code>core</code> and infrastructure (<code>mymdc</code>, <code>databases</code>), never each other's internals. Only these cross-feature edges are allowed, and never in reverse:</li>
+<li><code>auth → proposals</code>: the access policy needs proposal metadata.</li>
+<li><code>views → users</code>: a change records the person who made it.</li>
+<li><code>views → auth</code>: its fields' permission classes.</li>
+<li>A slice may import the GraphQL input types that several slices take, in <code>graphql/inputs.py</code>, which imports nothing from a slice. Importing it still runs <code>graphql/__init__.py</code>, which loads <code>queries</code> and <code>subscriptions</code>.</li>
 <li>Infrastructure (<code>mymdc</code>, <code>databases</code>) imports only <code>core</code> and <code>settings</code>.</li>
 <li><code>graphql/schema.py</code> and <code>app.py</code> may import everything (composition).</li>
 <li>Domain and service modules never import Litestar or Strawberry; framework types appear only in <code>routers.py</code>, <code>gql.py</code>, <code>dependencies.py</code>, and permission classes.</li>
