@@ -1036,12 +1036,14 @@ uv<span class="w"> </span>run<span class="w"> </span>-m<span class="w"> </span>d
 <p>An interactive GraphQL interface can be accessed at <code>localhost:8000/graphql</code>. More information can be found <a href="https://github.com/graphql/graphiql/tree/main/packages/graphiql">on the GraphiQL readme</a>.</p>
 <p>Running the server in a container can be done by:</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># Running container directly (from the repo root):</span>
-podman<span class="w"> </span>build<span class="w"> </span>-t<span class="w"> </span>damnit-web-api<span class="w"> </span>-f<span class="w"> </span>api/Dockerfile<span class="w"> </span>.
+podman<span class="w"> </span>build<span class="w"> </span>-t<span class="w"> </span>damnit-web-api<span class="w"> </span>-f<span class="w"> </span>api/Dockerfile<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--build-arg<span class="w"> </span><span class="nv">DAMNIT_WEB_VERSION</span><span class="o">=</span><span class="k">$(</span>scripts/version.sh<span class="k">)</span><span class="w"> </span>.
 podman<span class="w"> </span>run<span class="w"> </span>--env-file<span class="w"> </span>api/.env<span class="w"> </span>--rm<span class="w"> </span>-it<span class="w"> </span>damnit-web-api
 
 <span class="c1"># Via compose (from api/):</span>
-podman<span class="w"> </span>compose<span class="w"> </span>up
+<span class="nv">DAMNIT_WEB_VERSION</span><span class="o">=</span><span class="k">$(</span>../scripts/version.sh<span class="k">)</span><span class="w"> </span>podman<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>--build
 </code></pre></div>
+<p>The build stops when <code>DAMNIT_WEB_VERSION</code> is unset or empty. A plain <code>podman compose up</code> reuses the image it has and needs nothing set.</p>
 <h2 id="usage">Usage<a class="headerlink" href="#usage" title="Permanent link">&para;</a></h2>
 <h3 id="1-query-the-metadata">1. Query the metadata<a class="headerlink" href="#1-query-the-metadata" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code>query TableMetadataQuery {
