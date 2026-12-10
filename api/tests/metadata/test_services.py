@@ -157,9 +157,9 @@ async def test_a_row_another_process_stored_first_is_updated_not_inserted_twice(
     async with engine.begin() as connection:
         await connection.exec_driver_sql(
             "INSERT INTO proposal_meta (id, number, cycle, instrument, path, title,"
-            " principal_investigator, proposal_read_only, open_data, created_at,"
-            " updated_at)"
-            " VALUES (?, 900001, '201730', 'FXE', '', 'Stale', 'X', 0, 0,"
+            " principal_investigator, damnit_paths_searched, proposal_read_only,"
+            " open_data, created_at, updated_at)"
+            " VALUES (?, 900001, '201730', 'FXE', '', 'Stale', 'X', '[]', 0, 0,"
             " '2000-01-01 00:00:00', '2000-01-01 00:00:00')",
             (details.id,),
         )

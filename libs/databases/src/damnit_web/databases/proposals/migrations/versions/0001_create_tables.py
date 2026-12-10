@@ -30,7 +30,7 @@ def upgrade() -> None:
           start_date             DATETIME,
           end_date               DATETIME,
           damnit_path            VARCHAR,
-          damnit_paths_searched  JSON,
+          damnit_paths_searched  JSON NOT NULL,
           proposal_read_only     BOOLEAN NOT NULL,
           damnit_path_last_check DATETIME,
           embargo_ends_at        DATETIME,

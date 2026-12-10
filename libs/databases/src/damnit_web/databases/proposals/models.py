@@ -108,9 +108,7 @@ class ProposalMeta(Base, _AuditColumns):
     end_date: Mapped[datetime | None]
 
     damnit_path: Mapped[str | None]
-    damnit_paths_searched: Mapped[list[str]] = mapped_column(
-        JSON, nullable=True, default=list
-    )
+    damnit_paths_searched: Mapped[list[str]] = mapped_column(JSON, default=list)
 
     proposal_read_only: Mapped[bool] = mapped_column(default=False)
     damnit_path_last_check: Mapped[datetime | None] = mapped_column(UtcDateTime)
