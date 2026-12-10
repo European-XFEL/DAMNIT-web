@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApolloClient, useQuery, useReactiveVar } from '@apollo/client/react'
 import { useDidUpdate } from '@mantine/hooks'
-import { max } from 'lodash-es'
+import { max, min, partition } from 'lodash-es'
 
 import { cellId } from '@damnit-frontend/shared/constants'
 import { useAppSelector } from '#src/app/store/hooks'
@@ -91,7 +91,8 @@ export function usePreviewPlotData({
   )
 
   const [runsState, update] = useState(EMPTY_RUNS)
-  const { requests, done, missing, waiting, retries, reloads } = runsState
+  const { requests, done, missing, attempts, waiting, ticks, reloads } =
+    runsState
 
   // The run's preview as the cache holds it, missing while a request found no
   // cell and none has come since, and left out while unknown.
@@ -139,13 +140,17 @@ export function usePreviewPlotData({
   })
   const isLine = withData[0]?.preview.dtype === 'array1d'
   const toDisplay = isLine ? withData : withData.slice(0, 1)
+  const [displayed, unloaded] = partition(toDisplay, ({ preview }) =>
+    hasData(preview)
+  )
 
   const requested = new Set(requests.flatMap((request) => request.runs))
   const canAsk = (run: number) =>
-    !requested.has(run) && !waiting.has(run) && canTry(runsState, run)
+    !requested.has(run) && !waiting.has(run) && canTry(attempts, run)
   const withoutMeta = runs.filter((run) => !previewOf.has(run))
-  // DAMNIT may have computed a run again since the cache took its reason, so a
-  // plot asks once more as it opens, and shows the old reason meanwhile.
+
+  // DAMNIT may have computed a run again since the cache took its reason. So a
+  // plot asks once more as it opens, showing the old reason meanwhile.
   const rechecking = new Set(
     runs.filter(
       (run) =>
@@ -258,41 +263,43 @@ export function usePreviewPlotData({
   }, [])
 
   // A failed run tries again on the live-updates clock, up to 3 times in all.
-  const retrying = [...waiting].some((run) => canTry(runsState, run))
+  // The wait follows the run's own tries, so a run that fails late starts short.
+  const triesSoFar = min(
+    [...waiting]
+      .filter((run) => canTry(attempts, run))
+      .map((run) => attempts.get(run) ?? 1)
+  )
   useEffect(() => {
-    if (!retrying) {
+    if (triesSoFar === undefined) {
       return
     }
 
-    const timer = setTimeout(() => update(retryWaiting), retryDelay(retries))
+    const timer = setTimeout(
+      () => update(retryWaiting),
+      retryDelay(triesSoFar - 1)
+    )
 
     return () => clearTimeout(timer)
-  }, [retrying, retries])
+  }, [triesSoFar, ticks])
+
   const retryFailed = () => update(resetAttempts)
 
   const reconnects = useReactiveVar(reconnectCount)
   useDidUpdate(retryFailed, [reconnects])
 
-  const displayed = toDisplay.filter(({ preview }) => hasData(preview))
-
   // The runs out of tries that the plot needs, for their metadata or data.
-  const needed = new Set([
-    ...withoutMeta,
-    ...toDisplay
-      .filter(({ preview }) => !hasData(preview))
-      .map(({ run }) => run),
-  ])
+  const needed = new Set([...withoutMeta, ...unloaded.map(({ run }) => run)])
   const failedRuns = runs.filter(
-    (run) => needed.has(run) && !canTry(runsState, run)
+    (run) => needed.has(run) && !canTry(attempts, run)
   )
 
+  // A run whose data answered still loads until the cache broadcasts the write
   const loading =
     requests.some(({ runs }) => runs.some((run) => !rechecking.has(run))) ||
     wanted.data.length > 0 ||
-    [...waiting].some(
-      (run) => !rechecking.has(run) && canTry(runsState, run)
-    ) ||
-    withoutMeta.some((run) => canTry(runsState, run))
+    unloaded.some(({ run }) => done.data.has(run)) ||
+    [...waiting].some((run) => !rechecking.has(run) && canTry(attempts, run)) ||
+    withoutMeta.some((run) => canTry(attempts, run))
   const status = previewStatus({
     loading,
     failed: failedRuns.length > 0 && !displayed.length,
@@ -314,7 +321,7 @@ export function usePreviewPlotData({
   // A run no longer displayed is not asked again, so it ends its reload.
   const reload = () => update((state) => reloadRuns(state, outdated))
   const reloading = displayed.some(
-    ({ run }) => reloads.has(run) && canTry(runsState, run)
+    ({ run }) => reloads.has(run) && canTry(attempts, run)
   )
 
   // An image or a heatmap leaves out its other runs with data.

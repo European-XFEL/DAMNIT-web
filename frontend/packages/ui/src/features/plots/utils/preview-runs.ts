@@ -37,9 +37,9 @@ export type RunsState = {
   attempts: ReadonlyMap<number, number>
   // Runs that failed since the last retry, waiting for the retry clock.
   waiting: ReadonlySet<number>
-  // How many times the retry clock fired since a request last answered every
-  // run, which sets its next wait.
-  retries: number
+  // Each tick of the retry clock counts, so the clock starts again for a run
+  // that failed in the same render as the tick.
+  ticks: number
   // Displayed runs asked to reload, wanted despite their data until fresh data
   // answers or their tries run out.
   reloads: ReadonlySet<number>
@@ -52,7 +52,7 @@ export const EMPTY_RUNS: RunsState = {
   missing: new Set(),
   attempts: new Map(),
   waiting: new Set(),
-  retries: 0,
+  ticks: 0,
   reloads: new Set(),
 }
 
@@ -169,17 +169,17 @@ function nextAttempts(
   return next
 }
 
-export const canTry = ({ attempts }: RunsState, run: number) =>
+export const canTry = (attempts: RunsState['attempts'], run: number) =>
   (attempts.get(run) ?? 0) < MAX_ATTEMPTS
 
 // The retry clock fired, so the waiting runs are wanted again.
 export function retryWaiting(state: RunsState): RunsState {
-  return { ...state, waiting: new Set(), retries: state.retries + 1 }
+  return { ...state, waiting: new Set(), ticks: state.ticks + 1 }
 }
 
 // Try again and a reconnect ask every failed run now, off the retry clock.
 export function resetAttempts(state: RunsState): RunsState {
-  return { ...state, attempts: new Map(), waiting: new Set(), retries: 0 }
+  return { ...state, attempts: new Map(), waiting: new Set() }
 }
 
 export function reloadRuns(state: RunsState, runs: number[]): RunsState {
@@ -219,8 +219,6 @@ export function settleRequest(
     missing: add(remove(state.missing, settled.loaded), settled.missing),
     attempts: nextAttempts(state.attempts, settled),
     waiting: add(state.waiting, settled.failed),
-    // The server answers again, so a later failure waits the shortest time
-    retries: settled.failed.length ? state.retries : 0,
     reloads:
       request.fields === 'data' ? remove(state.reloads, fresh) : state.reloads,
   }

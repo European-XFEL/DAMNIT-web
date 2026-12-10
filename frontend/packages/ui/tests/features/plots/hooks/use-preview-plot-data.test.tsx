@@ -148,6 +148,28 @@ describe('opening a plot', () => {
     expect(preview().data.traces[0].y?.value).toEqual([1, 2])
   })
 
+  // The cache broadcasts a write a task after the data request settles
+  test('a line stays loading until the data it was answered draws', async () => {
+    const { wrapper } = setup()
+    const renders: { status: string; traces: number }[] = []
+
+    await render(
+      <Harness
+        runs={[1, 2]}
+        enabled
+        onRender={({ status, data }) => {
+          renders.push({ status, traces: data.traces.length })
+        }}
+      />,
+      { wrapper }
+    )
+
+    await vi.waitFor(() => {
+      expect(renders.at(-1)).toEqual({ status: 'ready', traces: 2 })
+    })
+    expect(renders).not.toContainEqual({ status: 'ready', traces: 0 })
+  })
+
   test("a plot adds none of its runs to the table's run list", async () => {
     const { cache, wrapper } = setup()
 
