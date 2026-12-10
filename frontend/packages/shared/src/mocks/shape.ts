@@ -125,7 +125,7 @@ type ShapePreviewOptions = {
 }
 
 // An example stores its preview in the old `extracted_data` format. This
-// converts it to `Cell.preview`, the type round's fields alone unless `full`.
+// converts it to `Cell.preview`, the meta request's fields alone unless `full`.
 export function shapePreview(
   preview: ExamplePreview,
   { full, computedAt = null }: ShapePreviewOptions
@@ -200,7 +200,7 @@ type ShapePreviewRunOptions = {
   proposal: string
   run: number
   variable: string
-  // The fields the round selects past the cell's id and name
+  // The fields the request selects past the cell's id and name
   cell: Record<string, unknown>
 }
 

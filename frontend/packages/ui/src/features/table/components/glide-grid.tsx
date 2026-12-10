@@ -94,11 +94,13 @@ const GRID_FONTS: Partial<Theme> = {
   markerFontStyle: `${FONT_SIZES.xxs}px`,
 }
 
+type PaintInnerLineOptions = { rect: Rectangle; color: string }
+
 // Starts under the row line, which a one-cell repaint leaves standing. Without
 // the restore, Glide's cached fill style would draw the next cell's text in it.
 function paintInnerLine(
   ctx: CanvasRenderingContext2D,
-  { rect, color }: { rect: Rectangle; color: string }
+  { rect, color }: PaintInnerLineOptions
 ) {
   ctx.save()
   ctx.fillStyle = color

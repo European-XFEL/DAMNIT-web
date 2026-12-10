@@ -25,11 +25,13 @@ type Box = { left: number; top: number; width: number; height: number }
 
 export type HoveredIndexAtParams = { normalizedX: number; contentWidth: number }
 
+type LinearOptions = { start: number; length: number }
+
 // d3-scale's scaleLinear does the same, but adds 25 kB minified (10 kB
 // gzipped) to the bundle, measured with esbuild.
 const linear = (
   [min, max]: [number, number] | [undefined, undefined],
-  { start, length }: { start: number; length: number }
+  { start, length }: LinearOptions
 ) => {
   if (min === undefined || min === max) {
     return () => start + length / 2

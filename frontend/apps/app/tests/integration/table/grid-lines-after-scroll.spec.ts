@@ -66,8 +66,10 @@ async function redrawInFull(page: Page) {
   await expect.poll(canvasWidth).toBe(width)
 }
 
+type LeftLinePointOptions = { col: number }
+
 // The line on the left of `col`, on the second row of an unscrolled grid.
-function leftLinePoint(box: Box, { col }: { col: number }): Point {
+function leftLinePoint(box: Box, { col }: LeftLinePointOptions): Point {
   const cell = cellPoint(box, { col, row: 1 })
   return { x: cell.x - COLUMN_WIDTH / 2, y: cell.y }
 }

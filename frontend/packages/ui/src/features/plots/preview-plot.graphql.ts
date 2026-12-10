@@ -37,15 +37,14 @@ const PREVIEW_DATA_FIELDS = `
   }
 `
 
+type BuildPreviewDocumentsOptions = { name: string; cellFields: string }
+
 // The priority link queues each query by its name, and the mock server resolves
 // by it, so the two cannot share one.
 const buildPreviewDocuments = ({
   name,
   cellFields,
-}: {
-  name: string
-  cellFields: string
-}) => ({
+}: BuildPreviewDocumentsOptions) => ({
   query: gql`
     query ${name}(
       $proposal: String

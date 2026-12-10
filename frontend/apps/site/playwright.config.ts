@@ -28,6 +28,7 @@ export default defineConfig({
       // no trailing slash.
       VITE_APP_URL: `${SITE_BASE_URL}app`,
       VITE_DEMO_URL: `${SITE_BASE_URL}demo`,
+      DAMNIT_WEB_VERSION: '0.3.1',
     },
   },
 })

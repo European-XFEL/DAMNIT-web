@@ -90,6 +90,17 @@ export default defineConfig(
           ],
         },
       ],
+      // A callback passed to another function keeps the signature its caller
+      // gives it, so only a function we declare must name its options type.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            ':function:not(CallExpression > :function, JSXExpressionContainer > :function) > ObjectPattern > TSTypeAnnotation > TSTypeLiteral',
+          message:
+            'Name the type of a destructured parameter, as <FunctionName>Options (or <Component>Props).',
+        },
+      ],
       'import-x/no-cycle': ['error', { ignoreExternal: true }],
       'import-x/no-self-import': 'error',
       'import-x/no-useless-path-segments': 'error',

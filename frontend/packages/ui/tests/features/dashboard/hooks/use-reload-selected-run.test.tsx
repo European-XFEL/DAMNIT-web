@@ -86,16 +86,15 @@ const requestedRuns = (requests: Request[]) =>
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 200))
 
+type RenderReloadOptions = {
+  run: RunId | undefined
+  // Pre-seeded when a test starts from a run the table already loaded.
+  cache?: InMemoryCache
+}
+
 async function renderReload(
   link: ApolloLink,
-  {
-    run,
-    cache = new InMemoryCache({ typePolicies }),
-  }: {
-    run: RunId | undefined
-    // Pre-seeded when a test starts from a run the table already loaded.
-    cache?: InMemoryCache
-  }
+  { run, cache = new InMemoryCache({ typePolicies }) }: RenderReloadOptions
 ) {
   // The app's client strips `__typename` from variables the same way.
   const client = new ApolloClient({
@@ -124,11 +123,10 @@ function cacheWith(
   return cache
 }
 
+type PanelValueOptions = { run: number; name: string }
+
 // What the run panel shows for one variable: it reads the run with this fragment.
-function panelValue(
-  cache: InMemoryCache,
-  { run, name }: { run: number; name: string }
-) {
+function panelValue(cache: InMemoryCache, { run, name }: PanelValueOptions) {
   const entry = cache.readFragment<Run>({
     fragment: RUN_FRAGMENT,
     id: cache.identify({
