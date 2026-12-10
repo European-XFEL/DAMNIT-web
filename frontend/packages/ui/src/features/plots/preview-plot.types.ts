@@ -19,7 +19,7 @@ type PreviewDataBase = {
   name: string
   dims: string[]
   shape: number[]
-  // Only the data round brings these.
+  // Only the data request brings these.
   coords?: PreviewCoords | null
   attrs?: PreviewAttrs | null
   data?: unknown
