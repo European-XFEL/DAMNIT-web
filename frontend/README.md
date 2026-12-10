@@ -173,7 +173,7 @@ Docker compose is used to manage the service, with files for the deployment `com
 
 ```sh
 # Build test's images from the checkout and start it in the background:
-DAMNIT_WEB_VERSION=$(git describe --tags --match '[0-9]*.[0-9]*.[0-9]*' --always) docker compose -f compose.test.yml up -d --build
+DAMNIT_WEB_VERSION=$(../scripts/version.sh) docker compose -f compose.test.yml up -d --build
 
 # Check out the newest release tag on main. Then build prod's images and start it the same way:
 git fetch --tags --prune --prune-tags origin &&
@@ -182,7 +182,7 @@ git fetch --tags --prune --prune-tags origin &&
   DAMNIT_WEB_VERSION=$tag docker compose -f compose.prod.yml up -d --build
 ```
 
-Every compose file stops before it builds anything when `DAMNIT_WEB_VERSION` is unset or empty.
+A build stops at the Dockerfile's check when `DAMNIT_WEB_VERSION` is unset or empty. Every other compose command runs without it.
 
 The compose project will be named `damnit-web-{test,prod}`, which can then be used to manage the service:
 
@@ -191,10 +191,10 @@ The compose project will be named `damnit-web-{test,prod}`, which can then be us
 docker compose -p damnit-web-test {ps,logs,restart,stop,down}
 ```
 
-Manage a running stack with `-p` alone. A command that names its file with `-f` needs `DAMNIT_WEB_VERSION` set too, as in the build commands above. `up` needs the file, so start a stack again after `down` from its checkout, here prod's:
+`up` needs the file, so start a stack again after `down` from its checkout, here prod's. A plain `up` reuses the images it has, so only `--build` makes a new version:
 
 ```sh
-DAMNIT_WEB_VERSION=$(git describe --tags --match '[0-9]*.[0-9]*.[0-9]*' --always) docker compose -f compose.prod.yml up -d
+docker compose -f compose.prod.yml up -d
 ```
 
 Before the first build, create `frontend/.env` beside the compose files. Compose reads it on its own. The test and prod files need these variables, shown here with example values for test:
