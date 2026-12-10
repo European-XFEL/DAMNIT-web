@@ -53,75 +53,86 @@ function clickLink(keys: { button?: number; ctrlKey?: boolean } = {}) {
   return event
 }
 
-test.each([
-  {
-    name: 'a new popup, sent to the plot',
-    popupAt: 'about:blank',
-    navigations: [PLOT_HREF],
-    preventDefaultCalls: 1,
-  },
-  {
-    name: 'the open popup of that plot, left as it is',
-    popupAt: PLOT_HREF,
-    navigations: [],
-    preventDefaultCalls: 1,
-  },
-  {
-    name: 'a tab when the popup is blocked',
-    popupAt: null,
-    navigations: [],
-    preventDefaultCalls: 0,
-  },
-])(
-  'a click on a plot link opens $name',
-  ({ popupAt, navigations, preventDefaultCalls }) => {
-    const { popup, navigations: sent } = fakePopup(popupAt)
-    const open = vi.fn(() => popup)
-    vi.stubGlobal('window', { open })
+test('a click on a plot link opens a new popup, sent to the plot', () => {
+  const { popup, navigations } = fakePopup('about:blank')
+  const open = vi.fn(() => popup)
+  vi.stubGlobal('window', { open })
 
-    const event = clickLink()
+  const event = clickLink()
 
-    expect(open).toHaveBeenCalledWith('', POPUP_NAME, POPUP_SIZE)
-    expect(sent).toEqual(navigations)
-    expect(event.preventDefault).toHaveBeenCalledTimes(preventDefaultCalls)
-  }
-)
+  expect(open).toHaveBeenCalledWith('', POPUP_NAME, POPUP_SIZE)
+  expect(navigations).toEqual([PLOT_HREF])
+  expect(event.preventDefault).toHaveBeenCalledTimes(1)
+})
 
-test.each([
-  { name: 'a middle-click', keys: { button: 1 } },
-  { name: 'a Ctrl-click', keys: { ctrlKey: true } },
-])('$name on a plot link is left to the browser', ({ keys }) => {
+test('a click on a plot link opens the open popup of that plot, left as it is', () => {
+  const { popup, navigations } = fakePopup(PLOT_HREF)
+  const open = vi.fn(() => popup)
+  vi.stubGlobal('window', { open })
+
+  const event = clickLink()
+
+  expect(open).toHaveBeenCalledWith('', POPUP_NAME, POPUP_SIZE)
+  expect(navigations).toEqual([])
+  expect(event.preventDefault).toHaveBeenCalledTimes(1)
+})
+
+test('a click on a plot link opens a tab when the popup is blocked', () => {
+  const { popup, navigations } = fakePopup(null)
+  const open = vi.fn(() => popup)
+  vi.stubGlobal('window', { open })
+
+  const event = clickLink()
+
+  expect(open).toHaveBeenCalledWith('', POPUP_NAME, POPUP_SIZE)
+  expect(navigations).toEqual([])
+  expect(event.preventDefault).not.toHaveBeenCalled()
+})
+
+test('a middle-click on a plot link is left to the browser', () => {
   const open = vi.fn()
   vi.stubGlobal('window', { open })
 
-  const event = clickLink(keys)
+  const event = clickLink({ button: 1 })
 
   expect(open).not.toHaveBeenCalled()
   expect(event.preventDefault).not.toHaveBeenCalled()
 })
 
-test.each([
-  {
-    name: 'an unnamed dashboard names its window, so a popup can raise it',
-    before: '',
-    after: /^dashboard:[a-z0-9]+$/,
-  },
-  {
-    name: 'a popup turned into the dashboard drops its popup name, so its own new window for the plot opens apart',
-    before: 'popup:/proposal/6996/plots/summary?x=run&y=n_pulses&window',
-    after: /^dashboard:[a-z0-9]+$/,
-  },
-  {
-    name: 'a dashboard keeps a window name another page gave it',
-    before: 'results',
-    after: /^results$/,
-  },
-])('$name', ({ before, after }) => {
-  vi.stubGlobal('window', { name: before })
+test('a Ctrl-click on a plot link is left to the browser', () => {
+  const open = vi.fn()
+  vi.stubGlobal('window', { open })
+
+  const event = clickLink({ ctrlKey: true })
+
+  expect(open).not.toHaveBeenCalled()
+  expect(event.preventDefault).not.toHaveBeenCalled()
+})
+
+test('an unnamed dashboard names its window, so a popup can raise it', () => {
+  vi.stubGlobal('window', { name: '' })
 
   nameDashboardWindow()
 
-  expect(window.name).toMatch(after)
+  expect(window.name).toMatch(/^dashboard:[a-z0-9]+$/)
+})
+
+test('a popup turned into the dashboard drops its popup name, so its own new window for the plot opens apart', () => {
+  vi.stubGlobal('window', {
+    name: 'popup:/proposal/6996/plots/summary?x=run&y=n_pulses&window',
+  })
+
+  nameDashboardWindow()
+
+  expect(window.name).toMatch(/^dashboard:[a-z0-9]+$/)
+})
+
+test('a dashboard keeps a window name another page gave it', () => {
+  vi.stubGlobal('window', { name: 'results' })
+
+  nameDashboardWindow()
+
+  expect(window.name).toBe('results')
 })
 
 test('a popup takes the size it first loads at, off the one asked for', () => {
