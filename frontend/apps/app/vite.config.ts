@@ -5,6 +5,8 @@ import https from 'https'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type ProxyOptions, type UserConfig } from 'vite'
 
+import version from '@damnit-frontend/config/vite/version'
+
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }): UserConfig => {
   const {
@@ -92,7 +94,7 @@ export default defineConfig(({ command, mode }): UserConfig => {
     base: BASE_URL,
     // Keep every font subset a file, so unicode-range decides what downloads.
     build: { assetsInlineLimit: 0 },
-    plugins: [react()],
+    plugins: [react(), version()],
     server: command === 'serve' ? getServerConfig() : undefined,
     resolve: {
       alias: {

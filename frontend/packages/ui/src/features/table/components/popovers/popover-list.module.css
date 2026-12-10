@@ -57,7 +57,7 @@
 /* A heading carries a 12px label, so it does not need a variable row's height.
    24px is the target-size floor for the link it holds. */
 .groupHeader {
-  min-height: 24px;
+  min-height: var(--floating-bar-height);
 }
 
 .title {
@@ -260,7 +260,7 @@
   align-items: center;
   display: flex;
   justify-content: space-between;
-  min-height: 24px;
+  min-height: var(--floating-bar-height);
   padding: 0 var(--floating-row-inset);
 }
 
