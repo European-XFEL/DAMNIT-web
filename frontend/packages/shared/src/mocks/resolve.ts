@@ -34,10 +34,8 @@ export type Resolution = {
   body: Record<string, unknown>
 }
 
-// A preview asks for many runs at once by aliasing extracted_data per run, with
-// the run inlined as a literal. Reading them back means reading the document:
-// unlike every other operation here, the runs are not in `variables`. Exported
-// because the e2e suite asserts on which runs a preview actually asked for.
+// The old preview hook inlines each run in an aliased field, not in `variables`,
+// so its runs are read from the document. Exported for that hook's test.
 export function previewRunFields(query: string) {
   const fields: { alias: string; run: number }[] = []
 
