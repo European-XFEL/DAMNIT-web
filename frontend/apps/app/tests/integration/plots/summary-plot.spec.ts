@@ -34,9 +34,11 @@ const [xVar, yVar] = numberVars
 const xTitle = titleOf(XPCS, xVar)
 const yTitle = titleOf(XPCS, yVar)
 
+type OpenSummaryPlotsOptions = { cols: number[] }
+
 // Opening a summary plot switches to its view, which unmounts the table.
 // Return to the table between plots so the next header click has a canvas.
-async function openSummaryPlots(page: Page, { cols }: { cols: number[] }) {
+async function openSummaryPlots(page: Page, { cols }: OpenSummaryPlotsOptions) {
   for (const [index, col] of cols.entries()) {
     if (index > 0) {
       await showTable(page)

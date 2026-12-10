@@ -10,12 +10,14 @@ import type {
 } from './plots.types'
 import { PREVIEW_RUN_LIMIT } from './plots.constants'
 
+type ToPlotTraceOptions = { run: string }
+
 // extracted_data is a JSON scalar, so `value.data` arrives as unknown and its
 // shape is only knowable from `dtype`. Each branch narrows it to what Plot
 // expects for that kind of trace.
 export function toPlotTrace(
   value: PreviewValue,
-  { run }: { run: string }
+  { run }: ToPlotTraceOptions
 ): PlotTrace {
   switch (value.dtype) {
     case 'array1d': {
@@ -104,13 +106,11 @@ type RecordComputedTimesOptions = {
   cells: Map<string, RunCells>
 }
 
+type CellTimeOptions = { proposal: string; variable: string; run: number }
+
 function cellTime(
   cells: Map<string, RunCells>,
-  {
-    proposal,
-    variable,
-    run,
-  }: { proposal: string; variable: string; run: number }
+  { proposal, variable, run }: CellTimeOptions
 ) {
   return cells.get(runKey({ proposal, run }))?.get(variable)?.computed_at
 }

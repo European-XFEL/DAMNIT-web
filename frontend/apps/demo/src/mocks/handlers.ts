@@ -17,7 +17,9 @@ const exampleIndex = await getExampleIndex()
 // In seconds, as the API sends a file's mtime.
 const CONTEXT_FILE_MODIFIED_S = SEED_TIMESTAMP_MS / 1000
 
-async function fetchExample(proposal: string, { path }: { path: string }) {
+type FetchExampleOptions = { path: string }
+
+async function fetchExample(proposal: string, { path }: FetchExampleOptions) {
   const entry = exampleIndex[proposal]
   if (entry === undefined) {
     throw new MockDataNotFound()
