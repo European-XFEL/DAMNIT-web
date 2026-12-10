@@ -179,7 +179,7 @@ DAMNIT_WEB_VERSION=$(../scripts/version.sh) docker compose -f compose.test.yml u
 git fetch --tags --prune --prune-tags origin &&
   tag=$(git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' origin/main) &&
   git checkout "$tag" &&
-  DAMNIT_WEB_VERSION=$tag docker compose -f compose.prod.yml up -d --build
+  DAMNIT_WEB_VERSION=$(../scripts/version.sh) docker compose -f compose.prod.yml up -d --build
 ```
 
 A build stops at the Dockerfile's check when `DAMNIT_WEB_VERSION` is unset or empty. Every other compose command runs without it.
