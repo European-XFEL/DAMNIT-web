@@ -172,19 +172,19 @@ test('Reload asks at once for a run whose tries ran out, with 3 more', () => {
   })
 })
 
-test('the outdated runs are the drawn ones whose cell moved past the time of their data, in run order', () => {
-  type DrawnOptions = { computedAt: number | null }
-  const drawn = (run: number, { computedAt }: DrawnOptions) => ({
+test('the outdated runs are the displayed ones whose cell moved past the time of their data, in run order', () => {
+  type DisplayedOptions = { computedAt: number | null }
+  const displayed = (run: number, { computedAt }: DisplayedOptions) => ({
     run,
     preview: { ...spectrum, computed_at: computedAt },
   })
 
   const outdated = outdatedRuns({
-    drawn: [
-      drawn(1, { computedAt: 100 }),
-      drawn(2, { computedAt: 100 }),
-      drawn(3, { computedAt: 100 }),
-      drawn(4, { computedAt: null }),
+    displayed: [
+      displayed(1, { computedAt: 100 }),
+      displayed(2, { computedAt: 100 }),
+      displayed(3, { computedAt: 100 }),
+      displayed(4, { computedAt: null }),
     ],
     computedAtOf: new Map([
       [1, 200],

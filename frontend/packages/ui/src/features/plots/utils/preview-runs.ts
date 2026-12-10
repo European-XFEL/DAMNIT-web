@@ -37,7 +37,7 @@ export type RunsState = {
   // How many times the retry clock fired since a request last answered every
   // run, which sets its next wait.
   retries: number
-  // Drawn runs asked to reload, wanted despite their data until fresh data
+  // Displayed runs asked to reload, wanted despite their data until fresh data
   // answers or their tries run out.
   reloads: ReadonlySet<number>
 }
@@ -220,16 +220,16 @@ export function settleRequest(
 }
 
 type OutdatedRunsOptions = {
-  drawn: { run: number; preview: PreviewData }[]
+  displayed: { run: number; preview: PreviewData }[]
   // Each run's cell as it stands now, which a live push moves on.
   computedAtOf: ReadonlyMap<number, number | null>
 }
 
 export function outdatedRuns({
-  drawn,
+  displayed,
   computedAtOf,
 }: OutdatedRunsOptions): number[] {
-  return drawn.flatMap(({ run, preview }) => {
+  return displayed.flatMap(({ run, preview }) => {
     const time = computedAtOf.get(run)
     const read = preview.computed_at
 
