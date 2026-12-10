@@ -90,7 +90,4 @@ class Query:
             session,
         )
 
-        return [
-            ProposalMeta.from_pydantic(models.ProposalMetaBase.model_validate(p))
-            for p in proposals_meta
-        ]
+        return [ProposalMeta.from_pydantic(p) for p in proposals_meta]

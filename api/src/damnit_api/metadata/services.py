@@ -370,7 +370,7 @@ async def _get_proposal_meta_many(
     session: "DBSession",
     only_with_damnit: bool = True,
     start_after: datetime | None = None,
-) -> list[ProposalMeta]:
+) -> list[ProposalMetaBase]:
     statement = select(ProposalMeta).where(ProposalMeta.number.in_(proposal_numbers))
 
     filters = []
@@ -386,9 +386,6 @@ async def _get_proposal_meta_many(
     results = list((await session.scalars(statement)).all())
     missing = set(proposal_numbers) - {p.number for p in results}
 
-    if not missing:
-        return [p for p in results if all(f(p) for f in filters)]
-
     for chunk in _chunks(list(missing), n=10):
         new_fetched = await asyncio.gather(
             *[_fetch_proposal_meta(client, number) for number in chunk],
@@ -401,7 +398,11 @@ async def _get_proposal_meta_many(
         ])
         await session.commit()
 
-    return [p for p in results if all(f(p) for f in filters)]
+    return [
+        ProposalMetaBase.model_validate(p)
+        for p in results
+        if all(f(p) for f in filters)
+    ]
 
 
 async def get_proposal_meta(
@@ -409,7 +410,7 @@ async def get_proposal_meta(
     proposal_number: ProposalNumber,
     user: "User",
     session: "DBSession",
-) -> ProposalMeta | ProposalMetaBase:
+) -> ProposalMetaBase:
     """Get proposal metadata by proposal number, using the repository and/or provided
     MyMdC Client."""
     from ..shared.settings import settings
@@ -419,7 +420,8 @@ async def get_proposal_meta(
 
     await check_user_may_view(proposal_number, user)
 
-    return await _get_proposal_meta(client, proposal_number, session)
+    row = await _get_proposal_meta(client, proposal_number, session)
+    return ProposalMetaBase.model_validate(row)
 
 
 async def _update_proposal_meta(

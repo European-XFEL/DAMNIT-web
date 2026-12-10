@@ -116,7 +116,3 @@ class ProposalMeta(Base, _AuditColumns):
     embargo_ends_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     open_data: Mapped[bool] = mapped_column(default=False)
     details_read_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
-
-    @property
-    def semester(self) -> str | None:
-        return semester_of(self.start_date)

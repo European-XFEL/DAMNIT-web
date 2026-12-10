@@ -17,5 +17,4 @@ async def get_proposal_meta(
     proposal_number: ProposalNumber, mymdc: MyMdCClient, user: User, session: DBSession
 ) -> ProposalMetaBase:
     """Get proposal metadata by proposal number."""
-    row = await services.get_proposal_meta(mymdc, proposal_number, user, session)
-    return ProposalMetaBase.model_validate(row)
+    return await services.get_proposal_meta(mymdc, proposal_number, user, session)
