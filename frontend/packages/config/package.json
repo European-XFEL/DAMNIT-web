@@ -1,7 +1,7 @@
 {
   "name": "@damnit-frontend/config",
   "private": true,
-  "version": "0.1.0",
+  "type": "module",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -16,11 +16,12 @@
     "./tsconfig/app": "./tsconfig/app.json",
     "./tsconfig/node": "./tsconfig/node.json",
     "./tsconfig/playwright": "./tsconfig/playwright.json",
-    "./postcss": "./postcss.config.cjs"
+    "./postcss": "./postcss.config.cjs",
+    "./vite/version": "./vite-version.ts"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "BSD-3-Clause",
   "packageManager": "pnpm@10.34.6",
   "dependencies": {
     "@eslint/js": "catalog:linting",

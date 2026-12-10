@@ -30,6 +30,10 @@ COPY api/src/ api/src/
 RUN --mount=type=cache,target=/opt/uv-cache/ \
   uv sync --locked --package damnit-api
 
+ARG DAMNIT_WEB_VERSION
+RUN test -n "$DAMNIT_WEB_VERSION" || { echo "Set DAMNIT_WEB_VERSION from scripts/version.sh, as api/docs/deployment.md shows" >&2; exit 1; }
+ENV DAMNIT_WEB_VERSION=$DAMNIT_WEB_VERSION
+
 EXPOSE 8443
 
 WORKDIR /src/damnit-web/api

@@ -23,3 +23,12 @@ test('"Browse examples" links to the demo', async ({ page, baseURL }) => {
     page.getByRole('link', { name: 'Browse examples' })
   ).toHaveAttribute('href', `${baseURL}demo/`)
 })
+
+test('the page names its version in a meta tag', async ({ page }) => {
+  await page.goto('')
+
+  await expect(page.locator('meta[name="version"]')).toHaveAttribute(
+    'content',
+    '0.3.1'
+  )
+})

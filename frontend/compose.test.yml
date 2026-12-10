@@ -7,8 +7,9 @@ services:
       target: build
       args:
         APP_DIR: apps/site
-        VITE_APP_URL: ${PUBLIC_URL?}${APP_BASE_PATH?}
-        VITE_DEMO_URL: ${PUBLIC_URL?}${DEMO_BASE_PATH?}
+        DAMNIT_WEB_VERSION: ${DAMNIT_WEB_VERSION:-}
+        VITE_APP_URL: ${PUBLIC_URL:?}${APP_BASE_PATH:?}
+        VITE_DEMO_URL: ${PUBLIC_URL:?}${DEMO_BASE_PATH:?}
         VITE_UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID}
         VITE_UMAMI_HOST_URL: ${UMAMI_HOST_URL}
         VITE_UMAMI_ENABLED: true
@@ -20,7 +21,8 @@ services:
       target: build
       args:
         APP_DIR: apps/demo
-        VITE_BASE_URL: ${DEMO_BASE_PATH?}
+        DAMNIT_WEB_VERSION: ${DAMNIT_WEB_VERSION:-}
+        VITE_BASE_URL: ${DEMO_BASE_PATH:?}
         VITE_UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID}
         VITE_UMAMI_HOST_URL: ${UMAMI_HOST_URL}
         VITE_UMAMI_ENABLED: true
@@ -32,7 +34,8 @@ services:
       target: build
       args:
         APP_DIR: apps/app
-        VITE_BASE_URL: ${APP_BASE_PATH?}
+        DAMNIT_WEB_VERSION: ${DAMNIT_WEB_VERSION:-}
+        VITE_BASE_URL: ${APP_BASE_PATH:?}
         VITE_UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID}
         VITE_UMAMI_HOST_URL: ${UMAMI_HOST_URL}
         VITE_UMAMI_ENABLED: true
@@ -52,9 +55,9 @@ services:
       - app
     environment:
       - NGINX_SERVER_NAME=damnit-test.xfel.eu
-      - NGINX_API_URL=${API_URL?}
-      - NGINX_APP_BASE_PATH=${APP_BASE_PATH?}
-      - NGINX_DEMO_BASE_PATH=${DEMO_BASE_PATH?}
+      - NGINX_API_URL=${API_URL:?}
+      - NGINX_APP_BASE_PATH=${APP_BASE_PATH:?}
+      - NGINX_DEMO_BASE_PATH=${DEMO_BASE_PATH:?}
     volumes:
       - /data/certs/damnit-test.xfel.eu.key:/etc/nginx/certs/cert.key
       - /data/certs/damnit-test.xfel.eu.pem:/etc/nginx/certs/cert.bundle

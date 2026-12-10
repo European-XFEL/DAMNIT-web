@@ -23,6 +23,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Failure details of an inspected cell in the side panel.
 - Ctrl+F search in the context file, and its scroll position kept across tabs.
 - Visit counts with Umami on the site, the app and the demo.
+- Version in the user menu and in the subject of a feedback mail.
 
 ### Changed
 
@@ -68,9 +69,11 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 - Deploy the API from the checkout's root with `--podman-build-args="--network=host"`, as `api/docs/deployment.md` shows.
 - API certificate in `api/certs/cert.bundle` and `api/certs/cert.key`.
+- `DAMNIT_WEB_VERSION` for every API build, set from `scripts/version.sh` as `api/docs/deployment.md` shows. An image build stops without it.
 - `UMAMI_WEBSITE_ID` and `UMAMI_HOST_URL` in `frontend/.env`.
 - On the test host, the frontend mounts `/var/log/webserver` and no longer `frontend/certs`.
 - Proposal details in `proposals.sqlite`, set by `DW_API_PROPOSALS_DB_PATH`, in place of `dw_api.sqlite` and `DW_API_DB_PATH`.
+- `DAMNIT_WEB_VERSION` for every frontend build, set from `scripts/version.sh` as `frontend/README.md` shows. An image build stops without it.
 
 ## [0.2.0] - 2026-01-22
 
