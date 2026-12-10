@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react'
 import { Group } from '@mantine/core'
 
+import {
+  VIEW_TOOLBAR_HEIGHT,
+  VIEW_TOOLBAR_RULE_WIDTH,
+} from './view-toolbar.constants'
+
 type ViewToolbarProps = {
   children?: ReactNode
 }
@@ -8,15 +13,15 @@ type ViewToolbarProps = {
 function ViewToolbar({ children }: ViewToolbarProps) {
   return (
     <Group
-      h={40}
+      h={VIEW_TOOLBAR_HEIGHT}
       px={6}
       gap={4}
       style={{
         flex: 'none',
-        // The rule sits under the 40 px row rather than inside it, so the
-        // buttons center on a whole pixel.
+        // The rule sits under the row rather than inside it, so the buttons
+        // center on a whole pixel.
         boxSizing: 'content-box',
-        borderBottom: '1px solid var(--app-shell-border-color)',
+        borderBottom: `${VIEW_TOOLBAR_RULE_WIDTH}px solid var(--app-shell-border-color)`,
       }}
     >
       {children}

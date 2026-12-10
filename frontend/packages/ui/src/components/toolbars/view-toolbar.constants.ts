@@ -1,0 +1,2 @@
+export const VIEW_TOOLBAR_HEIGHT = 40
+export const VIEW_TOOLBAR_RULE_WIDTH = 1
