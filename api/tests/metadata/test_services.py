@@ -15,6 +15,7 @@ from damnit_api.auth.models import User as WebUser
 from damnit_api.metadata.services import (
     _fetch_proposal_meta,
     _get_proposal_meta_many,
+    _local_proposal_meta,
     _proposal_folder,
     _search_damnit_dir,
     check_user_may_write,
@@ -429,3 +430,11 @@ async def test_local_mode_writes_without_mymdc(mymdc, monkeypatch, tmp_path, use
     await check_user_may_write(mymdc, PROPOSAL, user)
 
     mymdc.fetch_proposal_by_number.assert_not_awaited()
+
+
+def test_local_mode_serves_an_eight_digit_desy_beamtime(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "damnit_path", tmp_path)
+
+    meta = _local_proposal_meta(11024560)
+
+    assert meta.number == 11024560

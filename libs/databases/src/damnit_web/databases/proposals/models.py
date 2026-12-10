@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from damnit_web.core.types import ProposalCycle, ProposalNumber
+from damnit_web.core.types import ProposalCycle
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 from sqlalchemy import JSON, DateTime
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -68,7 +68,8 @@ class ProposalMetaBase(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    number: ProposalNumber
+    # Not ProposalNumber: local mode also serves eight-digit DESY beamtime ids
+    number: int = Field(gt=0)
     cycle: ProposalCycle
     instrument: str
     path: str
