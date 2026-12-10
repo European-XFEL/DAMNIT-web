@@ -1,4 +1,4 @@
-"""Create the proposalmeta table.
+"""Create the tables of proposals.sqlite.
 
 Revision ID: 0001
 Revises:
@@ -17,7 +17,7 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     op.execute("""
-        CREATE TABLE proposalmeta (
+        CREATE TABLE proposal_meta (
           updated_at             DATETIME NOT NULL,
           created_at             DATETIME NOT NULL,
           id                     INTEGER NOT NULL,
@@ -42,4 +42,4 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute("DROP TABLE proposalmeta")
+    op.execute("DROP TABLE proposal_meta")

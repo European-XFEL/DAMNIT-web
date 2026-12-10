@@ -155,7 +155,7 @@ async def test_a_row_another_process_stored_first_is_updated_not_inserted_twice(
     details = await _fetch_proposal_meta(recorded_mymdc, 900001)
     async with engine.begin() as connection:
         await connection.exec_driver_sql(
-            "INSERT INTO proposalmeta (id, number, cycle, instrument, path, title,"
+            "INSERT INTO proposal_meta (id, number, cycle, instrument, path, title,"
             " principal_investigator, proposal_read_only, open_data, created_at,"
             " updated_at)"
             " VALUES (?, 900001, '201730', 'FXE', '', 'Stale', 'X', 0, 0,"
@@ -170,7 +170,7 @@ async def test_a_row_another_process_stored_first_is_updated_not_inserted_twice(
     async with engine.connect() as connection:
         result = await connection.exec_driver_sql(
             "SELECT number, title, open_data, created_at,"
-            " updated_at > '2000-01-01 00:00:00' FROM proposalmeta"
+            " updated_at > '2000-01-01 00:00:00' FROM proposal_meta"
         )
         rows = result.fetchall()
     assert rows == [(900001, details.title, 1, "2000-01-01 00:00:00", 1)]

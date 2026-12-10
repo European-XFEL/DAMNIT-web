@@ -93,7 +93,7 @@ class ProposalMetaBase(BaseModel):
 
 
 class ProposalMeta(Base, _AuditColumns):
-    __tablename__ = "proposalmeta"
+    __tablename__ = "proposal_meta"
 
     # MyMdC's proposal id, which the upsert matches on
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
