@@ -71,7 +71,7 @@ def _proposal_folder(proposal_number: ProposalNumber, def_proposal_path: str) ->
         # Unless it's not
         if "/d/raw/" in str(path_raw):
             # e.g. `/gpfs/exfel/d/raw/XMPL/202550/p700005`
-            path_raw = Path(str(path_raw).replace("/d/raw/", "/exp/"))
+            path_raw = Path(str(path_raw).replace("/d/raw/", "/exp/")) / "raw"
         elif path_raw.parts[-1].startswith("p"):
             # e.g. `/gpfs/exfel/exp/XMPL/202550/p700005`
             path_raw = path_raw / "raw"
