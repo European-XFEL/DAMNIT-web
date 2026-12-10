@@ -1,3 +1,4 @@
+import subprocess  # noqa: S404  # runs only git describe, with fixed arguments
 from pathlib import Path
 from typing import Annotated
 
@@ -16,6 +17,16 @@ from pydantic import (
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_DATA_ROOT = Path("/gpfs/exfel/exp")
+
+
+def _git_describe():
+    # frontend/packages/config/vite-version.ts runs the same command, so both show
+    # one string per commit.
+    return subprocess.check_output(
+        ["git", "describe", "--tags", "--match", "[0-9]*.[0-9]*.[0-9]*", "--always"],  # noqa: S607  # git from PATH, as a developer runs it
+        text=True,
+        cwd=Path(__file__).parent,
+    ).strip()
 
 
 class AuthSettings(BaseModel):
@@ -69,6 +80,11 @@ class Settings(BaseSettings):
     debug: bool = True
 
     log_level: str = "DEBUG"
+
+    version: str = Field(
+        default_factory=_git_describe, validation_alias="DAMNIT_WEB_VERSION"
+    )
+    """Read without the `DW_API_` prefix, so the image's build argument sets it too."""
 
     session_secret: SecretStr | None = None
 
