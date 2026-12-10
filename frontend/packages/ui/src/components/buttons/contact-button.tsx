@@ -1,7 +1,7 @@
 import { Affix, Button, Text, Tooltip, rem } from '@mantine/core'
 import { IconMail } from '@tabler/icons-react'
 
-import { CONTACT_EMAIL } from '#src/constants'
+import { CONTACT_EMAIL, FEEDBACK_MAILTO } from '#src/constants'
 
 import classes from './contact-button.module.css'
 
@@ -27,7 +27,7 @@ function ContactButton() {
       >
         <Button
           component="a"
-          href={`mailto:${CONTACT_EMAIL}`}
+          href={FEEDBACK_MAILTO}
           radius="xl"
           classNames={{ section: classes.section }}
           leftSection={

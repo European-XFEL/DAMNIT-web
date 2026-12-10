@@ -8,9 +8,12 @@ type TraceChannel<T> = {
   name: string
 }
 
+// A coord of labels or dates is text.
+type AxisValues = (number | string)[]
+
 export type PlotTrace = {
-  x?: TraceChannel<number[]>
-  y?: TraceChannel<number[]>
+  x?: TraceChannel<AxisValues>
+  y?: TraceChannel<AxisValues>
   z?: TraceChannel<number[][]>
   data?: TraceChannel<unknown>
 }

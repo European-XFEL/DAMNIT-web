@@ -75,23 +75,12 @@ export const createPriorityLink = ({
       (definition.kind === 'OperationDefinition' && definition.name?.value) ||
       ''
 
-    return new Observable((observer) => {
-      const rank = queuedOperations.indexOf(operationName)
-      if (rank === -1) {
-        const subscription = forward(operation).subscribe({
-          next: (response) => {
-            observer.next(response)
-          },
-          error: (error) => {
-            observer.error(error)
-          },
-          complete: () => {
-            observer.complete()
-          },
-        })
-        return () => subscription.unsubscribe()
-      }
+    const rank = queuedOperations.indexOf(operationName)
+    if (rank === -1) {
+      return forward(operation)
+    }
 
+    return new Observable((observer) => {
       const pending: PendingOperation = {
         rank,
         execute: () => forward(operation) as Observable<FetchResult>,
@@ -102,11 +91,19 @@ export const createPriorityLink = ({
       pendingOperations.splice(position, 0, pending)
       processNextOperation()
 
+      // client.query never unsubscribes, so its caller lets go by aborting the
+      // signal it passed in its fetch options. The error runs the teardown.
+      const signal: AbortSignal | undefined =
+        operation.getContext().fetchOptions?.signal
+      const abort = () => observer.error(signal?.reason)
+      signal?.addEventListener('abort', abort)
+
       // Nobody is waiting for this any more: the page that asked for it has
       // scrolled away, or the proposal it belongs to has been left. Without
       // this the request runs to completion regardless, and everything queued
       // behind it waits out an answer with no reader.
       return () => {
+        signal?.removeEventListener('abort', abort)
         const queuedAt = pendingOperations.indexOf(pending)
         if (queuedAt !== -1) {
           pendingOperations.splice(queuedAt, 1)

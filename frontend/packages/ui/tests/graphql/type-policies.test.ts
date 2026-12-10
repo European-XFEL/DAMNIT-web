@@ -281,7 +281,7 @@ const xgmMeta = {
   shape: [2],
 }
 
-test('a meta round after the data round keeps the data and its downsampled shape', () => {
+test('a meta request after the data request keeps the data and its downsampled shape', () => {
   writePreview(PREVIEW_DATA.fragment, {
     ...xgmMeta,
     coords: null,
@@ -300,7 +300,7 @@ test('a meta round after the data round keeps the data and its downsampled shape
   })
 })
 
-test('a meta round that retypes the preview drops the data of the old type', () => {
+test('a meta request that retypes the preview drops the data of the old type', () => {
   writePreview(PREVIEW_DATA.fragment, {
     ...xgmMeta,
     coords: null,
