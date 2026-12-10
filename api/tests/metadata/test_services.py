@@ -8,7 +8,7 @@ import pytest_asyncio
 from damnit_web.databases import proposals
 from damnit_web.mymdc.clients import MyMdCClientMock
 from damnit_web.mymdc.models import Proposal, User, UserProposals
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from damnit_api.auth.models import DEV_USER
 from damnit_api.auth.models import User as WebUser
@@ -114,7 +114,7 @@ async def engine(tmp_path):
     path = tmp_path / "proposals.sqlite"
     await proposals.migrate(path)
 
-    engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
+    engine = await proposals.create_engine(path)
     yield engine
     await engine.dispose()
 
