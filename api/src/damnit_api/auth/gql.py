@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 import strawberry
+from damnit_web.databases.proposals.models import ProposalMetaBase
 
 from ..metadata.gql import ProposalMeta
 from ..metadata.services import _get_proposal_meta_many
@@ -53,7 +54,10 @@ class User:
             start_after=start_after,
         )
 
-        return [ProposalMeta.from_pydantic(p) for p in proposals_meta]
+        return [
+            ProposalMeta.from_pydantic(ProposalMetaBase.model_validate(p))
+            for p in proposals_meta
+        ]
 
 
 @strawberry.type

@@ -18,8 +18,8 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     op.execute("""
         CREATE TABLE proposalmeta (
-          updated_at             DATETIME,
-          created_at             DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at             DATETIME NOT NULL,
+          created_at             DATETIME NOT NULL,
           id                     INTEGER NOT NULL,
           number                 INTEGER NOT NULL,
           cycle                  VARCHAR NOT NULL,

@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 logger = get_logger()
 
 
-@st_pydantic.type(model=models.ProposalMeta, all_fields=True, include_computed=True)
+@st_pydantic.type(model=models.ProposalMetaBase, all_fields=True, include_computed=True)
 class ProposalMeta:
     """Proposal metadata."""
 
@@ -90,4 +90,7 @@ class Query:
             session,
         )
 
-        return [ProposalMeta.from_pydantic(p) for p in proposals_meta]
+        return [
+            ProposalMeta.from_pydantic(models.ProposalMetaBase.model_validate(p))
+            for p in proposals_meta
+        ]

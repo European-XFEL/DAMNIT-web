@@ -8,8 +8,7 @@ import pytest_asyncio
 from damnit_web.databases import proposals
 from damnit_web.mymdc.clients import MyMdCClientMock
 from damnit_web.mymdc.models import Proposal, User, UserProposals
-from sqlalchemy.ext.asyncio import create_async_engine
-from sqlmodel.ext.asyncio.session import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from damnit_api.auth.models import DEV_USER
 from damnit_api.auth.models import User as WebUser
@@ -157,8 +156,10 @@ async def test_a_row_another_process_stored_first_is_updated_not_inserted_twice(
     async with engine.begin() as connection:
         await connection.exec_driver_sql(
             "INSERT INTO proposalmeta (id, number, cycle, instrument, path, title,"
-            " principal_investigator, proposal_read_only, open_data)"
-            " VALUES (?, 900001, '201730', 'FXE', '', 'Stale', 'X', 0, 0)",
+            " principal_investigator, proposal_read_only, open_data, created_at,"
+            " updated_at)"
+            " VALUES (?, 900001, '201730', 'FXE', '', 'Stale', 'X', 0, 0,"
+            " '2000-01-01 00:00:00', '2000-01-01 00:00:00')",
             (details.id,),
         )
 
@@ -168,10 +169,11 @@ async def test_a_row_another_process_stored_first_is_updated_not_inserted_twice(
 
     async with engine.connect() as connection:
         result = await connection.exec_driver_sql(
-            "SELECT number, title, open_data, updated_at IS NOT NULL FROM proposalmeta"
+            "SELECT number, title, open_data, created_at,"
+            " updated_at > '2000-01-01 00:00:00' FROM proposalmeta"
         )
         rows = result.fetchall()
-    assert rows == [(900001, details.title, 1, 1)]
+    assert rows == [(900001, details.title, 1, "2000-01-01 00:00:00", 1)]
 
 
 @pytest.mark.asyncio
