@@ -11,7 +11,7 @@ services:
       target: preview
       args:
         APP_DIR: apps/app
-        DAMNIT_WEB_VERSION: ${DAMNIT_WEB_VERSION:?set it from git describe, as frontend/README.md shows}
+        DAMNIT_WEB_VERSION: ${DAMNIT_WEB_VERSION:-}
         PREVIEW_PORT: ${APP_PREVIEW_PORT:?}
         VITE_API: http://max-exfl463.desy.de:8123
     volumes:

@@ -36,7 +36,7 @@ ARG VITE_UMAMI_ENABLED=false
 ARG VITE_UMAMI_WEBSITE_ID
 ARG VITE_UMAMI_HOST_URL
 ARG DAMNIT_WEB_VERSION
-RUN test -n "$DAMNIT_WEB_VERSION" || { echo "Set DAMNIT_WEB_VERSION from git describe, as frontend/README.md shows" >&2; exit 1; }
+RUN test -n "$DAMNIT_WEB_VERSION" || { echo "Set DAMNIT_WEB_VERSION from scripts/version.sh, as frontend/README.md shows" >&2; exit 1; }
 
 # Copy the rest of the codebase
 COPY . .

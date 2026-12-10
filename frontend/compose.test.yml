@@ -7,7 +7,7 @@ services:
       target: build
       args:
         APP_DIR: apps/site
-        DAMNIT_WEB_VERSION: ${DAMNIT_WEB_VERSION:?set it from git describe, as frontend/README.md shows}
+        DAMNIT_WEB_VERSION: ${DAMNIT_WEB_VERSION:-}
         VITE_APP_URL: ${PUBLIC_URL:?}${APP_BASE_PATH:?}
         VITE_DEMO_URL: ${PUBLIC_URL:?}${DEMO_BASE_PATH:?}
         VITE_UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID}
@@ -21,7 +21,7 @@ services:
       target: build
       args:
         APP_DIR: apps/demo
-        DAMNIT_WEB_VERSION: ${DAMNIT_WEB_VERSION:?set it from git describe, as frontend/README.md shows}
+        DAMNIT_WEB_VERSION: ${DAMNIT_WEB_VERSION:-}
         VITE_BASE_URL: ${DEMO_BASE_PATH:?}
         VITE_UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID}
         VITE_UMAMI_HOST_URL: ${UMAMI_HOST_URL}
@@ -34,7 +34,7 @@ services:
       target: build
       args:
         APP_DIR: apps/app
-        DAMNIT_WEB_VERSION: ${DAMNIT_WEB_VERSION:?set it from git describe, as frontend/README.md shows}
+        DAMNIT_WEB_VERSION: ${DAMNIT_WEB_VERSION:-}
         VITE_BASE_URL: ${APP_BASE_PATH:?}
         VITE_UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID}
         VITE_UMAMI_HOST_URL: ${UMAMI_HOST_URL}
