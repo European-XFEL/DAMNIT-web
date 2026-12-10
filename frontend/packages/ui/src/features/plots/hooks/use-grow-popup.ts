@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PlotData } from '#src/features/plots/plots.types'
 import { popupSizeForPlot } from '#src/features/plots/utils/plot-size'
 import {
+  capToScreen,
   grewToward,
   openingSize,
   popupMayGrow,
@@ -56,7 +57,7 @@ export function useGrowPopup(plot: PlotData, frame: Size) {
   // At any size the app gave the window, nobody resized it by hand. The size
   // before a pending resize stays in the list, since the window reads it still.
   const appSizes = useRef(openingSizes)
-  const windowFrame = useRef<Size>(undefined)
+  const browserFrame = useRef<Size>(undefined)
   const width = size?.width
   const height = size?.height
   useEffect(() => {
@@ -70,7 +71,7 @@ export function useGrowPopup(plot: PlotData, frame: Size) {
 
     // Read before the first resize, since Chromium's outer size then reads
     // the pending one, and a second call made before it lands would add up.
-    windowFrame.current ??= {
+    browserFrame.current ??= {
       width: window.outerWidth - window.innerWidth,
       height: window.outerHeight - window.innerHeight,
     }
@@ -100,20 +101,19 @@ export function useGrowPopup(plot: PlotData, frame: Size) {
         })
       }
     }
-    window.addEventListener('resize', recordReached, { once: true })
-    const timer = setTimeout(() => {
+
+    // An earlier grow's event can land first, and no cleanup ends the record,
+    // since the resize lands anyway, also after StrictMode's second run.
+    window.addEventListener('resize', recordReached)
+    setTimeout(() => {
       window.removeEventListener('resize', recordReached)
     }, RECORD_WAIT_MS)
 
-    window.resizeTo(
-      target.width + windowFrame.current.width,
-      target.height + windowFrame.current.height
-    )
-
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener('resize', recordReached)
-    }
+    const outer = capToScreen({
+      width: target.width + browserFrame.current.width,
+      height: target.height + browserFrame.current.height,
+    })
+    window.resizeTo(outer.width, outer.height)
   }, [width, height])
 
   return waiting

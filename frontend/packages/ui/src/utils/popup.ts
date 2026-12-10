@@ -90,6 +90,24 @@ export function grewToward({ from, to }: GrewTowardOptions) {
   )
 }
 
+// Firefox under XFCE's window manager lets a window grow past the screen, where
+// Chromium stops it at the edge. A popup dragged past the edge keeps its size.
+export function capToScreen({ width, height }: Size) {
+  // Chromium and Firefox both give the screen's place on the desktop, which
+  // TypeScript's DOM types leave out.
+  const { availLeft, availTop, availWidth, availHeight } =
+    window.screen as Screen & { availLeft: number; availTop: number }
+  const room = {
+    width: availLeft + availWidth - window.screenX,
+    height: availTop + availHeight - window.screenY,
+  }
+
+  return {
+    width: Math.max(window.outerWidth, Math.min(width, room.width)),
+    height: Math.max(window.outerHeight, Math.min(height, room.height)),
+  }
+}
+
 // A popup opens this name to bring the dashboard forward.
 export function nameDashboardWindow() {
   if (window.name === '' || isPopup()) {

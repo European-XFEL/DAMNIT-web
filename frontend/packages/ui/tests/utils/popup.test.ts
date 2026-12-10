@@ -2,6 +2,7 @@ import type { MouseEvent } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import {
+  capToScreen,
   grewToward,
   nameDashboardWindow,
   openPopup,
@@ -240,4 +241,57 @@ test('a popup grown by hand past the target did not grow toward it', () => {
   vi.stubGlobal('window', { innerWidth: 1840, innerHeight: 900 })
 
   expect(grewToward(GROW)).toBe(false)
+})
+
+// A 1366 x 768 screen right of a 1920 px one.
+const SECOND_SCREEN = {
+  availLeft: 1920,
+  availTop: 0,
+  availWidth: 1366,
+  availHeight: 768,
+}
+
+test('a grow past the screen stops at its edge, from where the popup sits', () => {
+  vi.stubGlobal('window', {
+    screen: SECOND_SCREEN,
+    screenX: 2020,
+    screenY: 50,
+    outerWidth: 970,
+    outerHeight: 690,
+  })
+
+  expect(capToScreen({ width: 1750, height: 812 })).toEqual({
+    width: 1266,
+    height: 718,
+  })
+})
+
+test('a grow that fits the screen keeps its size', () => {
+  vi.stubGlobal('window', {
+    screen: SECOND_SCREEN,
+    screenX: 1920,
+    screenY: 0,
+    outerWidth: 970,
+    outerHeight: 690,
+  })
+
+  expect(capToScreen({ width: 1000, height: 700 })).toEqual({
+    width: 1000,
+    height: 700,
+  })
+})
+
+test('a popup dragged past the edge keeps its size on that side', () => {
+  vi.stubGlobal('window', {
+    screen: SECOND_SCREEN,
+    screenX: 2700,
+    screenY: 50,
+    outerWidth: 970,
+    outerHeight: 690,
+  })
+
+  expect(capToScreen({ width: 970, height: 812 })).toEqual({
+    width: 970,
+    height: 718,
+  })
 })
