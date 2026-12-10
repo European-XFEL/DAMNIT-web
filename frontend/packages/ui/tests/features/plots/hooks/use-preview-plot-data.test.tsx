@@ -256,6 +256,29 @@ describe('waiting out failed reads', () => {
     expect(preview().status).toBe('ready')
   })
 
+  test('a run that leaves the plot while it waits to try again keeps the plot loading no longer', async () => {
+    const { wrapper } = setup({
+      fails: ({ run, fields }) => run === 2 && fields === 'data',
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+
+    // Run 2's data fails, so it waits for the retry clock
+    const { preview, showRuns } = await renderPreview([1, 2], wrapper)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(tracedRuns(preview())).toEqual(['Run 1'])
+    expect(preview().status).toBe('loading')
+
+    // Run 2 leaves the plot before the clock fires
+    await showRuns([1])
+    await vi.advanceTimersByTimeAsync(10)
+
+    expect(preview().status).toBe('ready')
+  })
+
   test("a heatmap whose first run's data fails 3 times has failed, and asks no other run", async () => {
     const { server, wrapper } = setup({
       previewFor: heatmapFor,

@@ -316,7 +316,7 @@ export function usePreviewPlotData({
   const loading =
     requests.some(({ runs }) => runs.some((run) => !rechecking.has(run))) ||
     wanted.data.length > 0 ||
-    [...waiting].some((run) => !rechecking.has(run)) ||
+    runs.some((run) => waiting.has(run) && !rechecking.has(run)) ||
     withoutMeta.some((run) => canTry(attempts, run))
   const status = previewStatus({
     loading,
