@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react'
+import { useCallback, useRef, type CSSProperties } from 'react'
+import plotly from 'plotly.js/dist/plotly'
 import Plotly from 'react-plotly.js'
 import { DEFAULT_THEME } from '@mantine/core'
 import cx from 'clsx'
@@ -131,6 +132,21 @@ function getPlot<T extends AllowedPlotTypes>(
 type PlotProps = PlotData
 
 const Plot = ({ traces, meta }: PlotProps) => {
+  const observer = useRef<ResizeObserver>()
+  // react-plotly redraws on a window resize only, and opening the nav narrows
+  // the frame with none.
+  const followFrame = useCallback((frame: HTMLDivElement | null) => {
+    observer.current?.disconnect()
+    if (frame === null) {
+      return
+    }
+
+    observer.current = new ResizeObserver(() => {
+      plotly.Plots.resize(frame.firstElementChild as HTMLElement)
+    })
+    observer.current.observe(frame)
+  }, [])
+
   const defaultLayout = {
     template: PLOT_TEMPLATE,
     xaxis: { title: { text: meta.x?.name } },
@@ -157,6 +173,7 @@ const Plot = ({ traces, meta }: PlotProps) => {
 
   return (
     <div
+      ref={followFrame}
       className={cx(
         classes.frame,
         ownHeight === undefined ? classes.wide : classes.tall
@@ -171,7 +188,6 @@ const Plot = ({ traces, meta }: PlotProps) => {
         data={plotData}
         layout={{ ...defaultLayout, ...plotLayout, autosize: true }}
         config={defaultConfig as Plotly.Config}
-        useResizeHandler
         style={{ width: '100%', height: '100%' }}
         data-testid="js-plotly-plot"
       />
