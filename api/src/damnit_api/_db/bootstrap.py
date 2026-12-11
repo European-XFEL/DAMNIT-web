@@ -1,6 +1,6 @@
 """Bootstrapping for the database layer.
 
-This module configures an async SQLModel engine and sessionmaker and provides helpers
+This module configures an async SQLAlchemy engine and sessionmaker and provides helpers
 and dependencies for FastAPI integration.
 """
 

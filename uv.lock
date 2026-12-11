@@ -479,7 +479,6 @@ dependencies = [
     { name = "requests" },
     { name = "scipy" },
     { name = "sqlalchemy", extra = ["asyncio"] },
-    { name = "sqlmodel" },
     { name = "starlette" },
     { name = "strawberry-graphql", extra = ["fastapi"] },
     { name = "structlog" },
@@ -558,7 +557,6 @@ requires-dist = [
     { name = "requests", specifier = "~=2.32" },
     { name = "scipy", specifier = "~=1.11" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = "~=2.0" },
-    { name = "sqlmodel", specifier = ">=0.0.31" },
     { name = "starlette", specifier = "~=1.5" },
     { name = "strawberry-graphql", extras = ["fastapi"], specifier = ">=0.283.3" },
     { name = "structlog", specifier = "~=24.4" },
@@ -657,7 +655,6 @@ dependencies = [
     { name = "damnit-web-core" },
     { name = "pydantic" },
     { name = "sqlalchemy", extra = ["asyncio"] },
-    { name = "sqlmodel" },
 ]
 
 [package.dev-dependencies]
@@ -673,7 +670,6 @@ requires-dist = [
     { name = "damnit-web-core", editable = "libs/core" },
     { name = "pydantic", specifier = "~=2.12" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = "~=2.0" },
-    { name = "sqlmodel", specifier = ">=0.0.31" },
 ]
 
 [package.metadata.requires-dev]
@@ -2357,19 +2353,6 @@ wheels = [
 [package.optional-dependencies]
 asyncio = [
     { name = "greenlet" },
-]
-
-[[package]]
-name = "sqlmodel"
-version = "0.0.37"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "pydantic" },
-    { name = "sqlalchemy" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/fb/26/1d2faa0fd5a765267f49751de533adac6b9ff9366c7c6e7692df4f32230f/sqlmodel-0.0.37.tar.gz", hash = "sha256:d2c19327175794faf50b1ee31cc966764f55b1dedefc046450bc5741a3d68352", size = 85527, upload-time = "2026-02-21T16:39:47.038Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/b1/e1/7c8d18e737433f3b5bbe27b56a9072a9fcb36342b48f1bef34b6da1d61f2/sqlmodel-0.0.37-py3-none-any.whl", hash = "sha256:2137a4045ef3fd66a917a7717ada959a1ceb3630d95e1f6aaab39dd2c0aef278", size = 27224, upload-time = "2026-02-21T16:39:47.781Z" },
 ]
 
 [[package]]

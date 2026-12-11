@@ -2,9 +2,9 @@
 
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
+    AsyncSession,
     async_sessionmaker,
 )
-from sqlmodel.ext.asyncio.session import AsyncSession
 
 from .bootstrap import bootstrap
 
