@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import Plotly from 'react-plotly.js'
 import { DEFAULT_THEME } from '@mantine/core'
 import cx from 'clsx'
@@ -32,6 +33,8 @@ const PLOT_TEMPLATE = {
 type Plot = {
   data: Plotly.Data[]
   layout?: Partial<Plotly.Layout>
+  // In px. A plot with none keeps the 16:9 frame.
+  ownHeight?: number
 }
 
 /*
@@ -88,10 +91,10 @@ const heatmapPlot = ({ traces, meta }: PlotData): Plot => {
       },
     ] as Plotly.Data[],
     layout: {
-      height: getDynamicHeight(y.value?.length),
       xaxis: { title: { text: x.name, standoff: 20 } },
       yaxis: { title: { text: y.name }, autorange: 'reversed' },
     },
+    ownHeight: getDynamicHeight(y.value?.length),
   }
 }
 
@@ -143,17 +146,26 @@ const Plot = ({ traces, meta }: PlotProps) => {
     return null
   }
 
-  const { data: plotData, layout: plotLayout } = getPlot({
+  const {
+    data: plotData,
+    layout: plotLayout,
+    ownHeight,
+  } = getPlot({
     traces,
     meta: meta as PlotMeta & { type: AllowedPlotTypes },
   })
 
-  const ownHeight = plotLayout?.height
-
   return (
     <div
-      className={cx(classes.frame, ownHeight == null && classes.wide)}
-      style={ownHeight == null ? undefined : { height: ownHeight }}
+      className={cx(
+        classes.frame,
+        ownHeight === undefined ? classes.wide : classes.tall
+      )}
+      style={
+        ownHeight === undefined
+          ? undefined
+          : ({ '--own-height': `${ownHeight}px` } as CSSProperties)
+      }
     >
       <Plotly
         data={plotData}
