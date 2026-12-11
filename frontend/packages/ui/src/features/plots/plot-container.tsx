@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Code, Image, Skeleton, Stack, Text } from '@mantine/core'
+import { Code, Image, rem, Skeleton, Stack, Text } from '@mantine/core'
 import cx from 'clsx'
 
 import { useAppSelector } from '#src/app/store/hooks'
@@ -21,6 +21,12 @@ import PreviewChunkLoader from './preview-chunk-loader'
 import { useSummaryPlotData } from './use-summary-plot-data'
 import { usePreviewPlotData } from './use-preview-plot-data'
 import { plotRunIds } from './utils'
+
+// The own width stays in rem, as Mantine's w gave it, so a popup grown to the
+// figure by popupSizeForPlot still fits it.
+function figureVars([height, width]: [number, number]) {
+  return { '--own-width': rem(width), '--ratio': width / height }
+}
 
 type PlotContainerProps = {
   plot: PlotSpec
@@ -82,7 +88,7 @@ function PlotContainer({ plot, popupFrame }: PlotContainerProps) {
   const retrying = showsFailed && status === 'loading'
 
   return (
-    <Stack align="flex-start" justify="flex-start" maw={1200}>
+    <Stack align="flex-start" justify="flex-start">
       {chunks.map(({ key, runs }) => (
         <PreviewChunkLoader
           key={key}
@@ -107,8 +113,8 @@ function PlotContainer({ plot, popupFrame }: PlotContainerProps) {
       ) : meta.type === 'image' ? (
         <Image
           src={traces[0].data?.value}
-          h={meta.shape?.[0]}
-          w={meta.shape?.[1]}
+          className={classes.figure}
+          style={meta.shape && figureVars(meta.shape)}
           fit="contain"
         />
       ) : meta.type === 'scalar' ? (

@@ -1,3 +1,5 @@
+import { useCallback, useRef, type CSSProperties } from 'react'
+import plotly from 'plotly.js/dist/plotly'
 import Plotly from 'react-plotly.js'
 import { DEFAULT_THEME } from '@mantine/core'
 import cx from 'clsx'
@@ -32,6 +34,8 @@ const PLOT_TEMPLATE = {
 type Plot = {
   data: Plotly.Data[]
   layout?: Partial<Plotly.Layout>
+  // In px. A plot with none keeps the 16:9 frame.
+  ownHeight?: number
 }
 
 /*
@@ -88,10 +92,10 @@ const heatmapPlot = ({ traces, meta }: PlotData): Plot => {
       },
     ] as Plotly.Data[],
     layout: {
-      height: getDynamicHeight(y.value?.length),
       xaxis: { title: { text: x.name, standoff: 20 } },
       yaxis: { title: { text: y.name }, autorange: 'reversed' },
     },
+    ownHeight: getDynamicHeight(y.value?.length),
   }
 }
 
@@ -128,6 +132,21 @@ function getPlot<T extends AllowedPlotTypes>(
 type PlotProps = PlotData
 
 const Plot = ({ traces, meta }: PlotProps) => {
+  const observer = useRef<ResizeObserver>()
+  // react-plotly redraws on a window resize only, and opening the nav narrows
+  // the frame with none.
+  const followFrame = useCallback((frame: HTMLDivElement | null) => {
+    observer.current?.disconnect()
+    if (frame === null) {
+      return
+    }
+
+    observer.current = new ResizeObserver(() => {
+      plotly.Plots.resize(frame.firstElementChild as HTMLElement)
+    })
+    observer.current.observe(frame)
+  }, [])
+
   const defaultLayout = {
     template: PLOT_TEMPLATE,
     xaxis: { title: { text: meta.x?.name } },
@@ -143,23 +162,32 @@ const Plot = ({ traces, meta }: PlotProps) => {
     return null
   }
 
-  const { data: plotData, layout: plotLayout } = getPlot({
+  const {
+    data: plotData,
+    layout: plotLayout,
+    ownHeight,
+  } = getPlot({
     traces,
     meta: meta as PlotMeta & { type: AllowedPlotTypes },
   })
 
-  const ownHeight = plotLayout?.height
-
   return (
     <div
-      className={cx(classes.frame, ownHeight == null && classes.wide)}
-      style={ownHeight == null ? undefined : { height: ownHeight }}
+      ref={followFrame}
+      className={cx(
+        classes.frame,
+        ownHeight === undefined ? classes.wide : classes.tall
+      )}
+      style={
+        ownHeight === undefined
+          ? undefined
+          : ({ '--own-height': `${ownHeight}px` } as CSSProperties)
+      }
     >
       <Plotly
         data={plotData}
         layout={{ ...defaultLayout, ...plotLayout, autosize: true }}
         config={defaultConfig as Plotly.Config}
-        useResizeHandler
         style={{ width: '100%', height: '100%' }}
         data-testid="js-plotly-plot"
       />

@@ -1,0 +1,7 @@
+/* A plot sizes itself to this box with cqw and cqh. The flex column gives the
+   box its height, since a size container ignores the height of its content. */
+.box {
+  container-type: size;
+  /* A plot the fit misses scrolls rather than clips. */
+  overflow-y: auto;
+}

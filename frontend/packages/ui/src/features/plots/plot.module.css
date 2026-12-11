@@ -1,14 +1,32 @@
-/* The plot takes the view's width, so a wide screen widens the run axis. */
+/* The plot takes the view's width up to 1200 px, so a wide screen widens the
+   run axis. A figure has no frame, so it may draw wider at its own pixels. */
 .frame {
-  width: 100%;
+  max-width: 1200px;
+  /* When the frame shrinks, the last drawing would overflow the view until
+     Plotly redraws 100 ms later, and flash a scrollbar. */
+  overflow: hidden;
 }
 
-/* 16:9 until 600 px tall, then only the width grows. A heatmap sets its own
-   height from its rows instead. */
+/* 16:9 up to 1200 x 600, and never taller than the view, so a short view draws
+   a smaller 16:9. Past 600 px tall, only the width grows. */
 .wide {
+  width: min(100cqw, 100cqh * 16 / 9);
   aspect-ratio: 16 / 9;
   max-height: 600px;
   /* In the flex column around it, min-height: auto keeps the frame as tall as
      the last drawing, so it would never shrink back. */
   min-height: 0;
+}
+
+.tall {
+  width: 100%;
+  height: min(var(--own-height), 100cqh);
+}
+
+.figure {
+  width: min(var(--own-width), 100cqw, 100cqh * var(--ratio));
+  aspect-ratio: var(--ratio);
+  /* A figure with no shape has no vars, so these bound it at its own ratio. */
+  max-width: 100cqw;
+  max-height: 100cqh;
 }

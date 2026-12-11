@@ -39,6 +39,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Every semester expanded in the proposal list.
 - One look for tooltips and popovers.
 - One typography across pages.
+- Plots shrink to fit their view, with no scrollbar.
 
 ### Removed
 
