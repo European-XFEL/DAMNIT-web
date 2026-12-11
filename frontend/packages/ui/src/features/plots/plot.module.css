@@ -1,5 +1,7 @@
-/* The plot takes the view's width, so a wide screen widens the run axis. */
+/* The plot takes the view's width up to 1200 px, so a wide screen widens the
+   run axis. A figure has no frame, so it may draw wider at its own pixels. */
 .frame {
+  max-width: 1200px;
   width: 100%;
 }
 
