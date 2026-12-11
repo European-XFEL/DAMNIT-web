@@ -15,3 +15,11 @@
      the last drawing, so it would never shrink back. */
   min-height: 0;
 }
+
+.figure {
+  width: min(var(--own-width), 100cqw, 100cqh * var(--ratio));
+  aspect-ratio: var(--ratio);
+  /* A figure with no shape has no vars, so these bound it at its own ratio. */
+  max-width: 100cqw;
+  max-height: 100cqh;
+}
