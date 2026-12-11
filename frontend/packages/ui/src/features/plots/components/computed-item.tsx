@@ -8,7 +8,7 @@ import { formatClockTime, formatLongDate, formatTimeAgo } from '#src/utils/time'
 
 type ComputedItemProps = {
   time: number
-  // The drawn runs computed again since, which a preview reloads.
+  // The displayed runs computed again since, which a preview reloads.
   outdated?: number[]
   onReload?: () => void
   reloading?: boolean
