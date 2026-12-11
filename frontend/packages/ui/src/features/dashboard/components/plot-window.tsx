@@ -4,6 +4,10 @@ import { AppShell, VisuallyHidden } from '@mantine/core'
 import Logo from '#src/components/headers/logo'
 import StatusBar from '#src/components/statuses/status-bar'
 import { ViewStatusProvider } from '#src/components/statuses/view-status'
+import {
+  PLOT_WINDOW_FOOTER_HEIGHT,
+  PLOT_WINDOW_HEADER_HEIGHT,
+} from '#src/features/dashboard/dashboard.constants'
 import { useIsMobile } from '#src/features/dashboard/hooks/use-is-mobile'
 
 import classes from './plot-window.module.css'
@@ -34,8 +38,8 @@ function PlotWindow({
   return (
     <AppShell
       style={{ '--app-shell-border-color': 'var(--mantine-color-gray-2)' }}
-      header={{ height: 40 }}
-      footer={{ height: 28 }}
+      header={{ height: PLOT_WINDOW_HEADER_HEIGHT }}
+      footer={{ height: PLOT_WINDOW_FOOTER_HEIGHT }}
     >
       <AppShell.Header bg="gray.1">
         <div className={classes.band}>
