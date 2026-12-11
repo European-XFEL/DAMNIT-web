@@ -149,6 +149,16 @@ def test_a_proposal_mymdc_gives_an_empty_path_for_fails_with_a_value_error():
         _proposal_folder(900001, "")
 
 
+def test_a_path_mymdc_places_under_raw_data_gives_its_proposal_folder(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setattr(settings, "data_root", tmp_path)
+
+    folder = _proposal_folder(700005, "/gpfs/exfel/d/raw/XMPL/202550/p700005")
+
+    assert folder == tmp_path / "XMPL/202550/p700005"
+
+
 @pytest.mark.asyncio
 async def test_a_row_another_process_stored_first_is_updated_not_inserted_twice(
     recorded_mymdc, engine
