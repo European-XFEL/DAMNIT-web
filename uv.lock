@@ -9,6 +9,7 @@ members = [
     "damnit-web-core",
     "damnit-web-databases",
     "damnit-web-mymdc",
+    "damnit-web-proposal-sync",
 ]
 
 [[package]]
@@ -710,6 +711,43 @@ requires-dist = [
     { name = "pydantic", specifier = "~=2.12" },
     { name = "pydantic-settings", specifier = "~=2.2" },
     { name = "pyyaml", specifier = ">=6.0.3" },
+    { name = "structlog", specifier = "~=24.4" },
+]
+
+[package.metadata.requires-dev]
+test = [
+    { name = "pytest", specifier = "~=8.2" },
+    { name = "pytest-asyncio", specifier = "~=0.24" },
+]
+
+[[package]]
+name = "damnit-web-proposal-sync"
+version = "0.1.0"
+source = { editable = "workers/proposal-sync" }
+dependencies = [
+    { name = "anyio" },
+    { name = "damnit-web-core" },
+    { name = "damnit-web-databases" },
+    { name = "damnit-web-mymdc" },
+    { name = "httpx" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+    { name = "structlog" },
+]
+
+[package.dev-dependencies]
+test = [
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anyio", specifier = ">=4.11.0" },
+    { name = "damnit-web-core", editable = "libs/core" },
+    { name = "damnit-web-databases", editable = "libs/databases" },
+    { name = "damnit-web-mymdc", editable = "libs/mymdc" },
+    { name = "httpx", specifier = "~=0.27" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = "~=2.0" },
     { name = "structlog", specifier = "~=24.4" },
 ]
 
