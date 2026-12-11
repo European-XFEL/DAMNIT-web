@@ -82,7 +82,7 @@ function PlotContainer({ plot, popupFrame }: PlotContainerProps) {
   const retrying = showsFailed && status === 'loading'
 
   return (
-    <Stack align="flex-start" justify="flex-start" maw={1200}>
+    <Stack align="flex-start" justify="flex-start">
       {chunks.map(({ key, runs }) => (
         <PreviewChunkLoader
           key={key}
