@@ -22,6 +22,10 @@ _PAGE_SIZE = 500
 """MyMdC's largest page."""
 
 
+class MyMdCWritesOffError(PermissionError):
+    """The client's settings do not allow it to change MyMdC."""
+
+
 class MyMdCPort(ABC):
     """MyMdC Port Definition.
 
@@ -37,6 +41,9 @@ class MyMdCPort(ABC):
         added for main metadata module. Keep `fetch_proposal_by_number` and
         `fetch_user_proposals` uncached then, since the write check relies on them.
     """
+
+    allow_writes: bool
+    """Whether the client may change MyMdC, from its settings."""
 
     @abstractmethod
     async def _get_proposal_by_number(self, number: ProposalNumber) -> dict: ...
@@ -116,3 +123,24 @@ class MyMdCPort(ABC):
         """Get the run types of a proposal, by its MyMdC id."""
         pages = await self._get_all_pages("experiments", {"proposal_id": proposal_id})
         return [RunType.model_validate(item) for page in pages for item in page]
+
+    @abstractmethod
+    async def _put_run(self, run_id: int, body: dict) -> None: ...
+
+    async def save_run_description(self, run_id: int, text: str) -> None:
+        """Save a run's description, by its MyMdC id.
+
+        The body holds the description alone, so no stale field of the run is written
+        back.
+
+        Raises:
+            MyMdCWritesOffError: `allow_writes` is off, checked before any request.
+        """
+        if not self.allow_writes:
+            msg = (
+                f"MyMdC writes are off, so run {run_id} was not saved. Turn on "
+                "`allow_writes` in the MyMdC settings to allow them."
+            )
+            raise MyMdCWritesOffError(msg)
+
+        await self._put_run(run_id, {"description": text})

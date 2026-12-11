@@ -12,6 +12,7 @@ import orjson
 import yaml
 from anyio import Path as APath
 from async_lru import alru_cache
+from pydantic import PrivateAttr
 from structlog import get_logger
 
 from . import models, ports
@@ -112,6 +113,7 @@ class MyMdCClientAsync(httpx.AsyncClient, ports.MyMdCPort):
         self._lock = anyio.Lock()
 
         super().__init__(auth=auth, base_url=api_url)
+        self.allow_writes = auth.allow_writes
 
     async def send(self, request: httpx.Request, **kwargs) -> httpx.Response:
         # httpx runs auth before its request hooks, so wait here and check the token
@@ -154,6 +156,10 @@ class MyMdCClientAsync(httpx.AsyncClient, ports.MyMdCPort):
         response.raise_for_status()
         return response.json(), int(response.headers.get("x-total-pages", 1))
 
+    async def _put_run(self, run_id: int, body: dict):
+        response = await self.put(f"runs/{run_id}", json=body)
+        response.raise_for_status()
+
 
 class MyMdCMockMissError(LookupError):
     """The cassette has no recording for the requested path."""
@@ -168,6 +174,8 @@ class MyMdCClientMock(MyMdCMockSettings, ports.MyMdCPort):
     as `MyMdCClientAsync` uses, so the mock and the real client cannot drift on URL
     shape. The recorder keeps no headers, so the mock counts a paged list's recorded
     pages.
+
+    A saved run description lives on the instance, laid over the replayed run list.
     """
 
     # Port methods should be cached, which requires the class to be
@@ -176,6 +184,8 @@ class MyMdCClientMock(MyMdCMockSettings, ports.MyMdCPort):
     # Since a single client is used for the application, the hash value
     # doesn't really matter, so this can just be set to id-derived hash
     __hash__ = object.__hash__
+
+    _saved_runs: dict[int, dict] = PrivateAttr(default_factory=dict)
 
     @staticmethod
     @alru_cache(ttl=5)
@@ -229,6 +239,11 @@ class MyMdCClientMock(MyMdCMockSettings, ports.MyMdCPort):
 
     async def _get_page(self, path: str, params: dict):
         body = await self._replay(path, params)
+        if isinstance(body, dict) and "runs" in body:
+            body["runs"] = [
+                {**run, **self._saved_runs.get(run["id"], {})} for run in body["runs"]
+            ]
+
         return body, await self._count_pages(path, params)
 
     async def _count_pages(self, path: str, params: dict) -> int:
@@ -239,6 +254,26 @@ class MyMdCClientMock(MyMdCMockSettings, ports.MyMdCPort):
             count += 1
 
         return count
+
+    async def _recorded_run_ids(self) -> set[int]:
+        if self.cassette_file is None:
+            return set()
+
+        index = await self._index(str(self.cassette_file))
+        return {
+            run["id"]
+            for (method, key), body in index.items()
+            if method == "GET" and key.split("?")[0].endswith("/runs")
+            for run in orjson.loads(body)["runs"]
+        }
+
+    async def _put_run(self, run_id: int, body: dict):
+        # Real MyMdC returns 404 for a run it does not hold, such as a run number
+        if run_id not in await self._recorded_run_ids():
+            msg = f"MyMdC mock has no recorded run {run_id}, so it was not saved"
+            raise MyMdCMockMissError(msg)
+
+        self._saved_runs[run_id] = {**body, "updated_at": dt.datetime.now(tz=dt.UTC)}
 
 
 def _replay_key(path: str, params: dict) -> str:
