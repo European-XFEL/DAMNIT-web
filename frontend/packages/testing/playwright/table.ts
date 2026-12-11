@@ -31,7 +31,9 @@ function columnTestIdPrefix(col: number): string {
   return `${CELL_TESTID_PREFIX}${col}-`
 }
 
-function cellTestId({ col, row }: { col: number; row: number }): string {
+type CellTestIdOptions = { col: number; row: number }
+
+function cellTestId({ col, row }: CellTestIdOptions): string {
   return `${columnTestIdPrefix(col)}${row}`
 }
 
@@ -45,21 +47,22 @@ export function columnCells(page: Page, col: number): Locator {
   return page.locator(`[data-testid^="${columnTestIdPrefix(col)}"]`)
 }
 
+type CellOptions = { col: number; row: number }
+
 // A single mirrored cell by its a11y column/row index (row marker 0, Run 1).
 // Shares cellTestId so the testid format stays in one place.
-export function cell(
-  page: Page,
-  { col, row }: { col: number; row: number }
-): Locator {
+export function cell(page: Page, { col, row }: CellOptions): Locator {
   return page.getByTestId(cellTestId({ col, row }))
 }
+
+type WaitForCellLoadedOptions = { col: number; row: number }
 
 // Wait for a cell's deferred data to load. Glide mirrors a loaded error or image
 // cell as non-empty accessibility text; ordinary cells stay empty, so only call
 // this for a cell that mirrors content.
 export async function waitForCellLoaded(
   page: Page,
-  { col, row }: { col: number; row: number }
+  { col, row }: WaitForCellLoadedOptions
 ) {
   await expect(cell(page, { col, row })).not.toBeEmpty()
 }
@@ -153,21 +156,25 @@ export function selectedColumnHeaders(page: Page): Locator {
   return page.locator('[role="columnheader"][aria-selected="true"]')
 }
 
+type ClickAndExpectColumnOptions = { point: Point; title: string }
+
 // A width never reaches the accessibility mirror, so it is read back by clicking
 // a point and asking which column answered. Keep probes 5px clear of a seam.
 export async function clickAndExpectColumn(
   page: Page,
-  { point, title }: { point: Point; title: string }
+  { point, title }: ClickAndExpectColumnOptions
 ) {
   await page.mouse.click(point.x, point.y)
   await expect(selectedColumnHeaders(page)).toHaveText([title])
 }
 
+type HeaderEdgeOptions = { col: number; overshoot?: number }
+
 // The seam a resize gesture aims at, on the example's own title row. `overshoot`
 // pushes it into the strip of dead space Glide leaves beside the last column.
 export async function headerEdge(
   page: Page,
-  { col, overshoot = 0 }: { col: number; overshoot?: number }
+  { col, overshoot = 0 }: HeaderEdgeOptions
 ): Promise<Point> {
   const box = await gridBox(page)
   const { x, y } = headerEdgePoint(box, { col })
@@ -179,9 +186,14 @@ export function contextMenu(page: Page): Locator {
   return page.locator('.mantine-contextmenu')
 }
 
+type RightClickHeaderOptions = { col: number }
+
 // Right-click a column title by real pointer coordinates, mirroring
 // rightClickCell.
-export async function rightClickHeader(page: Page, { col }: { col: number }) {
+export async function rightClickHeader(
+  page: Page,
+  { col }: RightClickHeaderOptions
+) {
   const box = await gridBox(page)
   const { x, y } = headerPoint(box, { col })
   await page.mouse.click(x, y, { button: 'right' })
@@ -240,15 +252,17 @@ export function columnDisclosure(page: Page, name: string): Locator {
   return popoverDropdown(page).getByRole('button', { name, exact: true })
 }
 
+type DragColumnOptions = {
+  name: string
+  key: 'ArrowUp' | 'ArrowDown'
+  places?: number
+}
+
 // Space lifts, each arrow moves one place, space drops: the library's keyboard
 // drag, and the only one a test can drive without coordinates.
 export async function dragColumn(
   page: Page,
-  {
-    name,
-    key,
-    places = 1,
-  }: { name: string; key: 'ArrowUp' | 'ArrowDown'; places?: number }
+  { name, key, places = 1 }: DragColumnOptions
 ) {
   await columnHandle(page, name).focus()
   await page.keyboard.press('Space')
@@ -282,12 +296,14 @@ export async function rowDetails(page: Page, name: string): Promise<Locator> {
   return page.locator(`[id="${id}"]`)
 }
 
+type SelectRunOptions = { row: number }
+
 // Click the row's marker, which is Glide's own select-this-row control. Driven
 // by real pointer coordinates like the other canvas gestures: focusing the
 // mirrored cell and pressing Glide's Shift+Space keybinding does not carry the
 // row through, so it selects whichever row Glide already had focused.
 // `row` must be within the initial vertical fold; this does not scroll it in.
-export async function selectRun(page: Page, { row }: { row: number }) {
+export async function selectRun(page: Page, { row }: SelectRunOptions) {
   // The a11y tree renders a beat after the canvas, and Glide only mirrors rows
   // in the current vertical window, so wait for the target row to exist.
   await expect(cell(page, { col: RUN_COLUMN, row })).toBeAttached()
@@ -297,10 +313,15 @@ export async function selectRun(page: Page, { row }: { row: number }) {
   await page.mouse.click(x, y)
 }
 
+type HighlightedRowOptions = { row: number }
+
 // The mirrored row of a highlighted run, the row half of the aria-selected
 // mirror selectedColumnHeaders reads on the column side. Glide numbers the
 // header row 1, so data row `row` is `row + 2`.
-export function highlightedRow(page: Page, { row }: { row: number }): Locator {
+export function highlightedRow(
+  page: Page,
+  { row }: HighlightedRowOptions
+): Locator {
   return page.locator(
     `[role="row"][aria-rowindex="${row + 2}"][aria-selected="true"]`
   )

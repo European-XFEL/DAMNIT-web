@@ -19,10 +19,9 @@ export function membersDroppable(group: string) {
 
 const columnName = (column: Column) => column.name
 
-function moveItem<Item>(
-  items: Item[],
-  { from, to }: { from: number; to: number }
-) {
+type MoveItemOptions = { from: number; to: number }
+
+function moveItem<Item>(items: Item[], { from, to }: MoveItemOptions) {
   const rest = items.filter((_, index) => index !== from)
   return [...rest.slice(0, to), items[from], ...rest.slice(to)]
 }

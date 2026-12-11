@@ -52,8 +52,7 @@ test('a line of 20 or more points draws a marker at each lone value', async () =
     [120, 0.2],
   ])
   const container = await renderPulsePlot(
-    // The API sends NaN as null, which the trace's type leaves out.
-    pulses.map((i) => readings.get(i) ?? null) as number[],
+    pulses.map((i) => readings.get(i) ?? NaN),
     { type: 'line' }
   )
 

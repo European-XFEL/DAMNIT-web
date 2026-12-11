@@ -135,6 +135,34 @@ test('an operation cancelled before its turn never reaches the network', async (
   expect(network.started).toEqual([1])
 })
 
+test('an operation whose signal aborts before its turn leaves the queue and errors', async () => {
+  const network = createNetwork()
+  const link = ApolloLink.from([
+    createPriorityLink({
+      maxActive: 1,
+      queuedOperations: [PREVIEW_DATA_QUERY_NAME],
+    }),
+    network.link,
+  ])
+
+  const errors: unknown[] = []
+  const controller = new AbortController()
+  send(link, 1, { query: PREVIEW })
+  execute(link, {
+    query: PREVIEW,
+    variables: { page: 2 },
+    context: { fetchOptions: { signal: controller.signal } },
+  }).subscribe({ error: (error) => errors.push(error) })
+
+  // The plot closed. client.query never unsubscribes, so only the abort can
+  // take its request out of the queue, and only the error settles its promise.
+  controller.abort()
+  network.observers.get(1)?.complete?.()
+
+  expect(network.started).toEqual([1])
+  expect(errors).toHaveLength(1)
+})
+
 test('an operation that waits its turn does not block the rest', async () => {
   // Only the deferred pass queues; the queries the user is waiting on go
   // straight out, however many heavy pages are in flight.

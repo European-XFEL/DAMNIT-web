@@ -172,18 +172,29 @@ The repository should be checked out under `/data/srv/damnit-web/{test,prod}`, t
 Docker compose is used to manage the service, with files for the deployment `compose.{test,prod}.yml`. Select the file with the `-f` flag in docker compose:
 
 ```sh
-# Build test's images and start it in the background:
-docker compose -f compose.test.yml up -d --build
+# Build test's images from the checkout and start it in the background:
+DAMNIT_WEB_VERSION=$(../scripts/version.sh) docker compose -f compose.test.yml up -d --build
 
-# Same for prod:
-docker compose -f compose.prod.yml up -d --build
+# Check out the newest release tag on main. Then build prod's images and start it the same way:
+git fetch --tags --prune --prune-tags origin &&
+  tag=$(git describe --tags --abbrev=0 --match '[0-9]*.[0-9]*.[0-9]*' origin/main) &&
+  git checkout "$tag" &&
+  DAMNIT_WEB_VERSION=$(../scripts/version.sh) docker compose -f compose.prod.yml up -d --build
 ```
+
+A build stops at the Dockerfile's check when `DAMNIT_WEB_VERSION` is unset or empty. Every other compose command runs without it.
 
 The compose project will be named `damnit-web-{test,prod}`, which can then be used to manage the service:
 
 ```sh
 # Then standard compose commands with the project, e.g.
-docker compose -p damnit-web-test {ps,logs,up,down,etc...}
+docker compose -p damnit-web-test {ps,logs,restart,stop,down}
+```
+
+`up` needs the file, so start a stack again after `down` from its checkout, here prod's. A plain `up` reuses the images it has, so only `--build` makes a new version:
+
+```sh
+docker compose -f compose.prod.yml up -d
 ```
 
 Before the first build, create `frontend/.env` beside the compose files. Compose reads it on its own. The test and prod files need these variables, shown here with example values for test:

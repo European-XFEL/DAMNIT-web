@@ -44,14 +44,13 @@ function moveGroup(store: AppStore, group: string) {
 const HEADER_FONT = '600 13px sans-serif'
 const CELL_FONT = '13px sans-serif'
 
+type DrawHeaderCellOptions = { columnIndex: number; isSelected?: boolean }
+
 // Draws one header cell onto a context that records its fills and title font,
 // starting a column its group themes in the cell font, as glide does.
 function drawHeaderCell(
   flash: ReturnType<typeof useColumnFlash>,
-  {
-    columnIndex,
-    isSelected = false,
-  }: { columnIndex: number; isSelected?: boolean }
+  { columnIndex, isSelected = false }: DrawHeaderCellOptions
 ) {
   const column = COLUMNS[columnIndex]
   const themed = column.group != null && flash.groupThemes?.[column.group]

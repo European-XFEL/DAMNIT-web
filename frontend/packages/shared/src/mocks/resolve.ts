@@ -63,17 +63,15 @@ export function previewRunFields(query: string) {
   return fields
 }
 
+type ResolveOperationOptions = {
+  query: string
+  variables: Record<string, unknown>
+  source: MockDataSource
+}
+
 export async function resolveOperation(
   operationName: string,
-  {
-    query,
-    variables,
-    source,
-  }: {
-    query: string
-    variables: Record<string, unknown>
-    source: MockDataSource
-  }
+  { query, variables, source }: ResolveOperationOptions
 ): Promise<Resolution> {
   const proposal = variables.proposal as string
 

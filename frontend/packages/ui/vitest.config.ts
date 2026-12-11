@@ -23,6 +23,7 @@ export default defineConfig({
       },
       {
         plugins: [react()],
+        define: { 'import.meta.env.VITE_VERSION': JSON.stringify('0.3.1') },
         // Pre-bundle the heavy deps the components pull in so the optimizer
         // does not discover them mid-run and reload (which Vitest warns can
         // make browser tests flaky). Apollo is here for a second reason: left

@@ -30,12 +30,15 @@ Running the server in a container can be done by:
 
 ```shell
 # Running container directly (from the repo root):
-podman build -t damnit-web-api -f api/Dockerfile .
+podman build -t damnit-web-api -f api/Dockerfile \
+  --build-arg DAMNIT_WEB_VERSION=$(scripts/version.sh) .
 podman run --env-file api/.env --rm -it damnit-web-api
 
 # Via compose (from api/):
-podman compose up
+DAMNIT_WEB_VERSION=$(../scripts/version.sh) podman compose up --build
 ```
+
+The build stops when `DAMNIT_WEB_VERSION` is unset or empty. A plain `podman compose up` reuses the image it has and needs nothing set.
 
 ## Usage
 
