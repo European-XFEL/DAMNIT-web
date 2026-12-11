@@ -13,11 +13,9 @@ from damnit_web.core.types import ProposalNumber
 from damnit_web.databases.proposals.models import (
     ProposalMeta,
     ProposalMetaBase,
-    utc_now,
 )
+from damnit_web.databases.proposals.upsert import upsert_proposal_meta
 from sqlalchemy import select
-from sqlalchemy.dialects.sqlite import insert
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import get_logger
 from ..shared.errors import ForbiddenError
@@ -334,29 +332,6 @@ async def _get_proposal_meta(
     result = await upsert_proposal_meta(session, fetched)
     await session.commit()
     return result
-
-
-async def upsert_proposal_meta(
-    session: AsyncSession, details: ProposalMetaBase
-) -> ProposalMeta:
-    """Store `details` as its proposal's row, over any row another process stored
-    since this one looked. The caller commits."""
-    values = details.model_dump(exclude={"semester"})
-    statement = (
-        insert(ProposalMeta)
-        .values(values)
-        .on_conflict_do_update(
-            index_elements=["id"],
-            # An upsert skips the column's onupdate.
-            set_={**values, "updated_at": utc_now()},
-        )
-        .returning(ProposalMeta)
-    )
-    result = await session.scalars(
-        statement, execution_options={"populate_existing": True}
-    )
-
-    return result.one()
 
 
 def _chunks(list_, n=10):
