@@ -15,11 +15,11 @@ from pathlib import Path
 
 import pytest
 import pytest_asyncio
+from damnit_web.core.paths import DAMNIT_PATH
 from sqlalchemy import text
 from sqlalchemy.pool import NullPool
 
 from damnit_api.runs.sqlite import (
-    DAMNIT_PATH,
     DatabaseSessionManager,
     async_table,
     get_connection,

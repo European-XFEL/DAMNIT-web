@@ -39,7 +39,16 @@ def upgrade() -> None:
           PRIMARY KEY (id)
         )
     """)
+    op.execute("""
+        CREATE TABLE proposal_read_failure (
+          number   INTEGER NOT NULL,
+          tried_at DATETIME NOT NULL,
+          failures INTEGER NOT NULL,
+          PRIMARY KEY (number)
+        )
+    """)
 
 
 def downgrade() -> None:
+    op.execute("DROP TABLE proposal_read_failure")
     op.execute("DROP TABLE proposal_meta")
