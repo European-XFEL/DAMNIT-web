@@ -5,6 +5,8 @@ import type { PreviewCell } from '#src/features/plots/preview-plot.graphql'
 import type { PreviewData } from '#src/features/plots/preview-plot.types'
 import {
   EMPTY_RUNS,
+  outdatedRuns,
+  reloadRuns,
   requestRuns,
   settledRuns,
   settleRequest,
@@ -152,6 +154,47 @@ test('an answer to a request that is gone changes nothing', () => {
   })
 
   expect(next).toBe(state)
+})
+
+test('Reload asks at once for a run whose tries ran out, with 3 more', () => {
+  const state: RunsState = {
+    ...EMPTY_RUNS,
+    attempts: new Map([[2, 3]]),
+    waiting: new Set([2]),
+  }
+
+  const { attempts, waiting, reloads } = reloadRuns(state, [2])
+
+  expect({ attempts, waiting, reloads }).toEqual({
+    attempts: new Map(),
+    waiting: new Set(),
+    reloads: new Set([2]),
+  })
+})
+
+test('the outdated runs are the displayed ones whose cell moved past the time of their data, in run order', () => {
+  type DisplayedOptions = { computedAt: number | null }
+  const displayed = (run: number, { computedAt }: DisplayedOptions) => ({
+    run,
+    preview: { ...spectrum, computed_at: computedAt },
+  })
+
+  const outdated = outdatedRuns({
+    displayed: [
+      displayed(1, { computedAt: 100 }),
+      displayed(2, { computedAt: 100 }),
+      displayed(3, { computedAt: 100 }),
+      displayed(4, { computedAt: null }),
+    ],
+    computedAtOf: new Map([
+      [1, 200],
+      [2, 100],
+      [4, 300],
+    ]),
+  })
+
+  // Run 3 has no cell time and run 4's data no time
+  expect(outdated).toEqual([1])
 })
 
 test('a plot with nothing to draw gives too large over unsupported over missing', () => {

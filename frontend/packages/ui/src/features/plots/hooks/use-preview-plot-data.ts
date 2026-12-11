@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useApolloClient, useQuery, useReactiveVar } from '@apollo/client/react'
 import { useDidUpdate } from '@mantine/hooks'
+import { max } from 'lodash-es'
 
 import { cellId } from '@damnit-frontend/shared/constants'
 import { useAppSelector } from '#src/app/store/hooks'
@@ -18,6 +19,8 @@ import type {
 import {
   canTry,
   EMPTY_RUNS,
+  outdatedRuns,
+  reloadRuns,
   requestRuns,
   resetAttempts,
   retryWaiting,
@@ -99,7 +102,7 @@ export function usePreviewPlotData({
   if (current !== keyed) {
     setKeyed(current)
   }
-  const { requests, done, missing, waiting, retries } = current.state
+  const { requests, done, missing, waiting, retries, reloads } = current.state
 
   const update = (change: (state: RunsState) => RunsState) =>
     setKeyed((previous) =>
@@ -134,7 +137,7 @@ export function usePreviewPlotData({
     return preview?.__typename === 'PreviewData' ? [{ run, preview }] : []
   })
   const isLine = withData[0]?.preview.dtype === 'array1d'
-  const toDraw = isLine ? withData : withData.slice(0, 1)
+  const toDisplay = isLine ? withData : withData.slice(0, 1)
 
   const requested = new Set(requests.flatMap((request) => request.runs))
   const canAsk = (run: number) =>
@@ -157,10 +160,13 @@ export function usePreviewPlotData({
         canAsk(run) &&
         !done.meta.has(run)
     ),
-    data: toDraw
-      .filter(({ preview }) => !hasData(preview))
+    data: toDisplay
+      .filter(
+        ({ run, preview }) =>
+          reloads.has(run) || (!hasData(preview) && !done.data.has(run))
+      )
       .map(({ run }) => run)
-      .filter((run) => canAsk(run) && !done.data.has(run)),
+      .filter(canAsk),
   }
 
   const wantedKey = `${wanted.meta.join(',')}|${wanted.data.join(',')}`
@@ -261,12 +267,14 @@ export function usePreviewPlotData({
   const reconnects = useReactiveVar(reconnectCount)
   useDidUpdate(retryFailed, [reconnects])
 
-  const drawn = toDraw.filter(({ preview }) => hasData(preview))
+  const displayed = toDisplay.filter(({ preview }) => hasData(preview))
 
   // The runs out of tries that the plot needs, for their metadata or data.
   const needed = new Set([
     ...withoutMeta,
-    ...toDraw.filter(({ preview }) => !hasData(preview)).map(({ run }) => run),
+    ...toDisplay
+      .filter(({ preview }) => !hasData(preview))
+      .map(({ run }) => run),
   ])
   const failedRuns = runs.filter(
     (run) => needed.has(run) && !canTry(current.state, run)
@@ -281,7 +289,7 @@ export function usePreviewPlotData({
     withoutMeta.some((run) => canTry(current.state, run))
   const status = previewStatus({
     loading,
-    failed: failedRuns.length > 0 && !drawn.length,
+    failed: failedRuns.length > 0 && !displayed.length,
   })
 
   // Why a plot with no run to draw has nothing, once every run is known.
@@ -292,19 +300,32 @@ export function usePreviewPlotData({
   const unavailable =
     reasons.length === runs.length ? unavailableReason(reasons) : null
 
+  const computedAt =
+    max(displayed.flatMap(({ preview }) => preview.computed_at ?? [])) ?? null
+  const outdated = outdatedRuns({ displayed, computedAtOf: seen })
+
+  // A reload that fails tries again on the retry clock, keeping the old trace.
+  // A run no longer displayed is not asked again, so it ends its reload.
+  const reload = () => update((state) => reloadRuns(state, outdated))
+  const reloading = displayed.some(
+    ({ run }) => reloads.has(run) && canTry(current.state, run)
+  )
+
   // An image or a heatmap leaves out its other runs with data.
-  const plotMeta = drawn.length ? toPlotMeta(drawn[0].preview) : null
-  const hiddenCount = withData.length - toDraw.length
+  const plotMeta = displayed.length ? toPlotMeta(displayed[0].preview) : null
+  const hiddenCount = withData.length - toDisplay.length
   const kind: SingleRunKind | null =
     plotMeta?.type === 'image' || plotMeta?.type === 'heatmap'
       ? plotMeta.type
       : null
   const singleRun =
-    kind && hiddenCount > 0 ? { kind, run: drawn[0].run, hiddenCount } : null
+    kind && hiddenCount > 0
+      ? { kind, run: displayed[0].run, hiddenCount }
+      : null
 
   const plotData = plotMeta
     ? {
-        traces: drawn.map(({ run, preview }) =>
+        traces: displayed.map(({ run, preview }) =>
           toPlotTrace(preview, { run: String(run) })
         ),
         meta: plotMeta,
@@ -318,5 +339,9 @@ export function usePreviewPlotData({
     failedRuns,
     retryFailed,
     singleRun,
+    computedAt,
+    outdated,
+    reload,
+    reloading,
   }
 }
