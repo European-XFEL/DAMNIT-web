@@ -20,6 +20,7 @@ import { addPlot } from '#src/features/plots/plots.slice'
 import { plotName } from '#src/features/plots/utils'
 
 import PlotToolbar from './plot-toolbar'
+import classes from './plot-view.module.css'
 import { PlotLoader } from './view-loader'
 
 // Draws the plot its address names and lists it in the nav, or says which
@@ -65,7 +66,7 @@ function PlotView() {
         py={PLOT_VIEW_PADDING.y}
         flex={1}
         mih={0}
-        style={{ overflowY: 'auto' }}
+        className={classes.box}
       >
         {plot !== undefined ? (
           <PlotContainer
