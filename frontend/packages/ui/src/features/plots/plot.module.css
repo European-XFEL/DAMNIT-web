@@ -2,7 +2,9 @@
    run axis. A figure has no frame, so it may draw wider at its own pixels. */
 .frame {
   max-width: 1200px;
-  width: 100%;
+  /* When the frame shrinks, the last drawing would overflow the view for a
+     moment, and Plotly would redraw narrower by the scrollbar it brings. */
+  overflow: hidden;
 }
 
 /* 16:9 up to 1200 x 600, and never taller than the view, so a short view draws
@@ -14,6 +16,11 @@
   /* In the flex column around it, min-height: auto keeps the frame as tall as
      the last drawing, so it would never shrink back. */
   min-height: 0;
+}
+
+.tall {
+  width: 100%;
+  height: min(var(--own-height), 100cqh);
 }
 
 .figure {
