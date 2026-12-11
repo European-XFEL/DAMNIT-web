@@ -5,9 +5,10 @@
   width: 100%;
 }
 
-/* 16:9 until 600 px tall, then only the width grows. A heatmap sets its own
-   height from its rows instead. */
+/* 16:9 up to 1200 x 600, and never taller than the view, so a short view draws
+   a smaller 16:9. Past 600 px tall, only the width grows. */
 .wide {
+  width: min(100cqw, 100cqh * 16 / 9);
   aspect-ratio: 16 / 9;
   max-height: 600px;
   /* In the flex column around it, min-height: auto keeps the frame as tall as
