@@ -19,6 +19,9 @@ class MyMdCHTTPSettings(BaseSettings):
     token_url: HttpUrl
     base_url: HttpUrl
     scope: str | None = None
+    allow_writes: bool = False
+    """Let the client change MyMdC. Off until ITDM agrees, since a `.env` may name
+    production MyMdC."""
 
     _access_token: str = ""
     _expires_at: datetime = datetime.fromisocalendar(1970, 1, 1).astimezone(UTC)
@@ -32,6 +35,8 @@ class MyMdCMockSettings(BaseSettings):
     """
 
     cassette_file: FilePath | None = None
+    allow_writes: bool = True
+    """Let the mock save run descriptions. It keeps them in memory, so on by default."""
 
     @field_validator("cassette_file", mode="before")
     @classmethod
