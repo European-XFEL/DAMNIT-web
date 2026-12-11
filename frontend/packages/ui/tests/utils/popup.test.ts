@@ -1,7 +1,13 @@
 import type { MouseEvent } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 
-import { nameDashboardWindow, openPopup } from '#src/utils/popup'
+import {
+  grewToward,
+  nameDashboardWindow,
+  openPopup,
+  popupMayGrow,
+  readOpeningSize,
+} from '#src/utils/popup'
 
 const PLOT_HREF =
   'http://localhost/proposal/6996/plots/summary?x=run&y=n_pulses&window'
@@ -115,4 +121,123 @@ test.each([
   nameDashboardWindow()
 
   expect(window.name).toMatch(after)
+})
+
+test('a popup takes the size it first loads at, off the one asked for', () => {
+  vi.stubGlobal('window', {
+    name: POPUP_NAME,
+    innerWidth: 968,
+    innerHeight: 659,
+  })
+  vi.stubGlobal('history', { length: 1 })
+  vi.stubGlobal('performance', {
+    getEntriesByType: () => [{ type: 'navigate' }],
+  })
+
+  expect(readOpeningSize()).toEqual({ width: 968, height: 659 })
+})
+
+test('a reloaded popup has no opening size, since it may have been resized', () => {
+  vi.stubGlobal('window', {
+    name: POPUP_NAME,
+    innerWidth: 968,
+    innerHeight: 659,
+  })
+  vi.stubGlobal('history', { length: 1 })
+  vi.stubGlobal('performance', {
+    getEntriesByType: () => [{ type: 'reload' }],
+  })
+
+  expect(readOpeningSize()).toBeUndefined()
+})
+
+test('a popup sent to its plot again from another page has no opening size, since it may have been resized', () => {
+  vi.stubGlobal('window', {
+    name: POPUP_NAME,
+    innerWidth: 968,
+    innerHeight: 659,
+  })
+  vi.stubGlobal('history', { length: 3 })
+  vi.stubGlobal('performance', {
+    getEntriesByType: () => [{ type: 'navigate' }],
+  })
+
+  expect(readOpeningSize()).toBeUndefined()
+})
+
+test('a tab has no opening size', () => {
+  vi.stubGlobal('window', { name: '', innerWidth: 968, innerHeight: 659 })
+  vi.stubGlobal('history', { length: 1 })
+  vi.stubGlobal('performance', {
+    getEntriesByType: () => [{ type: 'navigate' }],
+  })
+
+  expect(readOpeningSize()).toBeUndefined()
+})
+
+// The opening size Windows Chrome gave at 125 % scaling, and the size the app
+// grew it to for a 1700 x 600 figure.
+const APP_SIZES = [
+  { width: 968, height: 659 },
+  { width: 1740, height: 737 },
+]
+
+test('a popup at its opening size may grow', () => {
+  vi.stubGlobal('window', {
+    name: POPUP_NAME,
+    innerWidth: 968,
+    innerHeight: 659,
+  })
+
+  expect(popupMayGrow(APP_SIZES)).toBe(true)
+})
+
+test('a popup at the size the app grew it to may grow again, though Chromium grows it 1 px short', () => {
+  vi.stubGlobal('window', {
+    name: POPUP_NAME,
+    innerWidth: 1740,
+    innerHeight: 736,
+  })
+
+  expect(popupMayGrow(APP_SIZES)).toBe(true)
+})
+
+test('a popup resized by hand keeps its size', () => {
+  vi.stubGlobal('window', {
+    name: POPUP_NAME,
+    innerWidth: 1000,
+    innerHeight: 700,
+  })
+
+  expect(popupMayGrow(APP_SIZES)).toBe(false)
+})
+
+test('a tab at the opening size never resizes', () => {
+  vi.stubGlobal('window', { name: '', innerWidth: 968, innerHeight: 659 })
+
+  expect(popupMayGrow(APP_SIZES)).toBe(false)
+})
+
+// The app grows the popup from 1740 x 737 for a wider figure, 1840 px.
+const GROW = {
+  from: { width: 1740, height: 737 },
+  to: { width: 1840, height: 737 },
+}
+
+test('a popup the screen caps short of the target grew', () => {
+  vi.stubGlobal('window', { innerWidth: 1800, innerHeight: 737 })
+
+  expect(grewToward(GROW)).toBe(true)
+})
+
+test('a popup shrunk by hand while the grow is pending did not grow', () => {
+  vi.stubGlobal('window', { innerWidth: 1000, innerHeight: 700 })
+
+  expect(grewToward(GROW)).toBe(false)
+})
+
+test('a popup grown by hand past the target did not grow toward it', () => {
+  vi.stubGlobal('window', { innerWidth: 1840, innerHeight: 900 })
+
+  expect(grewToward(GROW)).toBe(false)
 })

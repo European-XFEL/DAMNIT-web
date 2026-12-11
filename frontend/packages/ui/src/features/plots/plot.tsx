@@ -1,8 +1,8 @@
 import Plotly from 'react-plotly.js'
 import { DEFAULT_THEME } from '@mantine/core'
 import cx from 'clsx'
-import { clamp } from 'lodash-es'
 
+import { getDynamicHeight } from '#src/features/plots/utils/plot-size'
 import { FONT_FAMILY_SANS, FONT_SIZES } from '#src/styles/fonts'
 
 import classes from './plot.module.css'
@@ -66,14 +66,6 @@ const linePlot = ({ traces }: PlotData): Plot => ({
  *   Heatmap Plot
  * -----------------------------
  */
-
-const getDynamicHeight = (height: number) => {
-  const yScale = 20
-  const minHeight = 400
-  const maxHeight = 720
-
-  return clamp(height * yScale, minHeight, maxHeight)
-}
 
 const heatmapPlot = ({ traces, meta }: PlotData): Plot => {
   const [zmin, zmax] = meta.colormap_range ?? [undefined, undefined]
