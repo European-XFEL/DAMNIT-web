@@ -2,11 +2,11 @@
 
 from datetime import UTC, datetime
 
-from damnit_web.core.types import ProposalCycle, ProposalNumber
-from pydantic import computed_field
-from sqlalchemy import Column
+from damnit_web.core.types import ProposalCycle
+from pydantic import BaseModel, ConfigDict, Field, computed_field
+from sqlalchemy import JSON, DateTime
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.types import TypeDecorator
-from sqlmodel import JSON, DateTime, Field, SQLModel, func
 
 
 class UtcDateTime(TypeDecorator):
@@ -36,16 +36,21 @@ class UtcDateTime(TypeDecorator):
         return value.replace(tzinfo=UTC)
 
 
-class _CreatedAtMixin:
-    created_at: datetime = Field(
-        default=None,
-        sa_column=Column(DateTime(timezone=False), server_default=func.now()),
-    )
+def utc_now() -> datetime:
+    return datetime.now(UTC)
 
 
-class _UpdatedAtMixin:
-    updated_at: datetime | None = Field(
-        sa_column=Column(DateTime(timezone=False), onupdate=func.now())
+class Base(DeclarativeBase):
+    pass
+
+
+class _AuditColumns:
+    """`created_at` and `updated_at` as Advanced Alchemy's `AuditColumns` shapes them,
+    so a move onto its bases needs no migration."""
+
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        UtcDateTime, default=utc_now, onupdate=utc_now
     )
 
 
@@ -57,11 +62,14 @@ def semester_of(start_date: datetime | None) -> str | None:
     return f"{start_date.year}{'01' if start_date.month < 7 else '02'}"
 
 
-class ProposalMetaBase(SQLModel):
+class ProposalMetaBase(BaseModel):
     """Proposal Metadata."""
 
-    id: int = Field(default=None, primary_key=True)
-    number: ProposalNumber
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    # Not ProposalNumber: local mode also serves eight-digit DESY beamtime ids
+    number: int = Field(gt=0)
     cycle: ProposalCycle
     instrument: str
     path: str
@@ -71,21 +79,40 @@ class ProposalMetaBase(SQLModel):
     end_date: datetime | None
 
     damnit_path: str | None
-    damnit_paths_searched: list[str] = Field(
-        default_factory=list,
-        sa_column=Column(JSON),
-    )
+    damnit_paths_searched: list[str] = Field(default_factory=list)
 
     proposal_read_only: bool = False
-    damnit_path_last_check: datetime | None = Field(default=None, sa_type=UtcDateTime)
+    damnit_path_last_check: datetime | None = None
 
-    embargo_ends_at: datetime | None = Field(default=None, sa_type=UtcDateTime)
+    embargo_ends_at: datetime | None = None
     open_data: bool = False
-    details_read_at: datetime | None = Field(default=None, sa_type=UtcDateTime)
+    details_read_at: datetime | None = None
 
     @computed_field
     def semester(self) -> str | None:
         return semester_of(self.start_date)
 
 
-class ProposalMeta(ProposalMetaBase, _CreatedAtMixin, _UpdatedAtMixin, table=True): ...
+class ProposalMeta(Base, _AuditColumns):
+    __tablename__ = "proposal_meta"
+
+    # MyMdC's proposal id, which the upsert matches on
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    number: Mapped[int]
+    cycle: Mapped[str]
+    instrument: Mapped[str]
+    path: Mapped[str]
+    title: Mapped[str]
+    principal_investigator: Mapped[str]
+    start_date: Mapped[datetime | None]
+    end_date: Mapped[datetime | None]
+
+    damnit_path: Mapped[str | None]
+    damnit_paths_searched: Mapped[list[str]] = mapped_column(JSON, default=list)
+
+    proposal_read_only: Mapped[bool] = mapped_column(default=False)
+    damnit_path_last_check: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+    embargo_ends_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    open_data: Mapped[bool] = mapped_column(default=False)
+    details_read_at: Mapped[datetime | None] = mapped_column(UtcDateTime)

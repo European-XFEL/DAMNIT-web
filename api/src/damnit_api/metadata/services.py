@@ -9,11 +9,14 @@ from zoneinfo import ZoneInfo
 import httpx
 from anyio import Path as APath
 from damnit_web.core.types import ProposalNumber
-from damnit_web.databases.proposals.models import ProposalMeta, ProposalMetaBase
-from sqlalchemy import func
+from damnit_web.databases.proposals.models import (
+    ProposalMeta,
+    ProposalMetaBase,
+    utc_now,
+)
+from sqlalchemy import select
 from sqlalchemy.dialects.sqlite import insert
-from sqlmodel import col, select
-from sqlmodel.ext.asyncio.session import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import get_logger
 from ..runs.sqlite import DAMNIT_PATH
@@ -32,11 +35,11 @@ if TYPE_CHECKING:
 MYMDC_ZONE = ZoneInfo("Europe/Berlin")
 
 
-def _local_proposal_meta(proposal_number: ProposalNumber) -> ProposalMeta:
+def _local_proposal_meta(proposal_number: ProposalNumber) -> ProposalMetaBase:
     """Synthetic metadata for local/dev mode."""
     from ..shared.settings import settings
 
-    return ProposalMeta(
+    return ProposalMetaBase(
         id=0,
         number=proposal_number,
         cycle="197001",
@@ -71,7 +74,7 @@ def _proposal_folder(proposal_number: ProposalNumber, def_proposal_path: str) ->
         # Unless it's not
         if "/d/raw/" in str(path_raw):
             # e.g. `/gpfs/exfel/d/raw/XMPL/202550/p700005`
-            path_raw = Path(str(path_raw).replace("/d/raw/", "/exp/"))
+            path_raw = Path(str(path_raw).replace("/d/raw/", "/exp/")) / "raw"
         elif path_raw.parts[-1].startswith("p"):
             # e.g. `/gpfs/exfel/exp/XMPL/202550/p700005`
             path_raw = path_raw / "raw"
@@ -319,7 +322,7 @@ async def _get_proposal_meta(
     MyMdC Client."""
 
     statement = select(ProposalMeta).where(ProposalMeta.number == proposal_number)
-    result = (await session.exec(statement)).one_or_none()
+    result = (await session.scalars(statement)).one_or_none()
 
     if result:
         await logger.ainfo(
@@ -345,15 +348,15 @@ async def upsert_proposal_meta(
         .on_conflict_do_update(
             index_elements=["id"],
             # An upsert skips the column's onupdate.
-            set_={**values, "updated_at": func.now()},
+            set_={**values, "updated_at": utc_now()},
         )
         .returning(ProposalMeta)
     )
-    result = await session.exec(
+    result = await session.scalars(
         statement, execution_options={"populate_existing": True}
     )
 
-    return result.scalar_one()
+    return result.one()
 
 
 def _chunks(list_, n=10):
@@ -367,10 +370,8 @@ async def _get_proposal_meta_many(
     session: "DBSession",
     only_with_damnit: bool = True,
     start_after: datetime | None = None,
-) -> list[ProposalMeta]:
-    statement = select(ProposalMeta).where(
-        col(ProposalMeta.number).in_(proposal_numbers)
-    )
+) -> list[ProposalMetaBase]:
+    statement = select(ProposalMeta).where(ProposalMeta.number.in_(proposal_numbers))
 
     filters = []
     if only_with_damnit:
@@ -382,11 +383,8 @@ async def _get_proposal_meta_many(
             start_after = start_after.astimezone(MYMDC_ZONE).replace(tzinfo=None)
         filters.append(lambda p: p.start_date and p.start_date >= start_after)
 
-    results = list((await session.exec(statement)).all())
+    results = list((await session.scalars(statement)).all())
     missing = set(proposal_numbers) - {p.number for p in results}
-
-    if not missing:
-        return [p for p in results if all(f(p) for f in filters)]
 
     for chunk in _chunks(list(missing), n=10):
         new_fetched = await asyncio.gather(
@@ -400,7 +398,11 @@ async def _get_proposal_meta_many(
         ])
         await session.commit()
 
-    return [p for p in results if all(f(p) for f in filters)]
+    return [
+        ProposalMetaBase.model_validate(p)
+        for p in results
+        if all(f(p) for f in filters)
+    ]
 
 
 async def get_proposal_meta(
@@ -408,7 +410,7 @@ async def get_proposal_meta(
     proposal_number: ProposalNumber,
     user: "User",
     session: "DBSession",
-) -> ProposalMeta:
+) -> ProposalMetaBase:
     """Get proposal metadata by proposal number, using the repository and/or provided
     MyMdC Client."""
     from ..shared.settings import settings
@@ -418,7 +420,8 @@ async def get_proposal_meta(
 
     await check_user_may_view(proposal_number, user)
 
-    return await _get_proposal_meta(client, proposal_number, session)
+    row = await _get_proposal_meta(client, proposal_number, session)
+    return ProposalMetaBase.model_validate(row)
 
 
 async def _update_proposal_meta(

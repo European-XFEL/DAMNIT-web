@@ -76,8 +76,10 @@ function createNetwork() {
   }
 }
 
+type RunsWatcherProps = { proposal: string }
+
 // The one watched runs query, the render source the grid reads from.
-function RunsWatcher({ proposal }: { proposal: string }) {
+function RunsWatcher({ proposal }: RunsWatcherProps) {
   useQuery(LIGHTWEIGHT_TABLE_DATA_QUERY, {
     variables: { proposal, page: 1, per_page: 10 },
     fetchPolicy: 'cache-and-network',

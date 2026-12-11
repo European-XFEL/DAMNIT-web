@@ -24,8 +24,13 @@ async function multiClick(page: Page, points: { x: number; y: number }[]) {
   await clickWithModifier(page, rest)
 }
 
+type SelectColumnsOptions = { cols: number[] }
+
 // The right-clicked column becomes the summary plot's Y axis.
-export async function selectColumns(page: Page, { cols }: { cols: number[] }) {
+export async function selectColumns(
+  page: Page,
+  { cols }: SelectColumnsOptions
+) {
   const box = await gridBox(page)
   await multiClick(
     page,
@@ -39,16 +44,23 @@ export async function waitForPlotView(page: Page) {
   await expect(page).toHaveURL(/\/plots\/(summary|preview)\?/)
 }
 
+type OpenSummaryPlotOptions = { col: number }
+
 // Right-click a header and pick "Plot: summary". Scope the click to the menu:
 // a bare "Plot" also matches the nav's "New plot" button.
-export async function openSummaryPlot(page: Page, { col }: { col: number }) {
+export async function openSummaryPlot(
+  page: Page,
+  { col }: OpenSummaryPlotOptions
+) {
   await rightClickHeader(page, { col })
   await contextMenu(page).getByText('Plot: summary').click()
   await waitForPlotView(page)
 }
 
+type SelectCellsOptions = { cells: Cell[] }
+
 // The cells must share one column, or the grid clears the range stack.
-export async function selectCells(page: Page, { cells }: { cells: Cell[] }) {
+export async function selectCells(page: Page, { cells }: SelectCellsOptions) {
   const box = await gridBox(page)
   await multiClick(
     page,
@@ -74,11 +86,13 @@ export async function openPlotDialog(page: Page): Promise<Locator> {
   return dialog
 }
 
+type ChooseVariableOptions = { label: string; title: string }
+
 // Pick a variable in one of the dialog's fields (Y axis, X axis, Variable):
 // type its title to filter the options, then click the match.
 export async function chooseVariable(
   dialog: Locator,
-  { label, title }: { label: string; title: string }
+  { label, title }: ChooseVariableOptions
 ) {
   const input = dialog.getByLabel(label)
   await input.click()

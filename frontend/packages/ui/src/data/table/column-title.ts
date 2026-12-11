@@ -6,12 +6,14 @@ export function getGroupTitle(group: string, groups: TableMeta['groups']) {
   return groups[group]?.title ?? group
 }
 
+type GetColumnTitleOptions = { title: string; group?: string }
+
 // The header title of a column, without the part its group header already
 // shows. This removes a prefix rather than parsing the title again: the server
 // took the group's title from this same title's first slash, so it either
 // matches exactly or the group has no title to remove.
 export function getColumnTitle(
-  { title, group }: { title: string; group?: string },
+  { title, group }: GetColumnTitleOptions,
   groups: TableMeta['groups']
 ): string {
   const groupTitle = group ? groups[group]?.title : undefined

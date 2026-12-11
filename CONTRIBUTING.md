@@ -77,6 +77,13 @@ the merges since the last tag, and a missing line is added then.
 
        git log --first-parent <last tag>..origin/main
 
+   Then move up to `[Unreleased]` each line a merge put under a released
+   version. A branch that added its line before the last release and
+   merged after it puts the line under that release, with no conflict.
+   In this diff, such a line is a `+` line under a version's heading:
+
+       git diff <last tag> origin/main -- CHANGELOG.md
+
 2. Read the next number off the section:
    - Only Fixed or Security lines, or no visible change: the patch
      number moves (`0.3.0` to `0.3.1`).
@@ -95,18 +102,13 @@ the merges since the last tag, and a missing line is added then.
    `package.json` are not kept.
 
 5. For a minor or a major version, make a GitHub release whose notes are
-   the section. A patch gets a bare tag.
-
-       gh release create x.y.z --verify-tag --notes-file <section file>
-
-6. Deploy the tag on each host: the API with the steps in
-   `api/docs/deployment.md`, and the frontend with the steps in
-   `frontend/README.md`. Before the build, check out the tag in place of
-   a `git pull`:
-
-       git fetch --tags && git checkout x.y.z
-
-   Run `git checkout main` before a later deploy from `main`.
+   the section. A patch gets a bare tag. On the repository's Releases
+   page, choose Draft a new release, pick the tag `x.y.z`, and paste the
+   section as the notes.
+6. Deploy the tag on each production host: the API with the Production
+   block in `api/docs/deployment.md`, and the frontend with the prod
+   block in the Deployment part of `frontend/README.md`. Each block finds
+   the newest tag on `main` and checks it out, so nobody types the tag.
 
 ## Bypassing hooks
 

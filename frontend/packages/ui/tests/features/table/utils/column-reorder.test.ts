@@ -8,17 +8,11 @@ import {
 } from '#src/features/table/utils/column-reorder'
 import { exampleBlocks } from '#tests/support/columns'
 
+type DropOptions = { list: string; from: number; to: number | null }
+
 // Only the source and destination decide a move; the rest is what the library
 // carries along.
-const drop = ({
-  list,
-  from,
-  to,
-}: {
-  list: string
-  from: number
-  to: number | null
-}): DropResult => ({
+const drop = ({ list, from, to }: DropOptions): DropResult => ({
   draggableId: 'dragged',
   type: list,
   mode: 'FLUID',

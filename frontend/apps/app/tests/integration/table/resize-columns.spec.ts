@@ -59,11 +59,13 @@ test('dragging a header edge widens the column behind it', async ({
   })
 })
 
+type FitColumnOptions = { col: number }
+
 // The grid sizes itself to the sum of its column widths, so the canvas grows by
 // what the fit added to the column's default.
 async function fitColumn(
   page: Page,
-  { col }: { col: number }
+  { col }: FitColumnOptions
 ): Promise<number> {
   const edge = await headerEdge(page, { col })
   const before = (await gridBox(page)).width
