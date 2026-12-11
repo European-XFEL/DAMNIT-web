@@ -1,6 +1,8 @@
 """MyMdC Ports (Interfaces) definitions."""
 
+import asyncio
 from abc import ABC, abstractmethod
+from typing import Any
 
 import async_lru
 
@@ -8,16 +10,23 @@ from .models import (
     InstrumentCycle,
     Proposal,
     ProposalNumber,
+    Run,
+    RunType,
+    Sample,
     User,
     UserId,
     UserProposals,
 )
 
+_PAGE_SIZE = 500
+"""MyMdC's largest page."""
+
 
 class MyMdCPort(ABC):
     """MyMdC Port Definition.
 
-    Each `get_*` read caches its result for an hour per argument. The proposal
+    Each `get_*` read of one entity caches its result for an hour per argument, and
+    the run, sample and run type lists ask MyMdC on every call. The proposal
     and a user's proposal list also have a `fetch_*` read, which asks MyMdC on
     every call. The write check reads both with `fetch_*`, so a user removed from
     a proposal or its team is refused at the next write.
@@ -68,3 +77,42 @@ class MyMdCPort(ABC):
     async def fetch_user_proposals(self, id: UserId) -> UserProposals:
         """Get all proposals associated with a user ID, asking MyMdC on every call."""
         return UserProposals.model_validate(await self._get_user_proposals(id))
+
+    @abstractmethod
+    async def _get_page(self, path: str, params: dict) -> tuple[Any, int]:
+        """Read one page of a MyMdC list, and the number of pages the list has."""
+
+    async def _get_all_pages(self, path: str, params: dict) -> list:
+        params = {**params, "page_size": _PAGE_SIZE}
+        first, page_count = await self._get_page(path, {**params, "page": 1})
+        reads = [
+            asyncio.create_task(self._get_page(path, {**params, "page": page}))
+            for page in range(2, page_count + 1)
+        ]
+        try:
+            rest = await asyncio.gather(*reads)
+        except BaseException:
+            # gather leaves the other reads running, and each holds a request slot.
+            # A TaskGroup cancels them but wraps the HTTP error in an ExceptionGroup
+            for read in reads:
+                read.cancel()
+            await asyncio.gather(*reads, return_exceptions=True)
+            raise
+
+        return [first, *(body for body, _ in rest)]
+
+    # The run reads below take no cache: a table load must show what MyMdC holds now.
+    async def get_runs(self, number: ProposalNumber) -> list[Run]:
+        """Get every run of a proposal, reading the pages after the first at once."""
+        pages = await self._get_all_pages(f"proposals/by_number/{number}/runs", {})
+        return [Run.model_validate(run) for page in pages for run in page["runs"]]
+
+    async def get_samples(self, proposal_id: int) -> list[Sample]:
+        """Get the samples of a proposal, by its MyMdC id."""
+        pages = await self._get_all_pages("samples", {"proposal_id": proposal_id})
+        return [Sample.model_validate(sample) for page in pages for sample in page]
+
+    async def get_run_types(self, proposal_id: int) -> list[RunType]:
+        """Get the run types of a proposal, by its MyMdC id."""
+        pages = await self._get_all_pages("experiments", {"proposal_id": proposal_id})
+        return [RunType.model_validate(item) for page in pages for item in page]
