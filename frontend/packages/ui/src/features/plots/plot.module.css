@@ -2,8 +2,8 @@
    run axis. A figure has no frame, so it may draw wider at its own pixels. */
 .frame {
   max-width: 1200px;
-  /* When the frame shrinks, the last drawing would overflow the view for a
-     moment, and Plotly would redraw narrower by the scrollbar it brings. */
+  /* When the frame shrinks, the last drawing would overflow the view until
+     Plotly redraws 100 ms later, and flash a scrollbar. */
   overflow: hidden;
 }
 
