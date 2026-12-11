@@ -98,8 +98,8 @@ export const typePolicies: TypePolicies = {
   Cell: {
     keyFields: ['id'],
     fields: {
-      // A preview has no id, so the meta round's answer and the data round's
-      // would replace each other. Both describe one value, so they merge.
+      // A preview has no id, so the meta and data requests' answers would
+      // replace each other. Both describe one value, so they merge.
       preview: {
         merge: mergePreview,
       },

@@ -18,10 +18,12 @@ type UseReloadSelectedRunOptions = {
   run: RunId | undefined
 }
 
+type ReadRunCellsOptions = { proposal: string; run: RunId }
+
 // The run's cells by name, as the run panel reads them.
 function readRunCells(
   cache: ApolloCache<object>,
-  { proposal, run }: { proposal: string; run: RunId }
+  { proposal, run }: ReadRunCellsOptions
 ) {
   const entry = cache.readFragment<Run>({
     fragment: RUN_FRAGMENT,
@@ -36,15 +38,13 @@ function readRunCells(
   return cellsByName(entry?.cells ?? [])
 }
 
+type ReloadRunOptions = { proposal: string; run: RunId; signal: AbortSignal }
+
 // Kept out of the effect so its cleanup, alive until the next reconnect, does
 // not also hold `cellsAtSend`: closures from one scope share their variables.
 function reloadRun(
   client: ApolloClient<object>,
-  {
-    proposal,
-    run,
-    signal,
-  }: { proposal: string; run: RunId; signal: AbortSignal }
+  { proposal, run, signal }: ReloadRunOptions
 ) {
   const variables = { proposal, ids: [run] }
   const cellsAtSend = readRunCells(client.cache, { proposal, run })

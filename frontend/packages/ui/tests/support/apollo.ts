@@ -9,18 +9,17 @@ import {
 import { TABLE_META_QUERY } from '#src/data/table/table-data.queries'
 import { typePolicies } from '#src/graphql/type-policies'
 
+type WriteMetadataOptions = {
+  proposal: string
+  runs: object[]
+  variables: object
+  tags?: object
+  groups?: object
+}
+
 export function writeMetadata(
   cache: ApolloCache<unknown>,
-  {
-    proposal,
-    ...metadata
-  }: {
-    proposal: string
-    runs: object[]
-    variables: object
-    tags?: object
-    groups?: object
-  }
+  { proposal, ...metadata }: WriteMetadataOptions
 ) {
   cache.writeQuery({
     query: TABLE_META_QUERY,

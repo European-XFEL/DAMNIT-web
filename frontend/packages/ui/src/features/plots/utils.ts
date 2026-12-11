@@ -120,7 +120,7 @@ const PLOTLY_POINTS_LINES_ONLY = 20
 
 // A line draws a segment of one point as nothing, so a finite value with no
 // finite neighbor vanishes. Null keeps Plotly's default look.
-export function loneValueMarkerSizes(y: readonly (number | null)[]) {
+export function loneValueMarkerSizes(y: readonly (number | string | null)[]) {
   if (y.length < PLOTLY_POINTS_LINES_ONLY) {
     return null
   }

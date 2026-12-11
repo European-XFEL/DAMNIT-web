@@ -5,6 +5,8 @@ services:
     build:
       context: ..
       dockerfile: api/Dockerfile
+      args:
+        DAMNIT_WEB_VERSION: ${DAMNIT_WEB_VERSION:-}
     volumes:
       - ./db:/db
       - ./certs:/certs

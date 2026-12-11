@@ -49,10 +49,12 @@ function recomputeRun1(api: MockApi, example: Example) {
 const isPreviewQuery = (request: Request) =>
   operationNameOf(request) === 'PreviewDataQuery'
 
+type OpenOutdatedPreviewOptions = { api: MockApi; example: Example }
+
 // Opens run 1's preview, computed again once its data is drawn.
 async function openOutdatedPreview(
   page: Page,
-  { api, example }: { api: MockApi; example: Example }
+  { api, example }: OpenOutdatedPreviewOptions
 ) {
   await openProposal(page, example)
   await openPreviewPlot(page, {

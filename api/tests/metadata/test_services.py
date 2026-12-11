@@ -8,14 +8,14 @@ import pytest_asyncio
 from damnit_web.databases import proposals
 from damnit_web.mymdc.clients import MyMdCClientMock
 from damnit_web.mymdc.models import Proposal, User, UserProposals
-from sqlalchemy.ext.asyncio import create_async_engine
-from sqlmodel.ext.asyncio.session import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from damnit_api.auth.models import DEV_USER
 from damnit_api.auth.models import User as WebUser
 from damnit_api.metadata.services import (
     _fetch_proposal_meta,
     _get_proposal_meta_many,
+    _local_proposal_meta,
     _proposal_folder,
     _search_damnit_dir,
     check_user_may_write,
@@ -114,7 +114,7 @@ async def engine(tmp_path):
     path = tmp_path / "proposals.sqlite"
     await proposals.migrate(path)
 
-    engine = create_async_engine(f"sqlite+aiosqlite:///{path}")
+    engine = await proposals.create_engine(path)
     yield engine
     await engine.dispose()
 
@@ -166,9 +166,11 @@ async def test_a_row_another_process_stored_first_is_updated_not_inserted_twice(
     details = await _fetch_proposal_meta(recorded_mymdc, 900001)
     async with engine.begin() as connection:
         await connection.exec_driver_sql(
-            "INSERT INTO proposalmeta (id, number, cycle, instrument, path, title,"
-            " principal_investigator, proposal_read_only, open_data)"
-            " VALUES (?, 900001, '201730', 'FXE', '', 'Stale', 'X', 0, 0)",
+            "INSERT INTO proposal_meta (id, number, cycle, instrument, path, title,"
+            " principal_investigator, damnit_paths_searched, proposal_read_only,"
+            " open_data, created_at, updated_at)"
+            " VALUES (?, 900001, '201730', 'FXE', '', 'Stale', 'X', '[]', 0, 0,"
+            " '2000-01-01 00:00:00', '2000-01-01 00:00:00')",
             (details.id,),
         )
 
@@ -178,10 +180,11 @@ async def test_a_row_another_process_stored_first_is_updated_not_inserted_twice(
 
     async with engine.connect() as connection:
         result = await connection.exec_driver_sql(
-            "SELECT number, title, open_data, updated_at IS NOT NULL FROM proposalmeta"
+            "SELECT number, title, open_data, created_at,"
+            " updated_at > '2000-01-01 00:00:00' FROM proposal_meta"
         )
         rows = result.fetchall()
-    assert rows == [(900001, details.title, 1, 1)]
+    assert rows == [(900001, details.title, 1, "2000-01-01 00:00:00", 1)]
 
 
 @pytest.mark.asyncio
@@ -437,3 +440,11 @@ async def test_local_mode_writes_without_mymdc(mymdc, monkeypatch, tmp_path, use
     await check_user_may_write(mymdc, PROPOSAL, user)
 
     mymdc.fetch_proposal_by_number.assert_not_awaited()
+
+
+def test_local_mode_serves_an_eight_digit_desy_beamtime(monkeypatch, tmp_path):
+    monkeypatch.setattr(settings, "damnit_path", tmp_path)
+
+    meta = _local_proposal_meta(11024560)
+
+    assert meta.number == 11024560

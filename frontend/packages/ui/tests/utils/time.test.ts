@@ -10,9 +10,10 @@ const days = (count: number) => hours(count * 24)
 
 const agoBy = (age: number) => formatTimeAgo(now - age, { now })
 
+type AtOptions = { day: number; hour: number }
+
 // Days count on the calendar, so these build local times in October 2026.
-const at = ({ day, hour }: { day: number; hour: number }) =>
-  new Date(2026, 9, day, hour).getTime()
+const at = ({ day, hour }: AtOptions) => new Date(2026, 9, day, hour).getTime()
 
 test('a time under a minute old reads as just now', () => {
   expect(agoBy(0)).toBe('just now')

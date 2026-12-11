@@ -65,7 +65,7 @@ def create_app():
     async def lifespan(app: FastAPI):
         _logging.configure()
 
-        await logger.ainfo("Starting application lifespan")
+        await logger.ainfo("Starting application lifespan", version=settings.version)
 
         bootstraps = [_mymdc.bootstrap, auth.bootstrap, _db.bootstrap]
         async with TaskGroup() as tg:
@@ -98,7 +98,11 @@ def create_app():
             "clientId": settings.auth.client_id,
         }
     )
-    app = FastAPI(lifespan=lifespan, swagger_ui_init_oauth=swagger_oauth)
+    app = FastAPI(
+        lifespan=lifespan,
+        swagger_ui_init_oauth=swagger_oauth,
+        version=settings.version,
+    )
 
     @app.exception_handler(HTTPException)
     async def http_exception_handler(request: Request, exc: HTTPException):  # noqa: RUF029

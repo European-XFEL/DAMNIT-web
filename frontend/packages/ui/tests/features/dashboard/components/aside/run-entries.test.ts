@@ -14,17 +14,19 @@ import type { CellError } from '#src/utils/cell-errors'
 import { itemsOf, type VariableBlock } from '#src/utils/variable-blocks'
 import { ALL_VISIBLE, GROUPS, VARIABLES } from '#tests/support/columns'
 
+type CellOptions = {
+  name: string
+  value: CellValue
+  dtype?: string
+  error?: CellError | null
+}
+
 function cell({
   name,
   value,
   dtype = 'number',
   error = null,
-}: {
-  name: string
-  value: CellValue
-  dtype?: string
-  error?: CellError | null
-}): Cell {
+}: CellOptions): Cell {
   return {
     id: `p2956:6:${name}`,
     name,

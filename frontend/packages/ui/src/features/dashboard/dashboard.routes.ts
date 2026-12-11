@@ -13,17 +13,19 @@ import type { View } from '#src/features/dashboard/types/dashboard.types'
 export type ViewHandle = { view: View['kind'] }
 
 // The `import()` stays with each caller, so the bundler splits every view off.
+type ViewRouteOptions = {
+  path: string
+  view: ViewHandle['view']
+  load: () => Promise<{ default: ComponentType }>
+  fallback?: ComponentType
+}
+
 function viewRoute({
   path,
   view,
   load,
   fallback = ViewLoader,
-}: {
-  path: string
-  view: ViewHandle['view']
-  load: () => Promise<{ default: ComponentType }>
-  fallback?: ComponentType
-}): RouteObject {
+}: ViewRouteOptions): RouteObject {
   return {
     path,
     lazy: { Component: async () => (await load()).default },

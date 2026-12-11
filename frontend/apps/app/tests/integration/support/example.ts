@@ -41,10 +41,12 @@ export function lastVariableOf(example: Example): string {
   return names[names.length - 1]
 }
 
+type PlotVariableOptions = { example: Example; variable: string }
+
 // The dialog's X axis already defaults to Run.
 export async function plotVariable(
   page: Page,
-  { example, variable }: { example: Example; variable: string }
+  { example, variable }: PlotVariableOptions
 ) {
   const dialog = await openPlotDialog(page)
   await chooseVariable(dialog, {

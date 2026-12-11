@@ -85,10 +85,9 @@ function LiveUpdatesItem() {
   )
 }
 
-function describe(
-  state: LiveUpdatesState,
-  { tryShown }: { tryShown: boolean }
-) {
+type DescribeOptions = { tryShown: boolean }
+
+function describe(state: LiveUpdatesState, { tryShown }: DescribeOptions) {
   switch (state.status) {
     case 'connecting':
       return { name: 'Connecting to live updates...' }

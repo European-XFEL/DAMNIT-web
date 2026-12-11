@@ -119,8 +119,10 @@ export function columnCenter(box: Box, col: number): number {
   return x
 }
 
+type HeaderPointOptions = { col: number }
+
 // The title of a column, below the group row if there is one.
-export function headerPoint(box: Box, { col }: { col: number }) {
+export function headerPoint(box: Box, { col }: HeaderPointOptions) {
   return {
     x: columnCenter(box, col),
     y: box.y + box.headerTop + HEADER_HEIGHT / 2,
@@ -149,11 +151,13 @@ export async function waitOutDoubleClick(page: Page) {
   await page.waitForTimeout(DOUBLE_CLICK_WINDOW)
 }
 
+type DragByOptions = { from: Point; by: Point; hold?: number }
+
 // Glide tracks a drag through the raw mouse moves, so it has to travel in steps
 // rather than jump. `hold` waits that long before releasing.
 export async function dragBy(
   page: Page,
-  { from, by, hold = 0 }: { from: Point; by: Point; hold?: number }
+  { from, by, hold = 0 }: DragByOptions
 ) {
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
@@ -182,9 +186,11 @@ export function cellPoint(box: Box, { col, row }: Cell) {
   return { x: columnCenter(box, col), y: rowCenter(box, row) }
 }
 
+type RowMarkerPointOptions = { row: number }
+
 // The row's marker, which Glide draws left of the first column. `columnCenter`
 // starts at the first data column, so the marker needs an x of its own.
-export function rowMarkerPoint(box: Box, { row }: { row: number }) {
+export function rowMarkerPoint(box: Box, { row }: RowMarkerPointOptions) {
   return { x: box.x + ROW_MARKER_WIDTH / 2, y: rowCenter(box, row) }
 }
 

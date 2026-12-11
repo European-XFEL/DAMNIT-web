@@ -236,12 +236,11 @@ function createServer(
   return server
 }
 
+type PanelValueOptions = { run: number; name: string }
+
 // Reads a value through the run, as the run panel does: an overwrite drops the
 // run's link to a cell but leaves the cell itself in the cache.
-function panelValue(
-  cache: InMemoryCache,
-  { run, name }: { run: number; name: string }
-) {
+function panelValue(cache: InMemoryCache, { run, name }: PanelValueOptions) {
   const entry = cache.readFragment<Run>({
     fragment: RUN_FRAGMENT,
     id: cache.identify({
