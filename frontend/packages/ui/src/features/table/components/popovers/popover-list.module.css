@@ -151,29 +151,30 @@
   );
 }
 
-/* The rail down a group's members, centred under the group's grip so it drops
-   from the handle that moves them, with each member's grip inside it. */
+/* The rail down a group's members starts under its heading's text, as in the
+   plot dialog's list, so every grip keeps to the handle column. */
 .member,
 .memberDetails {
-  --rail-inset: calc(
-    var(--floating-row-inset) + (var(--lead) - var(--rail-width)) / 2
-  );
-  --rail-width: 2px;
+  --member-indent: 12px;
 }
 
 .member {
-  padding-left: var(--lead);
   position: relative;
 }
 
-.member::before {
+.member .title {
+  margin-left: var(--member-indent);
+}
+
+.member::before,
+.memberDetails::after {
   background: var(--group-rail-color);
   bottom: 0;
   content: '';
-  left: var(--rail-inset);
+  left: var(--title-start);
   position: absolute;
   top: 0;
-  width: var(--rail-width);
+  width: 2px;
 }
 
 /* An open row and its details are one block: they share a ground, and the
@@ -216,13 +217,11 @@
 }
 
 .memberDetails {
-  border-left: var(--rail-width) solid var(--group-rail-color);
-  margin-left: var(--rail-inset);
-  padding-left: var(--title-inset);
+  padding-left: calc(var(--title-start) + var(--member-indent));
 }
 
 .memberDetails::before {
-  left: var(--title-inset);
+  left: calc(var(--title-start) + var(--member-indent));
 }
 
 /* The handle the keyboard is on. The ring is inset, since a row fills the
