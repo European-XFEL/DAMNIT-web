@@ -92,11 +92,12 @@ def _fresh_views_db(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "views_db_path", tmp_path / "views.sqlite")
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def _fresh_app_db(tmp_path, monkeypatch):
     """Point the app at a new proposals database, which it migrates at startup.
 
-    Keeps tests out of the repo's dev `databases/proposals.sqlite`.
+    Keeps every app started by a test out of the repo's dev
+    `databases/proposals.sqlite`.
     """
     from damnit_api.shared.settings import settings
 
@@ -147,7 +148,7 @@ def damnit_dir():
 
 
 @pytest_asyncio.fixture
-async def local_client(monkeypatch, damnit_dir, _fresh_app_db):
+async def local_client(monkeypatch, damnit_dir):
     """HTTPX client for the ASGI app in local mode, serving `damnit_dir`.
 
     Local mode logs nobody in and makes no outbound call, so it needs no cassette.

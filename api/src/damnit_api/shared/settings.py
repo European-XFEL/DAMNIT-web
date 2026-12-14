@@ -2,6 +2,7 @@ import subprocess  # noqa: S404  # runs only git describe, with fixed arguments
 from pathlib import Path
 from typing import Annotated
 
+from damnit_web.core.paths import DEFAULT_DATA_ROOT
 from damnit_web.mymdc.settings import MyMdCClientSettings, MyMdCMockSettings
 from pydantic import (
     BaseModel,
@@ -15,8 +16,6 @@ from pydantic import (
     model_validator,
 )
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-DEFAULT_DATA_ROOT = Path("/gpfs/exfel/exp")
 
 
 def _git_describe():

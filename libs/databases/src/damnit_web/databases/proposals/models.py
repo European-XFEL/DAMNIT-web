@@ -116,3 +116,16 @@ class ProposalMeta(Base, _AuditColumns):
     embargo_ends_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     open_data: Mapped[bool] = mapped_column(default=False)
     details_read_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
+class ProposalReadFailure(Base):
+    """A proposal whose last read of its details from MyMdC failed.
+
+    A read that succeeds deletes the row, so `failures` counts the failures in a row.
+    """
+
+    __tablename__ = "proposal_read_failure"
+
+    number: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    tried_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    failures: Mapped[int]
