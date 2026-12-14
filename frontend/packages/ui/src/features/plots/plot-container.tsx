@@ -122,7 +122,7 @@ function PlotContainer({ plot, popupFrame }: PlotContainerProps) {
     setHeldFailedRuns([])
   }
 
-  // A drawn value of an unknown dtype has no reason, but is unsupported
+  // A displayed value of an unknown dtype has no reason, but is unsupported
   const reason = unavailable ?? (traces.length ? 'unsupported' : null)
 
   return (
