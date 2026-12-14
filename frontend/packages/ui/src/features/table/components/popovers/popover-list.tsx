@@ -263,7 +263,7 @@ type ListRowProps = {
   muted?: boolean
   // A row the app made up rather than one named by the context file.
   italic?: boolean
-  // A member is indented past the rail its group draws.
+  // A member's title is indented past the rail its group draws.
   isMember?: boolean
   highlight?: string
   isCurrent?: boolean

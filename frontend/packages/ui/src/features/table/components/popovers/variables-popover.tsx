@@ -157,8 +157,8 @@ function VisibilityAction({
   )
 }
 
-// Even, like the handle column, so the icon centres on a whole pixel over the
-// rail. An odd size lands on a half pixel and the browser paints it right.
+// Even, like the handle column, so the icon centers on a whole pixel. An odd
+// size lands on a half pixel and the browser paints it right.
 const HANDLE_ICON_SIZE = 14
 
 // The only thing that lifts a row, named for the column it moves. The copy a
