@@ -190,6 +190,27 @@ async def test_a_request_after_a_failed_token_request_asks_again(auth, monkeypat
 
 
 @pytest.mark.asyncio
+async def test_a_failed_token_request_takes_its_request_slot(auth, monkeypatch):
+    token_request_starts = []
+
+    async def respond(_transport, request):  # noqa: RUF029  # stands in for an async method
+        assert str(request.url) == TOKEN_URL
+        token_request_starts.append(time.monotonic())
+        return httpx.Response(401, json={"error": "invalid_client"})
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", respond)
+
+    async with MyMdCClientAsync(auth, request_gap=0.2) as client:
+        with pytest.raises(ValueError, match="Invalid response from MyMdC"):
+            await client.get("users/1")
+        with pytest.raises(ValueError, match="Invalid response from MyMdC"):
+            await client.get("users/2")
+
+    assert len(token_request_starts) == 2
+    assert token_request_starts[1] - token_request_starts[0] >= 0.2
+
+
+@pytest.mark.asyncio
 async def test_a_run_list_of_two_pages_reads_both(answering_client):
     def answer(request):
         page = int(request.url.params["page"])
