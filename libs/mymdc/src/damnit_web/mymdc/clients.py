@@ -31,22 +31,51 @@ class MyMdCAuth(httpx.Auth, MyMdCHTTPSettings):
         calls to that.
     """
 
+    # A factory, since pydantic deep-copies a plain private default per instance
+    _token_lock: anyio.Lock = PrivateAttr(default_factory=anyio.Lock)
+    _token_requests: int = 0
+    _token_error: Exception | None = None
+
+    def _stored_token(self):
+        expired = self._expires_at <= dt.datetime.now(tz=dt.UTC)
+        if self._access_token and not expired:
+            return self._access_token
+
+        return None
+
     async def acquire_token(self):
         """Acquires a new token if none is stored or if the existing token expired,
-        otherwise reuses the existing token.
+        otherwise reuses the existing token. Callers that find no token wait for one
+        token request, and share its token or its error.
 
         Token data stored under `._access_token` and `._expires_at`.
         """
-        expired = self._expires_at <= dt.datetime.now(tz=dt.UTC)
-        if self._access_token and not expired:
+        if token := self._stored_token():
             logger.debug("Reusing existing MyMdC token", expires_at=self._expires_at)
-            return self._access_token
+            return token
 
+        requests_seen = self._token_requests
+        async with self._token_lock:
+            if token := self._stored_token():
+                return token
+
+            # Shared, not retried: n waiters retrying in turn would wait n timeouts
+            if self._token_requests != requests_seen and self._token_error:
+                raise self._token_error
+
+            self._token_requests += 1
+            self._token_error = None
+            try:
+                return await self._request_token()
+            except Exception as error:
+                self._token_error = error
+                raise
+
+    async def _request_token(self):
         logger.info(
             "Requesting new MyMdC token",
             access_token_none=not self._access_token,
             expires_at=self._expires_at,
-            expired=expired,
         )
 
         async with httpx.AsyncClient() as client:
