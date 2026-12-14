@@ -12,7 +12,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.exc import NoSuchTableError
 
-from ...utils import create_map
+from ..utils import create_map
 from .session import get_connection, get_session
 
 

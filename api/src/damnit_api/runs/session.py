@@ -13,8 +13,8 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.pool import NullPool
 
-from ...shared.const import DEFAULT_PROPOSAL
-from ...utils import Registry, find_proposal
+from ..shared.const import DEFAULT_PROPOSAL
+from ..utils import Registry, find_proposal
 
 # -----------------------------------------------------------------------------
 # Asynchronous
@@ -119,7 +119,7 @@ def get_lock(proposal) -> asyncio.Lock:
 
 def get_damnit_path(proposal_number: str = DEFAULT_PROPOSAL) -> str:
     """Returns the directory of the given proposal."""
-    from ...shared.settings import settings
+    from ..shared.settings import settings
 
     if settings.is_local:
         return str(settings.damnit_path)

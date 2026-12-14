@@ -4,7 +4,7 @@ from collections import Counter
 
 from async_lru import alru_cache
 
-from ..runs import sqlite as db
+from ..runs import repository as db
 from ..runs.types import DamnitRun
 from ..utils import create_map
 

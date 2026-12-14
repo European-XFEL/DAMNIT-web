@@ -1,5 +1,5 @@
 """Reproduce DAMNIT's writer starvation against the production read path in
-`damnit_api.runs.sqlite`.
+`damnit_api.runs.repository`.
 
 Three readers in one process overlap their reads, so the process never drops
 its shared lock on the file and DAMNIT's writer waits out its 30 s timeout,
@@ -112,7 +112,7 @@ async def _single_reader(deadline, newest, counts):
     # Imported inside the try, so a broken import, such as after a module
     # moves, reports READER BROKEN.
     try:
-        from damnit_api.runs.sqlite import (
+        from damnit_api.runs.repository import (
             async_all_tags,
             async_latest_rows,
             async_table,
@@ -167,7 +167,7 @@ def preload_api():
     # it runs before the clock starts. A broken import fails again in the
     # readers, which report it as READER BROKEN.
     with suppress(Exception):
-        importlib.import_module("damnit_api.runs.sqlite")
+        importlib.import_module("damnit_api.runs.repository")
 
 
 def _stop_on_interrupt(*_):
