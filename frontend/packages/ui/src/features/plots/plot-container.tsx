@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Code, Image, Skeleton, Stack, Text } from '@mantine/core'
+import { Code, Image, rem, Skeleton, Stack, Text } from '@mantine/core'
 import cx from 'clsx'
 
 import { useAppSelector } from '#src/app/store/hooks'
@@ -9,6 +9,8 @@ import ComputedItem from '#src/features/plots/components/computed-item'
 import FailedPlotAlert from '#src/features/plots/components/failed-plot-alert'
 import RunLimitItem from '#src/features/plots/components/run-limit-item'
 import SingleRunItem from '#src/features/plots/components/single-run-item'
+import { useGrowPopup } from '#src/features/plots/hooks/use-grow-popup'
+import type { Size } from '#src/utils/popup'
 import UnableToDisplayAlert from '#src/components/feedback/unable-to-display-alert'
 import type { PlotSpec } from '#src/types'
 
@@ -20,11 +22,18 @@ import { useSummaryPlotData } from './use-summary-plot-data'
 import { usePreviewPlotData } from './use-preview-plot-data'
 import { plotRunIds } from './utils'
 
-type PlotContainerProps = {
-  plot: PlotSpec
+// The own width stays in rem, as Mantine's w gave it, so a popup grown to the
+// figure by popupSizeForPlot still fits it.
+function figureVars([height, width]: [number, number]) {
+  return { '--own-width': rem(width), '--ratio': width / height }
 }
 
-function PlotContainer({ plot }: PlotContainerProps) {
+type PlotContainerProps = {
+  plot: PlotSpec
+  popupFrame: Size
+}
+
+function PlotContainer({ plot, popupFrame }: PlotContainerProps) {
   const proposal = useAppSelector((state) => state.metadata.proposal.value)
   const { runs: allRuns } = useTableMeta()
 
@@ -62,8 +71,10 @@ function PlotContainer({ plot }: PlotContainerProps) {
     enabled: !isSummary,
   })
 
-  const { traces, meta } = summaryData ?? previewData
+  const data = summaryData ?? previewData
+  const { traces, meta } = data
   const computedAt = summaryComputedAt ?? previewComputedAt
+  const waiting = useGrowPopup(data, popupFrame)
 
   // A retry keeps the failed alert up until its data draws or fails again, so
   // the view does not flicker and Try again keeps its focus.
@@ -77,7 +88,7 @@ function PlotContainer({ plot }: PlotContainerProps) {
   const retrying = showsFailed && status === 'loading'
 
   return (
-    <Stack align="flex-start" justify="flex-start" maw={1200}>
+    <Stack align="flex-start" justify="flex-start">
       {chunks.map(({ key, runs }) => (
         <PreviewChunkLoader
           key={key}
@@ -89,7 +100,7 @@ function PlotContainer({ plot }: PlotContainerProps) {
       ))}
       {!traces.length && showsFailed ? (
         <FailedPlotAlert retrying={retrying} onRetry={retryFailedChunks} />
-      ) : !traces.length && status === 'loading' ? (
+      ) : (!traces.length && status === 'loading') || waiting ? (
         <Skeleton className={cx(classes.frame, classes.wide)} radius="xl" />
       ) : !traces.length ? (
         <UnableToDisplayAlert title="Unable to display the plot">
@@ -102,8 +113,8 @@ function PlotContainer({ plot }: PlotContainerProps) {
       ) : meta.type === 'image' ? (
         <Image
           src={traces[0].data?.value}
-          h={meta.shape?.[0]}
-          w={meta.shape?.[1]}
+          className={classes.figure}
+          style={meta.shape && figureVars(meta.shape)}
           fit="contain"
         />
       ) : meta.type === 'scalar' ? (
