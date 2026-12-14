@@ -17,6 +17,7 @@ import {
   ViewStatusTarget,
 } from '#src/components/statuses/view-status'
 import { setProposalPending } from '#src/data/metadata/metadata.slice'
+import { PLOT_WINDOW_FRAME } from '#src/features/dashboard/dashboard.constants'
 import PlotContainer from '#src/features/plots/plot-container'
 import { PREVIEW_DATA_QUERY_NAME } from '#src/graphql/operation-names'
 import { typePolicies } from '#src/graphql/type-policies'
@@ -132,6 +133,7 @@ async function renderPreview(
           variables: [VARIABLE],
           runs: runs.map(String),
         }}
+        popupFrame={PLOT_WINDOW_FRAME}
       />
       <ViewStatusTarget />
     </ViewStatusProvider>,

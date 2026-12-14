@@ -50,12 +50,14 @@ def fake_user_fields(user_id: int) -> dict:
 
 # Every entity the cassette may contain. User proposal lists are truncated to
 # RECORDED_PROPOSALS at scrub time.
-# 6996 is the fixture-data proposal (tests/mock/data/gpfs/, see e2e conftest);
-# the 900xxx test proposals have no data on disk
-RECORDED_PROPOSALS = [6996, 900000, 900001, 900549]
+# 6996 is the fixture-data proposal (tests/mock/data/gpfs/, see e2e conftest) and
+# holds a guest run of 5397; the 900xxx test proposals have no data on disk
+RECORDED_PROPOSALS = [6996, 5397, 900000, 900001, 900549]
 # Keep roscar/1101 around since I can consent for myself (and my id is cool),
 # only retain IDs for some of the others (PIs/proposers/contacts)
 RECORDED_USERS = [5, 53, 146, 175, 204, 210, 250, 1101, 1271, 3214]
 RECORDED_USERNAMES = ["roscar"]
+# Proposals whose runs, samples and run types are recorded too
+RECORDED_RUN_LISTS = [6996, 5397]
 # 356 is in cycle 6996, the rest are commissioning proposals/cycles
 RECORDED_CYCLES = [1, 2, 356, 474]

@@ -1,10 +1,13 @@
 import asyncio
+import inspect
+import json
 import time
 from itertools import pairwise
 
 import httpx
 import pytest
 from damnit_web.mymdc.clients import MyMdCAuth, MyMdCClientAsync
+from damnit_web.mymdc.ports import MyMdCWritesOffError
 
 TOKEN_URL = "https://mymdc.test/oauth/token"  # noqa: S105  # a URL, not a secret
 
@@ -36,6 +39,38 @@ def auth():
         "token_url": TOKEN_URL,
         "base_url": "https://mymdc.test/",
     })
+
+
+@pytest.fixture
+def answering_client(auth, monkeypatch):
+    """Make `answer(request)` the MyMdC an HTTP client reads, past the token request."""
+
+    def connect(answer, *, allow_writes=False):
+        async def respond(_transport, request):
+            if str(request.url) == TOKEN_URL:
+                return httpx.Response(
+                    200, json={"access_token": "t", "expires_in": 3600}
+                )
+
+            response = answer(request)
+            return await response if inspect.isawaitable(response) else response
+
+        monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", respond)
+        auth.allow_writes = allow_writes
+
+        return MyMdCClientAsync(auth)
+
+    return connect
+
+
+def run(number):
+    return {
+        "id": 245000 + number,
+        "run_number": number,
+        "sample_id": 1,
+        "experiment_id": 2,
+        "updated_at": "2024-05-30T06:03:25.000+02:00",
+    }
 
 
 @pytest.mark.asyncio
@@ -86,3 +121,72 @@ async def test_a_token_that_expires_during_the_wait_is_renewed(auth, monkeypatch
         await client.get("users/2")
 
     assert sent_with == ["Bearer first", "Bearer second"]
+
+
+@pytest.mark.asyncio
+async def test_a_run_list_of_two_pages_reads_both(answering_client):
+    def answer(request):
+        page = int(request.url.params["page"])
+        runs = [run(1), run(2)] if page == 1 else [run(3)]
+        return httpx.Response(
+            200, json={"proposal": {}, "runs": runs}, headers={"x-total-pages": "2"}
+        )
+
+    async with answering_client(answer) as client:
+        runs = await client.get_runs(6996)
+
+    assert [r.run_number for r in runs] == [1, 2, 3]
+
+
+@pytest.mark.asyncio
+async def test_a_failed_page_cancels_the_pages_still_being_read(answering_client):
+    cancelled = []
+
+    async def answer(request):
+        page = int(request.url.params["page"])
+        if page == 2:
+            return httpx.Response(503)
+        if page == 3:
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                cancelled.append(page)
+                raise
+
+        return httpx.Response(
+            200, json={"proposal": {}, "runs": [run(1)]}, headers={"x-total-pages": "3"}
+        )
+
+    async with answering_client(answer) as client:
+        with pytest.raises(httpx.HTTPStatusError, match="503"):
+            await client.get_runs(6996)
+
+    assert cancelled == [3]
+
+
+@pytest.mark.asyncio
+async def test_a_saved_description_is_put_alone_on_the_run(answering_client):
+    requests = []
+
+    def answer(request):
+        requests.append(request)
+        return httpx.Response(200, json={"id": 245259})
+
+    async with answering_client(answer, allow_writes=True) as client:
+        await client.save_run_description(245259, "beam lost")
+
+    [request] = requests
+    assert (request.method, request.url.path) == ("PUT", "/api/runs/245259")
+    assert json.loads(request.content) == {"description": "beam lost"}
+
+
+@pytest.mark.asyncio
+async def test_a_save_is_refused_before_any_request_while_writes_are_off(
+    answering_client,
+):
+    def answer(request):
+        pytest.fail(f"MyMdC was called: {request.method} {request.url}")
+
+    async with answering_client(answer) as client:
+        with pytest.raises(MyMdCWritesOffError, match="run 245259 was not saved"):
+            await client.save_run_description(245259, "beam lost")

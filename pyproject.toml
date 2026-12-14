@@ -24,7 +24,7 @@ damnit-backend = ["damnit[backend]~=0.4.0"]
 default-groups = ["dev"]
 
 [tool.uv.workspace]
-members = ["api", "libs/*"]
+members = ["api", "libs/*", "workers/*"]
 
 [tool.uv.sources]
 damnit-web-core = { workspace = true }

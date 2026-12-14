@@ -19,6 +19,7 @@ Scrubbing:
 - maps real usernames to fake ones (request paths and bodies)
 - replaces personal fields on user records
 - truncates user proposal lists to the recorded proposals
+- keeps only the fields the app reads on runs, samples and run types
 """
 
 import asyncio
@@ -29,14 +30,17 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
 import vcr
+from damnit_web.mymdc.models import Run, RunType, Sample
 from identity_map import (
     RECORDED_CYCLES,
     RECORDED_PROPOSALS,
+    RECORDED_RUN_LISTS,
     RECORDED_USERNAMES,
     RECORDED_USERS,
     USERNAMES,
     fake_user_fields,
 )
+from pydantic import BaseModel
 
 CASSETTE = Path(__file__).parent / "mymdc.yaml"
 FAKE_HOST = "mymdc.example"
@@ -53,6 +57,19 @@ REDACT_KEYS = {
     "logbook_url",
     "logbook_identifier",
 }
+
+
+def _read_fields(*models: type[BaseModel]) -> set[str]:
+    """The MyMdC keys the models read, so the recorder drops the rest."""
+    return {
+        field.validation_alias if isinstance(field.validation_alias, str) else name
+        for model in models
+        for name, field in model.model_fields.items()
+    }
+
+
+RUN_FIELDS = _read_fields(Run)
+NAMED_FIELDS = _read_fields(Sample, RunType)
 
 
 # GPFS paths are rewritten to the committed fixture tree, which mirrors the
@@ -83,8 +100,21 @@ def _scrub_value(key: str, value):
     return value
 
 
+def _keep(item: dict, fields: set) -> dict:
+    return {key: value for key, value in item.items() if key in fields}
+
+
 def _scrub_body(data):
     """Recursively scrub parsed JSON, preserving structure."""
+    # A proposal's run list, then its samples or run types (MyMdC's experiments)
+    if isinstance(data, dict) and isinstance(data.get("runs"), list):
+        data = {**data, "runs": [_keep(run, RUN_FIELDS) for run in data["runs"]]}
+    if isinstance(data, list) and any(
+        isinstance(item, dict) and {"sample_type_id", "experiment_type_id"} & set(item)
+        for item in data
+    ):
+        return [_scrub_body(_keep(item, NAMED_FIELDS)) for item in data]
+
     if isinstance(data, dict):
         # A user record gets that user's fake personal fields; `uid` + `email`
         # + `id` together only occur on user records
@@ -154,14 +184,20 @@ async def record():
 
     # The raw `_get_*` methods skip the ports-layer cache and model validation:
     # the cassette should hold exactly what the API returned (post-scrub)
+    proposal_ids = {}
     for number in RECORDED_PROPOSALS:
-        await client._get_proposal_by_number(number)
+        proposal_ids[number] = (await client._get_proposal_by_number(number))["id"]
     for user_id in RECORDED_USERS:
         await client._get_user_by_id(user_id)
     for username in RECORDED_USERNAMES:
         await client._get_user_proposals(username)
     for cycle_id in RECORDED_CYCLES:
         await client._get_cycle_by_id(cycle_id)
+    # The lists have no raw method: the port reads every page, and caches none
+    for number in RECORDED_RUN_LISTS:
+        await client.get_runs(number)
+        await client.get_samples(proposal_ids[number])
+        await client.get_run_types(proposal_ids[number])
 
 
 def main():

@@ -7,6 +7,10 @@ import { useAppDispatch, useAppSelector } from '#src/app/store/hooks'
 import { useTableMeta } from '#src/data/table/use-table-meta'
 import UnableToDisplayAlert from '#src/components/feedback/unable-to-display-alert'
 import {
+  PLOT_VIEW_PADDING,
+  PLOT_WINDOW_FRAME,
+} from '#src/features/dashboard/dashboard.constants'
+import {
   findLinkError,
   parsePlotAddress,
   plotAddress,
@@ -16,6 +20,7 @@ import { addPlot } from '#src/features/plots/plots.slice'
 import { plotName } from '#src/features/plots/utils'
 
 import PlotToolbar from './plot-toolbar'
+import classes from './plot-view.module.css'
 import { PlotLoader } from './view-loader'
 
 // Draws the plot its address names and lists it in the nav, or says which
@@ -56,9 +61,19 @@ function PlotView() {
   return (
     <>
       <PlotToolbar />
-      <Box px={20} py={14} flex={1} mih={0} style={{ overflowY: 'auto' }}>
+      <Box
+        px={PLOT_VIEW_PADDING.x}
+        py={PLOT_VIEW_PADDING.y}
+        flex={1}
+        mih={0}
+        className={classes.box}
+      >
         {plot !== undefined ? (
-          <PlotContainer key={plotAddress(plot)} plot={plot} />
+          <PlotContainer
+            key={plotAddress(plot)}
+            plot={plot}
+            popupFrame={PLOT_WINDOW_FRAME}
+          />
         ) : (
           <UnableToDisplayAlert title="Unable to display the plot">
             <Text size="sm">{error}</Text>

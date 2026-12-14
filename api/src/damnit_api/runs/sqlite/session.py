@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from anyio import Path as APath
+from damnit_web.core.paths import DAMNIT_PATH
 from sqlalchemy.ext.asyncio import (
     AsyncConnection,
     AsyncSession,
@@ -14,9 +15,6 @@ from sqlalchemy.pool import NullPool
 
 from ...shared.const import DEFAULT_PROPOSAL
 from ...utils import Registry, find_proposal
-
-DAMNIT_PATH = "usr/Shared/amore/"
-
 
 # -----------------------------------------------------------------------------
 # Asynchronous
