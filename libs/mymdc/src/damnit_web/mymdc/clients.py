@@ -129,8 +129,9 @@ class MyMdCAuth(httpx.Auth, MyMdCHTTPSettings):
 
 class MyMdCClientAsync(httpx.AsyncClient, ports.MyMdCPort):
     """Client for the MyMdC API, its API requests at least `request_gap` s apart.
-    The token request is not spaced. A request waits for its slot outside httpx's
-    timeout, so the last of n queued requests starts about n gaps after the first."""
+    A token request takes the slot of the request that asked for it. A request waits
+    for its slot outside httpx's timeout, so the last of n queued requests starts
+    about n gaps after the first."""
 
     def __init__(self, auth: MyMdCAuth, request_gap: float = 0) -> None:
         logger.debug("Creating MyMdC client", auth=auth)
@@ -153,10 +154,12 @@ class MyMdCClientAsync(httpx.AsyncClient, ports.MyMdCPort):
                 if delay > 0:
                     await anyio.sleep(delay)
 
-                await self._mymdc_auth.acquire_token()
-
-                # Stamped after the token check, so a cancelled waiter holds no slot
-                self._last_start = time.monotonic()
+                # MyMdC counts a token request, failed or not, so it takes the slot.
+                # Stamped after the sleep, so a waiter cancelled there holds no slot
+                try:
+                    await self._mymdc_auth.acquire_token()
+                finally:
+                    self._last_start = time.monotonic()
 
         return await super().send(request, **kwargs)
 
