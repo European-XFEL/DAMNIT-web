@@ -12,7 +12,7 @@ from tsdownsample import M4Downsampler
 from .. import get_logger
 from ..shared.const import DamnitType, PreviewReason
 from ..utils import b64image
-from .sqlite import get_damnit_path
+from .session import get_damnit_path
 
 NOT_SUPPORTED_MESSAGE = "Not supported."
 NOT_IN_RUN_FILE = "not in the run file"

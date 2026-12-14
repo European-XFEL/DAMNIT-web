@@ -10,12 +10,12 @@ from damnit.backend.db import DamnitDB, ReducedData
 from damnit_web.damnit.writer import Conflict
 from structlog.testing import capture_logs
 
-from damnit_api.runs.sqlite.save import save_value
-from damnit_api.runs.sqlite.session import get_lock
+from damnit_api.runs.services import save_value
+from damnit_api.runs.session import get_lock
 from damnit_api.shared.errors import DataUnavailableError, NotFoundError
 from damnit_api.shared.settings import settings
 
-from ...conftest import ALL_VALUE_TYPES_DIR
+from ..conftest import ALL_VALUE_TYPES_DIR
 
 pytestmark = pytest.mark.asyncio
 
@@ -69,7 +69,7 @@ async def test_a_save_from_a_stale_value_writes_nothing_and_returns_the_stored_o
 async def test_a_save_that_finds_the_database_locked_lands_on_a_retry(
     damnit_dir, monkeypatch
 ):
-    monkeypatch.setattr("damnit_api.runs.sqlite.save.LOCKED_PAUSE", 0)
+    monkeypatch.setattr("damnit_api.runs.services.LOCKED_PAUSE", 0)
 
     async def locked_out_once(logs):
         retry = "Database locked, saving again"
@@ -97,9 +97,9 @@ async def test_a_save_that_finds_the_database_locked_lands_on_a_retry(
 async def test_a_save_locked_out_on_every_attempt_writes_nothing_and_says_so(
     damnit_dir, monkeypatch
 ):
-    monkeypatch.setattr("damnit_api.runs.sqlite.save.LOCKED_ATTEMPTS", 2)
-    monkeypatch.setattr("damnit_api.runs.sqlite.save.LOCKED_PAUSE", 0)
-    monkeypatch.setattr("damnit_api.runs.sqlite.save.BUSY_TIMEOUT", 0)
+    monkeypatch.setattr("damnit_api.runs.services.LOCKED_ATTEMPTS", 2)
+    monkeypatch.setattr("damnit_api.runs.services.LOCKED_PAUSE", 0)
+    monkeypatch.setattr("damnit_api.runs.services.BUSY_TIMEOUT", 0)
 
     with closing(sqlite3.connect(damnit_dir / "runs.sqlite")) as writer:
         writer.execute("BEGIN IMMEDIATE")

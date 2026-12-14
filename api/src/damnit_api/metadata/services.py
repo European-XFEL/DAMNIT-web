@@ -52,7 +52,7 @@ def _local_proposal_meta(proposal_number: ProposalNumber) -> ProposalMetaBase:
 
 
 async def _local_proposal_number() -> int | None:
-    from ..runs.sqlite import async_active_proposal
+    from ..runs.repository import async_active_proposal
     from ..shared.const import DEFAULT_PROPOSAL
 
     return await async_active_proposal(DEFAULT_PROPOSAL)

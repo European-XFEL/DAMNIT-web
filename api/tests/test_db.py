@@ -19,9 +19,9 @@ from damnit_web.core.paths import DAMNIT_PATH
 from sqlalchemy import text
 from sqlalchemy.pool import NullPool
 
-from damnit_api.runs.sqlite import (
+from damnit_api.runs.repository import async_table
+from damnit_api.runs.session import (
     DatabaseSessionManager,
-    async_table,
     get_connection,
     get_session,
 )

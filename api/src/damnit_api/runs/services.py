@@ -5,8 +5,8 @@ import sqlite3
 
 from damnit_web.damnit import writer
 
-from ... import get_logger
-from ...shared.errors import (
+from .. import get_logger
+from ..shared.errors import (
     DataUnavailableError,
     ForbiddenError,
     InvalidInputError,
