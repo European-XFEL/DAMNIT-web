@@ -14,12 +14,15 @@ const MAX_ATTEMPTS = 3
 
 export type PreviewFields = 'meta' | 'data'
 
-type PreviewRequest = {
+export type PreviewRequest = {
   key: number
   fields: PreviewFields
   runs: number[]
   // Each run's cached cell `computed_at` when asked, for the runs with a cell.
   seen: ReadonlyMap<number, number | null>
+  // The plot's newest time per run when asked. Only a time past it is a push
+  // that landed while the request was out.
+  newest: ReadonlyMap<number, number>
 }
 
 export type RunsState = {
@@ -34,9 +37,9 @@ export type RunsState = {
   attempts: ReadonlyMap<number, number>
   // Runs that failed since the last retry, waiting for the retry clock.
   waiting: ReadonlySet<number>
-  // How many times the retry clock fired since a request last answered every
-  // run, which sets its next wait.
-  retries: number
+  // Each tick of the retry clock counts, so the clock starts again for a run
+  // that failed in the same render as the tick.
+  ticks: number
   // Displayed runs asked to reload, wanted despite their data until fresh data
   // answers or their tries run out.
   reloads: ReadonlySet<number>
@@ -49,7 +52,7 @@ export const EMPTY_RUNS: RunsState = {
   missing: new Set(),
   attempts: new Map(),
   waiting: new Set(),
-  retries: 0,
+  ticks: 0,
   reloads: new Set(),
 }
 
@@ -91,18 +94,21 @@ export function settledRuns(
 type RequestRunsOptions = {
   wanted: Record<PreviewFields, number[]>
   seen: PreviewRequest['seen']
+  newest: PreviewRequest['newest']
 }
 
-// Metadata goes in one request, and data in several.
+// Metadata goes in one request, data in several. A run an open request holds
+// is left out, since StrictMode runs the asking effect twice.
 export function requestRuns(
   state: RunsState,
-  { wanted, seen }: RequestRunsOptions
+  { wanted, seen, newest }: RequestRunsOptions
 ): RunsState {
+  const open = new Set(state.requests.flatMap(({ runs }) => runs))
+  const meta = wanted.meta.filter((run) => !open.has(run))
+  const data = wanted.data.filter((run) => !open.has(run))
   const batches = [
-    ...(wanted.meta.length
-      ? [{ fields: 'meta' as const, runs: wanted.meta }]
-      : []),
-    ...chunk(wanted.data, DATA_REQUEST_SIZE).map((runs) => ({
+    ...(meta.length ? [{ fields: 'meta' as const, runs: meta }] : []),
+    ...chunk(data, DATA_REQUEST_SIZE).map((runs) => ({
       fields: 'data' as const,
       runs,
     })),
@@ -116,6 +122,7 @@ export function requestRuns(
         key: state.nextKey + index,
         ...batch,
         seen,
+        newest,
       })),
     ],
     nextKey: state.nextKey + batches.length,
@@ -162,17 +169,17 @@ function nextAttempts(
   return next
 }
 
-export const canTry = ({ attempts }: RunsState, run: number) =>
+export const canTry = (attempts: RunsState['attempts'], run: number) =>
   (attempts.get(run) ?? 0) < MAX_ATTEMPTS
 
 // The retry clock fired, so the waiting runs are wanted again.
 export function retryWaiting(state: RunsState): RunsState {
-  return { ...state, waiting: new Set(), retries: state.retries + 1 }
+  return { ...state, waiting: new Set(), ticks: state.ticks + 1 }
 }
 
 // Try again and a reconnect ask every failed run now, off the retry clock.
 export function resetAttempts(state: RunsState): RunsState {
-  return { ...state, attempts: new Map(), waiting: new Set(), retries: 0 }
+  return { ...state, attempts: new Map(), waiting: new Set() }
 }
 
 export function reloadRuns(state: RunsState, runs: number[]): RunsState {
@@ -212,8 +219,6 @@ export function settleRequest(
     missing: add(remove(state.missing, settled.loaded), settled.missing),
     attempts: nextAttempts(state.attempts, settled),
     waiting: add(state.waiting, settled.failed),
-    // The server answers again, so a later failure waits the shortest time
-    retries: settled.failed.length ? state.retries : 0,
     reloads:
       request.fields === 'data' ? remove(state.reloads, fresh) : state.reloads,
   }
@@ -221,8 +226,8 @@ export function settleRequest(
 
 type OutdatedRunsOptions = {
   displayed: { run: number; preview: PreviewData }[]
-  // Each run's cell as it stands now, which a live push moves on.
-  computedAtOf: ReadonlyMap<number, number | null>
+  // The newest cell time seen per run, which a live push moves on.
+  computedAtOf: ReadonlyMap<number, number>
 }
 
 export function outdatedRuns({

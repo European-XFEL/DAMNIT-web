@@ -41,6 +41,7 @@ export type CreatePreviewServerOptions = {
     fields: PreviewFields
     asked: number
   }) => boolean
+  delayFor?: (runs: number[]) => number
 }
 
 // Answers the meta and data requests a moment later, as the API would. A read
@@ -51,6 +52,7 @@ export function createPreviewServer({
   previewFor,
   computedAtFor = () => null,
   fails = () => false,
+  delayFor = () => 0,
 }: CreatePreviewServerOptions) {
   const requests: { fields: PreviewFields; runs: number[] }[] = []
   const asked = new Map<string, number>()
@@ -113,7 +115,7 @@ export function createPreviewServer({
           ...(errors.length && { errors }),
         })
         observer.complete()
-      })
+      }, delayFor(runs))
     })
   })
 
