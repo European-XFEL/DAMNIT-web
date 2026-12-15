@@ -30,6 +30,7 @@ KNOWN_VARIABLES = (
     KnownVariable(name="proposal", title="Proposal", dtype=DamnitType.NUMBER),
     KnownVariable(name="run", title="Run", dtype=DamnitType.NUMBER),
     KnownVariable(name="start_time", title="Timestamp", dtype=DamnitType.TIMESTAMP),
+    KnownVariable(name="comment", title="Comment", dtype=DamnitType.STRING),
     KnownVariable(name="added_at", title="Added at", dtype=DamnitType.TIMESTAMP),
 )
 

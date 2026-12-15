@@ -76,6 +76,7 @@
         'name': '(Untagged)',
         'variables': list([
           'added_at',
+          'comment',
           'proposal',
           'run',
           'start_time',
@@ -118,6 +119,12 @@
         'tags': list([
         ]),
         'title': 'Added at',
+      }),
+      'comment': dict({
+        'name': 'comment',
+        'tags': list([
+        ]),
+        'title': 'Comment',
       }),
       'n_pulses': dict({
         'name': 'n_pulses',
