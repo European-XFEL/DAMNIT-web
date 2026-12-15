@@ -1,4 +1,8 @@
-"""The runner of a database file's Alembic migrations."""
+"""The runner of a database file's Alembic migrations.
+
+The databases share the Alembic env in `alembic/`. Each keeps its revisions
+in its own `migrations/versions/`, beside its code.
+"""
 
 from collections import Counter
 from pathlib import Path
@@ -12,7 +16,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 # Request connections keep sqlite3's 5 s.
 _MIGRATION_LOCK_WAIT = 60  # s
 
-_ALEMBIC_ENV = Path(__file__).parent / "alembic_env"
+_ALEMBIC_ENV = Path(__file__).parent / "alembic"
 
 
 class ForeignKeyError(RuntimeError):

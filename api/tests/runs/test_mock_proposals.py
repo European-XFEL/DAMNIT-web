@@ -192,6 +192,7 @@ async def test_tags_come_from_the_context_file(local_client):
         "Sample": ["sample_x.position", "sample_y.position"],
     }
     assert "trace" in untagged["variables"]
+    assert "comment" in untagged["variables"]
 
 
 async def test_detector_image_extracted_data_is_16_rows_of_24(local_client):
@@ -576,6 +577,7 @@ async def test_a_proposal_with_no_runs_lists_its_variables_and_no_runs(local_cli
         "proposal",
         "run",
         "start_time",
+        "comment",
         "added_at",
         "n_trains",
         "sample_name",

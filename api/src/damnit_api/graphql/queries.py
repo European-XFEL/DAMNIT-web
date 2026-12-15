@@ -20,9 +20,9 @@ from .utils import fetch_info
 
 logger = get_logger()
 
-# Names that only `fetch_info` provides; `proposal` and `run` already come
-# from `fetch_cells`.
-RUN_INFO_NAMES = frozenset(KNOWN_DTYPES) - {"proposal", "run"}
+# Names that only `fetch_info` provides. DAMNIT keeps the comment in
+# `run_variables`, so `fetch_cells` reads it with the other cells.
+RUN_INFO_NAMES = frozenset(KNOWN_DTYPES) - {"proposal", "run", "comment"}
 
 
 async def _ensure_damnit_path(info: Info, proposal: str) -> None:
