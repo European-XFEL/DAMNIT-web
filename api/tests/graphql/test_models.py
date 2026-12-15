@@ -128,6 +128,7 @@ def test_serialize_numpy():
     blob = to_npy_bytes(np.array([1, 2, 3], dtype=np.float64))
     value, dtype = serialize(blob, dtype=DamnitType.NUMPY)
     assert dtype == DamnitType.STRING
+    assert value is not None
     assert "float64" in value
 
 
@@ -141,6 +142,7 @@ def test_serialize_splits_a_2xn_trendline_into_x_and_y():
     arr = np.array([[1, 2, 3, 4], [10, 20, 30, 40]], dtype=np.float64)
     value, dtype = serialize(to_npy_bytes(arr), dtype=DamnitType.ARRAY_1D)
     assert dtype == DamnitType.ARRAY_1D
+    assert value is not None
     np.testing.assert_array_equal(value["x"], [1, 2, 3, 4])
     np.testing.assert_array_equal(value["y"], [10, 20, 30, 40])
 
@@ -148,6 +150,7 @@ def test_serialize_splits_a_2xn_trendline_into_x_and_y():
 def test_serialize_image():
     value, dtype = serialize(b"\x89PNG\r\n", dtype=DamnitType.IMAGE)
     assert dtype == DamnitType.IMAGE
+    assert value is not None
     assert value.startswith("data:image/png;base64,")
 
 
