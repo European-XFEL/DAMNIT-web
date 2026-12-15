@@ -1,0 +1,20 @@
+.root {
+  display: flex;
+  justify-content: center;
+}
+
+.body {
+  text-align: center;
+}
+
+.controls {
+  margin-top: calc(var(--mantine-spacing-xl) * 1);
+  display: flex;
+  justify-content: center;
+  padding-left: var(--mantine-spacing-md);
+  padding-right: var(--mantine-spacing-md);
+
+  @media (max-width: $mantine-breakpoint-xs) {
+    flex-direction: column;
+  }
+}
