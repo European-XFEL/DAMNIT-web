@@ -1,7 +1,7 @@
 """Read a proposal's details from MyMdC.
 
-Copied from the API's `metadata/services.py`, whose copy goes once the API reads
-every proposal from `proposals.sqlite`.
+Adapted from the API's `metadata/services.py`, whose version goes once the API
+reads every proposal from `proposals.sqlite`.
 """
 
 from datetime import datetime
