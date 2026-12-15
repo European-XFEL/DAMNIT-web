@@ -136,7 +136,7 @@ describe('opening a plot', () => {
     expect(preview().data.traces[0].y?.value).toEqual([1, 2])
   })
 
-  // The cache broadcasts a write a task after the data request settles
+  // The cache broadcasts the cells' write before the data request settles
   test('a line stays loading until the data it was answered draws', async () => {
     const { wrapper } = setup()
     const renders: { status: string; traces: number }[] = []
