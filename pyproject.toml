@@ -22,6 +22,8 @@ damnit-backend = ["damnit[backend]~=0.4.0"]
 
 [tool.uv]
 default-groups = ["dev"]
+# Plotly 7 drops scattermapbox, which the templates of stored figures name.
+constraint-dependencies = ["plotly<7"]
 
 [tool.uv.workspace]
 members = ["api", "libs/*", "workers/*"]
