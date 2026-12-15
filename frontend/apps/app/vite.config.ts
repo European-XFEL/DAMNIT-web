@@ -74,12 +74,27 @@ export default defineConfig(({ command, mode }): UserConfig => {
       rewrite: (path) => withoutBaseUrl(path),
     }
 
+    const graphqlProxyConfig: ProxyOptions = {
+      ...defaultProxyConfig,
+      ws: true,
+      configure: (proxy, options) => {
+        defaultProxyConfig.configure?.(proxy, options)
+        // changeOrigin sends the API's Host, which Strawberry's origin check
+        // compares with the browser's Origin. Send the browser's Host, as nginx does.
+        proxy.on('proxyReqWs', (proxyReq, req) => {
+          if (req.headers.host) {
+            proxyReq.setHeader('Host', req.headers.host)
+          }
+        })
+      },
+    }
+
     return {
       host: true,
       port: Number(VITE_PORT) || 5173,
       allowedHosts: true as const,
       proxy: {
-        [withBaseUrl('graphql')]: { ...defaultProxyConfig, ws: true },
+        [withBaseUrl('graphql')]: graphqlProxyConfig,
         [withBaseUrl('oauth')]: { ...defaultProxyConfig },
         // Keycloak returns to this address, which the API builds without the
         // base. Deployment redirects it in nginx.
