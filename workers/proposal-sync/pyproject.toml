@@ -11,7 +11,7 @@ dependencies = [
     "anyio>=4.11.0",
     "httpx~=0.27",
     "sqlalchemy[asyncio]~=2.0",
-    "structlog~=24.4",
+    "structlog~=26.1",
 ]
 
 [dependency-groups]
