@@ -63,19 +63,22 @@ def request_id_at_front(logger, method_name, event_dict):
     return event_dict
 
 
-def configure(
-    level: str | int | None = None,
-    debug: bool | None = None,
-    add_call_site_parameters: bool = True,
-) -> None:
+def configure(add_call_site_parameters: bool = True) -> None:
     """
     Configures logging and sets up Uvicorn to use Structlog.
+
+    Only the first call in a process configures.
     """
+
+    # A cached logger keeps the processors of its first use, and a new configure
+    # would swap them out under it, out of reach of `capture_logs`.
+    if structlog.is_configured():
+        return
 
     from .shared.settings import settings
 
-    debug = settings.debug if debug is None else debug
-    level = settings.log_level if level is None else level
+    debug = settings.debug
+    level = settings.log_level
 
     if isinstance(level, str):
         level = logging.getLevelNamesMapping()[level.upper()]
