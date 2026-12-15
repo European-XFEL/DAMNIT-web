@@ -74,10 +74,7 @@ test('a 2-D preview reads its rows from the shape and maps the first dim to y', 
   expect(trace.y).toEqual({ name: 'y', value: [10, 11] })
   expect(trace.z).toEqual({
     name: 'Run 7',
-    value: [
-      [1, 2, 3],
-      [4, 5, 6],
-    ],
+    value: [new Float32Array([1, 2, 3]), new Float32Array([4, 5, 6])],
   })
 })
 
