@@ -16,7 +16,7 @@ logger = get_logger()
 KNOWN_PATHS = ["/graphql"]
 
 
-async def base_exception_handler(request: Request, exc: errors.DamnitWebError):  # noqa: RUF029
+async def base_exception_handler(request: Request, exc: errors.DamnitWebError):  # ruff: ignore[unused-async]  # async first
     status_code = exc.code or status.HTTP_500_INTERNAL_SERVER_ERROR
 
     content: dict[str, str | int | dict] = {
@@ -105,7 +105,7 @@ def create_app():
     )
 
     @app.exception_handler(HTTPException)
-    async def http_exception_handler(request: Request, exc: HTTPException):  # noqa: RUF029
+    async def http_exception_handler(request: Request, exc: HTTPException):  # ruff: ignore[unused-async]  # async first
         request_path = request.url.path
         if (
             not settings.is_local

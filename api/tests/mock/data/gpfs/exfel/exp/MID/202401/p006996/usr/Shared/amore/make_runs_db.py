@@ -100,7 +100,7 @@ def main():
             (
                 (PROPOSAL, run_map[run], start_time, added_at)
                 for run, start_time, added_at in raw.execute(
-                    f"SELECT run, start_time, added_at FROM run_info"  # noqa: S608
+                    f"SELECT run, start_time, added_at FROM run_info"  # ruff: ignore[suspicious-sql-string-construction]  # adds only "?" placeholders
                     f" WHERE proposal = ? AND run IN ({','.join('?' * len(run_map))})",
                     (PROPOSAL, *run_map),
                 )
@@ -113,7 +113,7 @@ def main():
                 (
                     (PROPOSAL, run_map[run], demo_name, *rest)
                     for run, *rest in raw.execute(
-                        f"SELECT run, version, value, timestamp, max_diff, provenance,"  # noqa: S608
+                        f"SELECT run, version, value, timestamp, max_diff, provenance,"  # ruff: ignore[suspicious-sql-string-construction]  # adds only "?" placeholders
                         f" summary_type, summary_method, attributes FROM run_variables"
                         f" WHERE proposal = ? AND name = ?"
                         f" AND run IN ({','.join('?' * len(run_map))})",
@@ -139,7 +139,7 @@ def main():
         out.commit()
 
         counts = {
-            table: out.execute(f"SELECT count(*) FROM {table}").fetchone()[0]  # noqa: S608
+            table: out.execute(f"SELECT count(*) FROM {table}").fetchone()[0]  # ruff: ignore[suspicious-sql-string-construction]  # names from sqlite_master
             for (table,) in out.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'"
             )

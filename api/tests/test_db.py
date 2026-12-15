@@ -49,7 +49,7 @@ def _make_damnit_db(proposal_root: Path):
 
 
 @pytest_asyncio.fixture(autouse=True)
-async def _keep_the_session_loop():  # noqa: RUF029  # async to run on the session loop
+async def _keep_the_session_loop():  # ruff: ignore[unused-async]  # async to run on the session loop
     # asyncio.run unsets the current loop as it returns, and every async test
     # in a later module runs on this one.
     loop = asyncio.get_running_loop()

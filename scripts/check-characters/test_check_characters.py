@@ -131,8 +131,8 @@ def test_only_the_stray_variation_selector_is_reported_not_the_one_drawing_an_em
 
 def test_only_the_em_dash_is_reported_among_units_greek_math_arrows_and_box_drawing():
     text = "\n".join([
-        "Pulse energy 1.2 µJ after a 5 μs delay, ħω = 9.3 keV",  # noqa: RUF001
-        "Area 3 × 4 · 2 → mm²",  # noqa: RUF001
+        "Pulse energy 1.2 µJ after a 5 μs delay, ħω = 9.3 keV",  # ruff: ignore[ambiguous-unicode-character-string]  # the characters under test
+        "Area 3 × 4 · 2 → mm²",  # ruff: ignore[ambiguous-unicode-character-string]  # the characters under test
         "├── raw",
         "│   └── r0001.h5 \u2014 first run",
     ])

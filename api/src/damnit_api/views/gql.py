@@ -36,7 +36,7 @@ _MAX_ID_LENGTH = 64
 
 class _SentOverHTTP(BasePermission):
     message = "Send a change to a saved view over HTTP, not over live updates."
-    error_extensions = {"code": ForbiddenError.code}  # noqa: RUF012  # Strawberry reads it per class
+    error_extensions = {"code": ForbiddenError.code}  # ruff: ignore[mutable-class-default]  # Strawberry reads it per class
 
     async def has_permission(self, source, info: Info, **kwargs) -> bool:
         # The live updates socket checks no Origin, so a page on a sibling host
@@ -46,7 +46,7 @@ class _SentOverHTTP(BasePermission):
 
 class _ViewsWritable(BasePermission):
     message = "Saved views are read-only on this server."
-    error_extensions = {"code": ForbiddenError.code}  # noqa: RUF012  # Strawberry reads it per class
+    error_extensions = {"code": ForbiddenError.code}  # ruff: ignore[mutable-class-default]  # Strawberry reads it per class
 
     async def has_permission(self, source, info: Info, **kwargs) -> bool:
         return not info.context.views_read_only
@@ -166,6 +166,6 @@ class Subscription:
         async with aclosing(changes):
             try:
                 async for batch in changes:
-                    yield [ViewChange.from_pydantic(change) for change in batch]
+                    yield [ViewChange.from_pydantic(change) for change in batch]  # ruff: ignore[yield-in-context-manager-in-async-generator]  # Strawberry closes it
             except InvalidInputError as exc:
                 raise GraphQLError(exc.message, extensions={"code": exc.code}) from exc
