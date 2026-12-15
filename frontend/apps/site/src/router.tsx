@@ -1,6 +1,6 @@
 import { type RouteObject, createBrowserRouter } from 'react-router'
 
-import { RootRoute } from '@damnit-frontend/ui'
+import { ErrorPage, RootRoute } from '@damnit-frontend/ui'
 
 import { HomeRoute } from './routes'
 
@@ -8,6 +8,7 @@ const routes: RouteObject[] = [
   {
     path: '/',
     Component: RootRoute,
+    ErrorBoundary: ErrorPage,
     children: [{ index: true, Component: HomeRoute }],
   },
 ]
