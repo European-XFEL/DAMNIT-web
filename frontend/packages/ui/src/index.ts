@@ -44,6 +44,7 @@ export { setMetadata, setProposalPending } from './data/metadata/metadata.slice'
 
 // Utilities
 export { formatUrl } from './utils/format'
+export { logRouteError } from './utils/route-errors'
 
 // Constants
 export { BASE_URL } from './constants'

@@ -4,7 +4,7 @@ import { RouterProvider } from 'react-router'
 
 import '@damnit-frontend/ui/styles'
 import { REST_API_PREFIXES } from '@damnit-frontend/shared/mocks'
-import { Providers, BASE_URL } from '@damnit-frontend/ui'
+import { Providers, BASE_URL, logRouteError } from '@damnit-frontend/ui'
 
 import { worker } from './mocks/browser'
 import { router } from './router'
@@ -29,7 +29,7 @@ worker
     createRoot(document.getElementById('root')!).render(
       <StrictMode>
         <Providers>
-          <RouterProvider router={router} />
+          <RouterProvider router={router} onError={logRouteError} />
         </Providers>
       </StrictMode>
     )
