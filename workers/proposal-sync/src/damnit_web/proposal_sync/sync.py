@@ -205,7 +205,7 @@ async def _store_folders(
             continue
 
         folder = search.folders.get(row.number)
-        if folder is None and row.damnit_path and not await _is_gone(row):
+        if folder is None and row.damnit_path and not await _check_gone(row):
             # Once a day, since the miss most often lasts until a person fixes it.
             if _since_daily_minute(row.number, now) < _PASS_INTERVAL:
                 await logger.awarning(
@@ -244,7 +244,7 @@ async def _check_read_only(proposal_folder: Path) -> bool:
     return mode & 0o222 == 0
 
 
-async def _is_gone(row: ProposalMeta) -> bool:
+async def _check_gone(row: ProposalMeta) -> bool:
     """Whether the proposal's DAMNIT folder surely does not exist.
 
     The glob skips a folder it cannot read with no error, so its miss is no proof.
