@@ -16,7 +16,7 @@ dev = [
     "pre-commit>=4.5",
     "pytest~=9.2",
     "regex>=2026.9.29",
-    "ruff>=0.7",
+    "ruff>=0.17",
 ]
 damnit-backend = ["damnit[backend]~=0.4.0"]
 

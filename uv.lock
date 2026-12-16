@@ -611,7 +611,7 @@ dev = [
     { name = "pytest-mock", specifier = "~=3.11" },
     { name = "pytest-recording", specifier = ">=0.13.4" },
     { name = "rich", specifier = ">=14.2.0" },
-    { name = "ruff", specifier = ">=0.7" },
+    { name = "ruff", specifier = ">=0.17" },
     { name = "syrupy", specifier = ">=5.5.2" },
     { name = "zensical", specifier = ">=0.0.47" },
 ]
@@ -626,7 +626,7 @@ docs = [
 ]
 lint = [
     { name = "pyright", specifier = ">=1.1.406" },
-    { name = "ruff", specifier = ">=0.7" },
+    { name = "ruff", specifier = ">=0.17" },
 ]
 test = [
     { name = "asgi-lifespan", specifier = ">=2.1.0" },
@@ -662,7 +662,7 @@ dev = [
     { name = "pre-commit", specifier = ">=4.5" },
     { name = "pytest", specifier = "~=9.2" },
     { name = "regex", specifier = ">=2026.9.29" },
-    { name = "ruff", specifier = ">=0.7" },
+    { name = "ruff", specifier = ">=0.17" },
 ]
 
 [[package]]
