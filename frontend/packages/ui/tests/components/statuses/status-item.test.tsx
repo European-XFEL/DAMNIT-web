@@ -50,10 +50,6 @@ const lostItemButton = (screen: Screen) =>
 const tryNowButton = (screen: Screen) =>
   screen.getByRole('button', { name: 'Try now' })
 
-// Well past the delay, since a busy runner fires timers late.
-const waitPastCloseDelay = () =>
-  new Promise((resolve) => setTimeout(resolve, BUBBLE_DELAY * 3))
-
 describe('pressing the item', () => {
   test('a click on an item with an action runs it', async () => {
     const onClick = vi.fn()
@@ -172,9 +168,10 @@ describe('opening the bubble', () => {
     await expect.element(button).not.toBeInTheDocument()
 
     // Focus leaves and comes back, as it does with the window
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     ;(item.element() as HTMLElement).blur()
     ;(item.element() as HTMLElement).focus()
-    await waitPastCloseDelay()
+    await vi.advanceTimersByTimeAsync(BUBBLE_DELAY)
     await expect.element(button).not.toBeInTheDocument()
   })
 })
@@ -188,9 +185,11 @@ describe('leaving the item', () => {
     await userEvent.hover(lostItemButton(screen))
     await expect.element(button).toBeVisible()
 
-    // Move onto the bubble and stay past the close delay
+    // Move onto the bubble and stay past the close delay. The clock is fake
+    // first, since the move starts the delay; moving the clock on is harmless.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     await userEvent.hover(button)
-    await waitPastCloseDelay()
+    await vi.advanceTimersByTimeAsync(BUBBLE_DELAY)
     await expect.element(button).toBeVisible()
   })
 
@@ -214,9 +213,10 @@ describe('leaving the item', () => {
     await expect.element(button).toBeVisible()
 
     // The pointer passes over the item and on
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     await userEvent.hover(item)
     await userEvent.unhover(item)
-    await waitPastCloseDelay()
+    await vi.advanceTimersByTimeAsync(BUBBLE_DELAY)
 
     await expect.element(button).toBeVisible()
   })
@@ -227,8 +227,9 @@ describe('leaving the item', () => {
     await userEvent.hover(lostItemButton(screen))
     await userEvent.click(button)
 
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     await userEvent.unhover(button)
-    await waitPastCloseDelay()
+    await vi.advanceTimersByTimeAsync(BUBBLE_DELAY)
 
     await expect.element(button).toBeVisible()
   })
