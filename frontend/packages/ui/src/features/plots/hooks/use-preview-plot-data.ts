@@ -121,8 +121,7 @@ export function usePreviewPlotData({
   const cached = useCachedCells([...runOf.keys()])
 
   const [runsState, update] = useState(EMPTY_RUNS)
-  const { requests, rechecked, missing, attempts, waiting, ticks, reloads } =
-    runsState
+  const { requests, lastRead, attempts, waiting, ticks, reloads } = runsState
 
   // The run's preview as the cache holds it, missing while a request found no
   // cell and none has come since, and left out while unknown.
@@ -152,8 +151,8 @@ export function usePreviewPlotData({
       previewOf.set(run, cell.preview)
     }
   }
-  for (const run of missing) {
-    if (!seen.has(run)) {
+  for (const [run, read] of lastRead) {
+    if (read === 'missing' && !seen.has(run)) {
       previewOf.set(run, MISSING)
     }
   }
@@ -186,7 +185,7 @@ export function usePreviewPlotData({
       (run) =>
         seen.has(run) &&
         previewOf.get(run)?.__typename === 'PreviewUnavailable' &&
-        !rechecked.has(run)
+        lastRead.get(run) !== 'loaded'
     )
   )
   const wanted = {

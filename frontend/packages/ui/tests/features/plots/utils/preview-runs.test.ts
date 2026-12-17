@@ -107,44 +107,28 @@ test('a request takes a key no earlier request had, even once that one settled',
   expect(requests.map(({ key }) => key)).toEqual([1])
 })
 
-test('a run whose metadata loads has its cached reason rechecked', () => {
-  const state = requested('meta', [1, 2])
-
-  const { rechecked } = settleRequest(state, {
-    key: 0,
-    settled: { loaded: [1], failed: [2], missing: [] },
-  })
-
-  expect(rechecked).toEqual(new Set([1]))
-})
-
-test('a run gone by its data request has its cached reason rechecked again', () => {
+test('a settled run keeps its newest read, and a failed one keeps the read before', () => {
   const state: RunsState = {
-    ...requested('data', [1]),
-    rechecked: new Set([1]),
+    ...requested('data', [1, 2, 3]),
+    lastRead: new Map([
+      [1, 'missing'],
+      [2, 'loaded'],
+      [3, 'loaded'],
+    ]),
   }
 
-  const { rechecked, missing } = settleRequest(state, {
+  const { lastRead } = settleRequest(state, {
     key: 0,
-    settled: { loaded: [], failed: [], missing: [1] },
+    settled: { loaded: [1], failed: [3], missing: [2] },
   })
 
-  expect(rechecked).toEqual(new Set())
-  expect(missing).toEqual(new Set([1]))
-})
-
-test('a missing run that loads is missing no more', () => {
-  const state: RunsState = {
-    ...requested('meta', [1, 2]),
-    missing: new Set([1, 2]),
-  }
-
-  const { missing } = settleRequest(state, {
-    key: 0,
-    settled: { loaded: [1], failed: [], missing: [2] },
-  })
-
-  expect(missing).toEqual(new Set([2]))
+  expect(lastRead).toEqual(
+    new Map([
+      [1, 'loaded'],
+      [2, 'missing'],
+      [3, 'loaded'],
+    ])
+  )
 })
 
 test('an answer to a request that is gone changes nothing', () => {

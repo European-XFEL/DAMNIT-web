@@ -29,11 +29,9 @@ export type RunsState = {
   requests: readonly PreviewRequest[]
   // Never starts over, so no two requests share a key.
   nextKey: number
-  // Runs either request loaded since the plot opened, so a cached reason is
-  // asked again once.
-  rechecked: ReadonlySet<number>
-  // Runs that came back with no cell, which the cache cannot hold.
-  missing: ReadonlySet<number>
+  // A loaded run had its cached reason asked again. A missing run came back
+  // with no cell, which the cache cannot hold.
+  lastRead: ReadonlyMap<number, 'loaded' | 'missing'>
   // Failed reads per run, counted until one answers.
   attempts: ReadonlyMap<number, number>
   // Runs that failed since the last retry and can try again, waiting for the
@@ -50,8 +48,7 @@ export type RunsState = {
 export const EMPTY_RUNS: RunsState = {
   requests: [],
   nextKey: 0,
-  rechecked: new Set(),
-  missing: new Set(),
+  lastRead: new Map(),
   attempts: new Map(),
   waiting: new Set(),
   ticks: 0,
@@ -195,8 +192,11 @@ export function settleRequest(
     ...state,
     requests: state.requests.filter((other) => other !== request),
     // A missing run's reason is asked again once its cell is back
-    rechecked: add(remove(state.rechecked, settled.missing), settled.loaded),
-    missing: add(remove(state.missing, settled.loaded), settled.missing),
+    lastRead: new Map([
+      ...state.lastRead,
+      ...settled.loaded.map((run) => [run, 'loaded'] as const),
+      ...settled.missing.map((run) => [run, 'missing'] as const),
+    ]),
     attempts,
     waiting: add(
       state.waiting,
