@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
 
 import '@damnit-frontend/ui/styles'
-import { Providers } from '@damnit-frontend/ui'
+import { Providers, logRouteError } from '@damnit-frontend/ui'
 
 import { router } from './router'
 
@@ -12,7 +12,7 @@ const root = createRoot(container)
 
 const tree = (
   <Providers>
-    <RouterProvider router={router} />
+    <RouterProvider router={router} onError={logRouteError} />
   </Providers>
 )
 
