@@ -55,7 +55,7 @@ test('the last crumb names the view on show', async () => {
   await router.navigate(
     '/proposal/6996/plots/summary?x=run&y=n_trains&runs=1-3'
   )
-  const plotCrumb = screen.getByText('Trains vs. Run')
+  const plotCrumb = screen.getByText(/^Trains vs. Run/)
   await expect.element(plotCrumb).toHaveAttribute('aria-current', 'page')
   await expect
     .element(plotCrumb)
@@ -79,7 +79,7 @@ test('a plot that follows every run says all runs in its crumb', async () => {
   })
 
   await expect
-    .element(screen.getByText('Pulses vs. Run'))
+    .element(screen.getByText(/^Pulses vs. Run/))
     .toHaveTextContent('Pulses vs. Run, summary plot (All runs)')
 })
 

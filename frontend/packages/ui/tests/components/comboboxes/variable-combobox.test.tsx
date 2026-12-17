@@ -144,12 +144,12 @@ describe('typing a search', () => {
 
     await screen.getByLabelText('Y axis').fill('pulses')
 
-    await expect.element(screen.getByText('XGM', { exact: true })).toBeVisible()
+    await expect.element(screen.getByText('XGM')).toBeVisible()
     await expect
-      .element(screen.getByRole('option', { name: 'Pulses' }))
+      .element(screen.getByRole('option', { name: 'XGM/Pulses' }))
       .toBeVisible()
     await expect
-      .element(screen.getByRole('option', { name: 'Intensity' }))
+      .element(screen.getByRole('option', { name: 'XGM/Intensity' }))
       .not.toBeInTheDocument()
   })
 
@@ -159,10 +159,10 @@ describe('typing a search', () => {
     await screen.getByLabelText('Y axis').fill('xgm')
 
     await expect
-      .element(screen.getByRole('option', { name: 'Intensity' }))
+      .element(screen.getByRole('option', { name: 'XGM/Intensity' }))
       .toBeVisible()
     await expect
-      .element(screen.getByRole('option', { name: 'Pulses' }))
+      .element(screen.getByRole('option', { name: 'XGM/Pulses' }))
       .toBeVisible()
   })
 
@@ -174,9 +174,7 @@ describe('typing a search', () => {
     await expect
       .element(screen.getByRole('option', { name: 'Energy' }))
       .toBeVisible()
-    await expect
-      .element(screen.getByText('XGM', { exact: true }))
-      .not.toBeInTheDocument()
+    await expect.element(screen.getByText('XGM')).not.toBeInTheDocument()
   })
 
   test('a search in a field that holds a variable highlights only its first match', async () => {
@@ -186,7 +184,7 @@ describe('typing a search', () => {
 
     await expect
       .element(
-        screen.getByRole('option', { name: 'Intensity', selected: true })
+        screen.getByRole('option', { name: 'XGM/Intensity', selected: true })
       )
       .toBeVisible()
     expect(
@@ -224,7 +222,7 @@ describe('picking a variable', () => {
     const screen = await renderWithProviders(<Picker />)
 
     await screen.getByLabelText('Y axis').click()
-    await screen.getByRole('option', { name: 'Pulses' }).click()
+    await screen.getByRole('option', { name: 'XGM/Pulses' }).click()
 
     await expect
       .element(screen.getByLabelText('Y axis'))
@@ -331,9 +329,7 @@ describe('following along with a screen reader', () => {
     await screen.getByLabelText('Y axis').click()
 
     await expect
-      .element(
-        screen.getByRole('option', { name: 'XGM/Intensity', exact: true })
-      )
+      .element(screen.getByRole('option', { name: 'XGM/Intensity' }))
       .toBeVisible()
   })
 })

@@ -123,8 +123,8 @@ test('a group lists its members under its heading by their short titles', async 
 
   const group = screen.getByRole('group', { name: 'Sample' })
 
-  await expect.element(group.getByText('Type', { exact: true })).toBeVisible()
-  await expect.element(group.getByText('X [mm]', { exact: true })).toBeVisible()
+  await expect.element(group.getByText('Type')).toBeVisible()
+  await expect.element(group.getByText('X [mm]')).toBeVisible()
   await expect.element(group.getByText('silica')).toBeVisible()
 })
 
@@ -134,10 +134,8 @@ test('an active grouped cell names its group without listing it as a group', asy
   const screen = await openRun({ activeVariable: 'sample.type' })
   await expect.element(screen.getByText('silica')).toBeVisible()
 
-  await expect
-    .element(screen.getByText('Sample', { exact: true }))
-    .toBeVisible()
-  await expect.element(screen.getByText('Type', { exact: true })).toBeVisible()
+  await expect.element(screen.getByText('Sample')).toBeVisible()
+  await expect.element(screen.getByText('Type')).toBeVisible()
   await expect.element(screen.getByRole('group')).not.toBeInTheDocument()
 })
 
@@ -148,10 +146,8 @@ test('an active failed cell shows the failure card', async () => {
     activeVariable: 'n_trains',
   })
 
-  await expect
-    .element(screen.getByText('Trains', { exact: true }))
-    .toBeVisible()
-  await expect.element(screen.getByText('Error', { exact: true })).toBeVisible()
+  await expect.element(screen.getByText('Trains')).toBeVisible()
+  await expect.element(screen.getByText('Error')).toBeVisible()
   await expect.element(screen.getByText('ValueError')).toBeVisible()
   await expect.element(screen.getByText(error.message)).toBeVisible()
 })
@@ -159,9 +155,7 @@ test('an active failed cell shows the failure card', async () => {
 test('an active cell the run has no value for says No value', async () => {
   const screen = await openRun({ activeVariable: 'comment' })
 
-  await expect
-    .element(screen.getByText('Comment', { exact: true }))
-    .toBeVisible()
+  await expect.element(screen.getByText('Comment')).toBeVisible()
   await expect.element(screen.getByText('No value')).toBeVisible()
 })
 
@@ -170,9 +164,7 @@ test('a number prints at full precision', async () => {
     cells: [...RUN_6, { name: 'xgm_energy', value: 1500.5958251953125 }],
   })
 
-  await expect
-    .element(screen.getByText('1500.5958251953125', { exact: true }))
-    .toBeVisible()
+  await expect.element(screen.getByText('1500.5958251953125')).toBeVisible()
 })
 
 // Set in local time, since the panel prints in the machine's timezone.
@@ -189,7 +181,7 @@ test('a timestamp prints as a date', async () => {
   })
 
   await expect
-    .element(screen.getByText('09:41:07 | 03 June 2025', { exact: true }))
+    .element(screen.getByText('09:41:07 | 03 June 2025'))
     .toBeVisible()
 })
 
@@ -198,7 +190,7 @@ test('a value with no renderer of its own prints as the grid prints it', async (
     cells: [...RUN_6, { name: 'shutter_open', value: true, dtype: 'boolean' }],
   })
 
-  await expect.element(screen.getByText('true', { exact: true })).toBeVisible()
+  await expect.element(screen.getByText('true')).toBeVisible()
 })
 
 test('a sparkline is named for its variable', async () => {
@@ -221,7 +213,7 @@ test('a sparkline still loading draws the skeleton', async () => {
     cells: [...RUN_6, { name: 'trend', value: null, dtype: 'array1d' }],
   })
 
-  const title = screen.getByText('Trend', { exact: true })
+  const title = screen.getByText('Trend')
   await expect.element(title).toBeVisible()
   // A skeleton has no role or text, so it is found by Mantine's class, in the
   // row the title heads.
@@ -294,9 +286,7 @@ test('a thumbnail still loading keeps its title in the list', async () => {
     cells: [...RUN_6, { name: 'azimuthal', value: null, dtype: 'image' }],
   })
 
-  await expect
-    .element(screen.getByText('Azimuthal average', { exact: true }))
-    .toBeVisible()
+  await expect.element(screen.getByText('Azimuthal average')).toBeVisible()
 })
 
 test('a run with nothing left to show says so', async () => {
