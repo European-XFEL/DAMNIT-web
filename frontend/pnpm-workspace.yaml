@@ -18,9 +18,9 @@ catalogs:
     mantine-contextmenu: 7.17.1
     mantine-datatable: 7.17.1
     monaco-editor: 0.55.1
-    plotly.js: 3.3.1
+    plotly.js: 4.1.2
     postcss-preset-mantine: 1.18.0
-    react-plotly.js: 2.6.0
+    react-plotly.js: 4.1.0
   fonts:
     '@fontsource-variable/source-code-pro': 5.3.0
     '@fontsource-variable/source-sans-3': 5.3.0
@@ -77,9 +77,7 @@ catalogs:
     '@types/node': 24.19.1
     '@types/react': 18.3.31
     '@types/react-dom': 18.3.7
-    '@types/react-plotly.js': 2.6.4
 
 patchedDependencies:
   '@glideapps/glide-data-grid@6.0.3': patches/@glideapps__glide-data-grid@6.0.3.patch
   '@mantine/core@7.17.5': patches/@mantine__core@7.17.5.patch
-  plotly.js@3.3.1: patches/plotly.js@3.3.1.patch

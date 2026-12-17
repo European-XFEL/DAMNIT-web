@@ -34,7 +34,8 @@
     "typescript-eslint": "catalog:linting",
     "globals": "catalog:linting",
     "postcss-simple-vars": "catalog:tooling",
-    "postcss-preset-mantine": "catalog:components"
+    "postcss-preset-mantine": "catalog:components",
+    "plotly.js": "catalog:components"
   },
   "devDependencies": {
     "eslint": "catalog:linting",
