@@ -274,7 +274,7 @@ async def test_a_pass_over_a_missing_data_root_keeps_every_stored_folder(
     ]
 
 
-async def _user_deleted(_client, id):  # noqa: RUF029  # stands in for a MyMdC read
+async def _user_deleted(_client, id):  # ruff: ignore[unused-async]  # stands in for a MyMdC read
     request = httpx.Request("GET", f"https://in.xfel.eu/metadata/api/users/{id}")
     msg = "Not Found"
     raise httpx.HTTPStatusError(
@@ -367,7 +367,7 @@ async def test_details_that_cannot_be_stored_are_logged_and_the_pass_goes_on(
         details = await fetch(client, number, data_root)
         if number == 6996:
             # A time with no zone is what the write must survive, so DTZ001 holds
-            details.embargo_ends_at = datetime(2027, 6, 2, 7, 0)  # noqa: DTZ001
+            details.embargo_ends_at = datetime(2027, 6, 2, 7, 0)  # ruff: ignore[call-datetime-without-tzinfo]
 
         return details
 

@@ -172,7 +172,7 @@ async def test_requests_waiting_on_a_failed_token_request_share_its_error(
 async def test_a_request_after_a_failed_token_request_asks_again(auth, monkeypatch):
     token_requests = []
 
-    async def respond(_transport, request):  # noqa: RUF029  # stands in for an async method
+    async def respond(_transport, request):  # ruff: ignore[unused-async]  # stands in for an async method
         assert str(request.url) == TOKEN_URL
         token_requests.append(request)
         msg = "MyMdC did not answer"
@@ -193,7 +193,7 @@ async def test_a_request_after_a_failed_token_request_asks_again(auth, monkeypat
 async def test_a_failed_token_request_takes_its_request_slot(auth, monkeypatch):
     token_request_starts = []
 
-    async def respond(_transport, request):  # noqa: RUF029  # stands in for an async method
+    async def respond(_transport, request):  # ruff: ignore[unused-async]  # stands in for an async method
         assert str(request.url) == TOKEN_URL
         token_request_starts.append(time.monotonic())
         return httpx.Response(401, json={"error": "invalid_client"})
