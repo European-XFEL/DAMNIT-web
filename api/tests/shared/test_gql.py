@@ -123,7 +123,5 @@ def test_a_change_to_a_saved_view_over_live_updates_is_refused(client):
     assert refused["type"] == "next"
     assert refused["payload"]["data"] is None
     error = refused["payload"]["errors"][0]
-    assert error["message"] == (
-        "Send a change to a saved view over HTTP, not over live updates."
-    )
+    assert error["message"] == "Send a change over HTTP, not over live updates."
     assert error["extensions"] == {"code": 403}
