@@ -1,6 +1,11 @@
 import { type RouteObject, createHashRouter } from 'react-router'
 
-import { RootRoute, dashboardViewRoutes } from '@damnit-frontend/ui'
+import {
+  ErrorPage,
+  NotFoundPage,
+  RootRoute,
+  dashboardViewRoutes,
+} from '@damnit-frontend/ui'
 
 import {
   ExampleRoute,
@@ -13,6 +18,7 @@ const routes: RouteObject[] = [
   {
     path: '/',
     Component: RootRoute,
+    ErrorBoundary: ErrorPage,
     children: [
       { index: true, Component: HomeRoute, loader: loadHomeData },
       {
@@ -25,6 +31,7 @@ const routes: RouteObject[] = [
           currentParams.example_name !== nextParams.example_name,
         children: dashboardViewRoutes,
       },
+      { path: '*', element: <NotFoundPage homeTo="/" /> },
     ],
   },
 ]
