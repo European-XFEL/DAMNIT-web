@@ -125,3 +125,37 @@ def test_a_change_to_a_saved_view_over_live_updates_is_refused(client):
     error = refused["payload"]["errors"][0]
     assert error["message"] == "Send a change over HTTP, not over live updates."
     assert error["extensions"] == {"code": 403}
+
+
+@pytest.mark.usefixtures("bypass_proposal_permission")
+def test_a_run_comment_save_over_live_updates_is_refused(client):
+    with client.websocket_connect(
+        "/graphql", subprotocols=["graphql-transport-ws"]
+    ) as websocket:
+        websocket.send_json({"type": "connection_init"})
+        assert websocket.receive_json() == {"type": "connection_ack"}
+
+        websocket.send_json({
+            "id": "1",
+            "type": "subscribe",
+            "payload": {
+                "query": """
+                    mutation {
+                      save_comment(
+                        database: {proposal: "999001"}
+                        run: {proposal: "999001", run: 1}
+                        text: "Beam back"
+                      ) {
+                        saved
+                      }
+                    }
+                """
+            },
+        })
+        refused = websocket.receive_json()
+
+    assert refused["type"] == "next"
+    assert refused["payload"]["data"] is None
+    error = refused["payload"]["errors"][0]
+    assert error["message"] == "Send a change over HTTP, not over live updates."
+    assert error["extensions"] == {"code": 403}
