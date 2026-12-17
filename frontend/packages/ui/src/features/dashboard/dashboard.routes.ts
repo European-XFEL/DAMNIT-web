@@ -28,7 +28,9 @@ function viewRoute({
 }: ViewRouteOptions): RouteObject {
   return {
     path,
-    lazy: { Component: async () => (await load()).default },
+    // The object form drops a failed import, so a chunk gone after a deploy
+    // would leave an empty view instead of reaching the error boundary.
+    lazy: async () => ({ Component: (await load()).default }),
     HydrateFallback: fallback,
     handle: { view } satisfies ViewHandle,
   }

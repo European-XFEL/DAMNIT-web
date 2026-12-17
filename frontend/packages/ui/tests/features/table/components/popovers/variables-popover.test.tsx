@@ -64,7 +64,7 @@ async function openPopover({ outside }: { outside?: ReactNode } = {}) {
     { wrapper: withProviders({ store, client }) }
   )
 
-  await screen.getByRole('button', { name: 'Variables' }).click()
+  await screen.getByRole('button', { name: /^Variables/ }).click()
   // The popover moves focus onto its search box a tick after it opens, so a
   // keystroke sent before that lands on whatever had focus before.
   await expect
@@ -79,10 +79,10 @@ type Screen = Awaited<ReturnType<typeof openPopover>>
 const HANDLE = 'Reorder '
 
 const handle = (screen: Screen, label: string) =>
-  screen.getByRole('button', { name: `${HANDLE}${label}`, exact: true })
+  screen.getByRole('button', { name: `${HANDLE}${label}` })
 
 const checkbox = (screen: Screen, name: string) =>
-  screen.getByRole('checkbox', { name, exact: true })
+  screen.getByRole('checkbox', { name })
 
 // The footer link a search turns to its matches, "Hide 3 matches".
 const matchesLink = (screen: Screen) =>
@@ -155,7 +155,7 @@ const lines = (screen: Screen) =>
 describe('opening and closing the popover', () => {
   test('the button says whether its popover is open', async () => {
     const screen = await openPopover()
-    const button = screen.getByRole('button', { name: 'Variables' })
+    const button = screen.getByRole('button', { name: /^Variables/ })
 
     // Open
     await expect.element(button).toHaveAttribute('aria-expanded', 'true')
@@ -170,7 +170,7 @@ describe('opening and closing the popover', () => {
 
     await expect.element(screen.getByText('1 hidden')).toBeVisible()
     await expect
-      .element(screen.getByRole('dialog', { name: 'Variables', exact: true }))
+      .element(screen.getByRole('dialog', { name: 'Variables' }))
       .toBeVisible()
   })
 
@@ -180,7 +180,7 @@ describe('opening and closing the popover', () => {
     await userEvent.keyboard('{Escape}')
 
     await expect
-      .element(screen.getByRole('button', { name: 'Variables' }))
+      .element(screen.getByRole('button', { name: /^Variables/ }))
       .toHaveFocus()
   })
 
@@ -448,7 +448,8 @@ describe('stepping through the matches', () => {
       vi.useRealTimers()
     })
 
-    await screen.getByPlaceholder('Search variables').fill('type')
+    // Typed into the focused box: a fill moves a fake clock while it runs
+    await userEvent.keyboard('type')
     await userEvent.keyboard('{Enter}')
 
     // Read at once, well inside the debounce, which a poll would wait out
@@ -705,8 +706,9 @@ describe('moving columns during a search', () => {
       vi.useRealTimers()
     })
 
-    // Type, then lift a column before the search has settled
-    await screen.getByPlaceholder('Search variables').fill('t')
+    // Type, then lift a column before the search has settled. The keys go to
+    // the focused box: a fill moves a fake clock while it runs.
+    await userEvent.keyboard('t')
     // Nothing on screen shows a held search, so count it on the fake clock
     expect(vi.getTimerCount()).toBe(1)
     handle(screen, 'Trains').element().focus()
@@ -730,7 +732,9 @@ describe('clearing the search', () => {
   test('the search ends at once, marks and footer link too', async () => {
     const screen = await openPopover()
     await search(screen, 't')
-    await expect.element(screen.getByRole('status')).toHaveTextContent('1 of 3')
+    await expect
+      .element(screen.getByRole('status'))
+      .toHaveTextContent('1 of 3 matches')
     expect(markedLetters()).toEqual(['T', 'T', 't'])
 
     await screen.getByRole('button', { name: 'Clear search' }).click()
@@ -785,8 +789,7 @@ describe('hiding columns', () => {
 
   test('the footer link leaves alone the columns the user cannot hide', async () => {
     const screen = await openPopover()
-    const footerLink = (name: string) =>
-      screen.getByRole('button', { name, exact: true })
+    const footerLink = (name: string) => screen.getByRole('button', { name })
 
     // Proposal starts hidden, so the link first offers to show it
     await footerLink('Show all').click()
@@ -882,29 +885,23 @@ describe("opening a column's tags", () => {
   test('a tagged column opens its tags where the row is', async () => {
     const screen = await openPopover()
 
-    await screen.getByRole('button', { name: 'Scan type', exact: true }).click()
+    await screen.getByRole('button', { name: 'Scan type' }).click()
 
     await expect.element(screen.getByText('Tags')).toBeVisible()
-    await expect
-      .element(screen.getByText('scan', { exact: true }))
-      .toBeVisible()
+    await expect.element(screen.getByText('scan')).toBeVisible()
   })
 
   test("a member's tags open from a button named by its whole title", async () => {
     const screen = await openPopover()
 
-    await screen
-      .getByRole('button', { name: 'Sample/X [mm]', exact: true })
-      .click()
+    await screen.getByRole('button', { name: 'Sample/X [mm]' }).click()
 
-    await expect
-      .element(screen.getByText('position', { exact: true }))
-      .toBeVisible()
+    await expect.element(screen.getByText('position')).toBeVisible()
   })
 
   test('a column dragged with its tags open keeps them open', async () => {
     const screen = await openPopover()
-    await screen.getByRole('button', { name: 'Scan type', exact: true }).click()
+    await screen.getByRole('button', { name: 'Scan type' }).click()
 
     // Drag it up above the group
     await drag(screen, { label: 'Scan type', key: 'ArrowUp' })
@@ -923,7 +920,7 @@ describe("opening a column's tags", () => {
 
   test('a variable a push deletes mid-drag keeps its open tags until the drop', async () => {
     const screen = await openPopover()
-    await screen.getByRole('button', { name: 'Scan type', exact: true }).click()
+    await screen.getByRole('button', { name: 'Scan type' }).click()
 
     // Lift another column, then delete the open one the way a push does
     handle(screen, 'Trains').element().focus()
@@ -936,9 +933,7 @@ describe("opening a column's tags", () => {
       tags: { position: METADATA.tags.position },
     })
     await new Promise((resolve) => setTimeout(resolve, 100))
-    await expect
-      .element(screen.getByText('scan', { exact: true }))
-      .toBeVisible()
+    await expect.element(screen.getByText('scan')).toBeVisible()
 
     // Drop, and the deleted column leaves with the drag
     await userEvent.keyboard('{Space}')
@@ -950,8 +945,8 @@ describe("opening a column's tags", () => {
   test('an untagged column has nothing to open', async () => {
     const screen = await openPopover()
 
-    expect(
-      screen.getByRole('button', { name: 'Trains', exact: true }).elements()
-    ).toEqual([])
+    expect(screen.getByRole('button', { name: 'Trains' }).elements()).toEqual(
+      []
+    )
   })
 })

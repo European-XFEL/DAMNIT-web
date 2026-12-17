@@ -3,7 +3,9 @@ node_modules/
 
 # testing
 /coverage
+# Vitest 4 wrote failure screenshots here, and older checkouts still hold them
 .vitest-attachments/
+.vitest/
 __screenshots__/
 test-results/
 playwright-report/

@@ -3,6 +3,7 @@ import { type RouteObject, createBrowserRouter } from 'react-router'
 import {
   BASE_URL,
   Dashboard,
+  ErrorPage,
   HeroPage,
   LoggedOutPage,
   LoginRoute,
@@ -19,6 +20,7 @@ const routes: RouteObject[] = [
   {
     path: '/',
     Component: RootRoute,
+    ErrorBoundary: ErrorPage,
     children: [
       { index: true, Component: HeroPage },
       { path: 'login', Component: LoginRoute },
