@@ -83,7 +83,7 @@ async def wait_for_change(
     client,
     url,
     initial_value,
-    timeout: float = 5.0,  # noqa: ASYNC109
+    timeout: float = 5.0,  # ruff: ignore[async-function-with-timeout]  # returns False on timeout, not raises
 ):
     start = time.time()
     while time.time() - start < timeout:

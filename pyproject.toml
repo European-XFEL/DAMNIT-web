@@ -14,14 +14,16 @@ dependencies = []
 [dependency-groups]
 dev = [
     "pre-commit>=4.5",
-    "pytest~=8.2",
+    "pytest~=9.2",
     "regex>=2026.9.29",
-    "ruff>=0.7",
+    "ruff>=0.17",
 ]
 damnit-backend = ["damnit[backend]~=0.4.0"]
 
 [tool.uv]
 default-groups = ["dev"]
+# Plotly 7 drops scattermapbox, which the templates of stored figures name.
+constraint-dependencies = ["plotly<7"]
 
 [tool.uv.workspace]
 members = ["api", "libs/*", "workers/*"]

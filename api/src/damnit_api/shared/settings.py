@@ -1,4 +1,4 @@
-import subprocess  # noqa: S404  # runs only git describe, with fixed arguments
+import subprocess  # ruff: ignore[suspicious-subprocess-import]  # runs only git describe, with fixed arguments
 from pathlib import Path
 from typing import Annotated
 
@@ -22,7 +22,7 @@ def _git_describe():
     # frontend/packages/config/vite-version.ts runs the same command, so both show
     # one string per commit.
     return subprocess.check_output(
-        ["git", "describe", "--tags", "--match", "[0-9]*.[0-9]*.[0-9]*", "--always"],  # noqa: S607  # git from PATH, as a developer runs it
+        ["git", "describe", "--tags", "--match", "[0-9]*.[0-9]*.[0-9]*", "--always"],  # ruff: ignore[start-process-with-partial-path]  # git from PATH, as a developer runs it
         text=True,
         cwd=Path(__file__).parent,
     ).strip()

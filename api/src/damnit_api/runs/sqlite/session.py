@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -48,7 +48,7 @@ class DatabaseSessionManager(metaclass=Registry):
         self._sessionmaker = None
 
     @asynccontextmanager
-    async def connect(self) -> AsyncIterator[AsyncConnection]:
+    async def connect(self) -> AsyncGenerator[AsyncConnection]:
         if self._engine is None:
             msg = "DatabaseSessionManager is not initialized"
             raise Exception(msg)
@@ -61,7 +61,7 @@ class DatabaseSessionManager(metaclass=Registry):
                 raise
 
     @asynccontextmanager
-    async def session(self) -> AsyncIterator[AsyncSession]:
+    async def session(self) -> AsyncGenerator[AsyncSession]:
         if self._sessionmaker is None:
             msg = "DatabaseSessionManager is not initialized"
             raise Exception(msg)

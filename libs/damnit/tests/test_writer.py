@@ -2,7 +2,7 @@
 
 import math
 import sqlite3
-import subprocess  # noqa: S404  # runs only a crashing writer, with fixed arguments
+import subprocess  # ruff: ignore[suspicious-subprocess-import]  # runs only a crashing writer, with fixed arguments
 import sys
 import time
 from contextlib import closing
@@ -300,7 +300,7 @@ def test_a_database_a_writer_crashed_in_mid_commit_stays_editable(database):
         "conn.execute('UPDATE run_info SET start_time=1')\n"
         "os._exit(0)\n"
     )
-    subprocess.run([sys.executable, "-c", crash, database], check=True)  # noqa: S603  # this test's own script
+    subprocess.run([sys.executable, "-c", crash, database], check=True)  # ruff: ignore[subprocess-without-shell-equals-true]  # this test's own script
     assert database.with_name("runs.sqlite-journal").exists()
 
     assert is_editable(database) is True

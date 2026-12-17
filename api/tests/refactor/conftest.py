@@ -4,7 +4,7 @@ Where possible, the parity tests use the same mocked schema as `tests/graphql`, 
 the fixtures are reused from that package's conftest rather than duplicated.
 """
 
-from ..graphql.conftest import (  # noqa: F401
+from ..graphql.conftest import (  # ruff: ignore[unused-import]
     graphql_schema,
     graphql_schema_no_auth,
     mocked_database_mtime,

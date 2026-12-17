@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 
 class ModifiedTime(BaseModel):
-    lastModified: float  # noqa: N815
+    lastModified: float  # ruff: ignore[mixed-case-variable-in-class-scope]  # the frontend reads camelCase
 
     @classmethod
     @async_lru.alru_cache(ttl=5)
@@ -16,8 +16,8 @@ class ModifiedTime(BaseModel):
 
 
 class ContextFile(BaseModel):
-    lastModified: float  # noqa: N815
-    fileContent: str  # noqa: N815
+    lastModified: float  # ruff: ignore[mixed-case-variable-in-class-scope]  # the frontend reads camelCase
+    fileContent: str  # ruff: ignore[mixed-case-variable-in-class-scope]  # the frontend reads camelCase
 
     @classmethod
     @async_lru.alru_cache(ttl=5)

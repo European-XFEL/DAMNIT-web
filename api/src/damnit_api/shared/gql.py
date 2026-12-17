@@ -110,7 +110,7 @@ class Context(BaseContext):
             return self._user
 
 
-async def get_context(  # noqa: RUF029
+async def get_context(  # ruff: ignore[unused-async]  # async first
     connection: HTTPConnection,
     oauth_user: OAuthUserInfo,
     mymdc: MyMdCClient,
