@@ -48,11 +48,7 @@ const lostItemButton = (screen: Screen) =>
   screen.getByRole('button', { name: 'Lost Try now' })
 
 const tryNowButton = (screen: Screen) =>
-  screen.getByRole('button', { name: 'Try now', exact: true })
-
-// Well past the delay, since a busy runner fires timers late.
-const waitPastCloseDelay = () =>
-  new Promise((resolve) => setTimeout(resolve, BUBBLE_DELAY * 3))
+  screen.getByRole('button', { name: 'Try now' })
 
 describe('pressing the item', () => {
   test('a click on an item with an action runs it', async () => {
@@ -97,7 +93,6 @@ describe('pressing the item', () => {
     )
     const reloadButton = screen.getByRole('button', {
       name: 'Reload',
-      exact: true,
     })
 
     // Click the item, then press Enter and Space on it
@@ -123,18 +118,24 @@ describe('opening the bubble', () => {
   })
 
   test('an item with words only opens its bubble a moment after hover', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const screen = await renderWithPointerOff(liveItem)
+    const item = screen.getByRole('img', { name: 'Live' })
     const bubble = screen.getByRole('tooltip')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
 
-    await userEvent.hover(screen.getByRole('img', { name: 'Live' }))
+    // A hover moves a fake clock past the delay's start, so the pointer's
+    // arrival is dispatched; the hover test above covers the real pointer.
+    item.element().dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
 
-    // Just before the delay
+    // Just before the delay. The bubble itself mounts on a later timer, so
+    // the item's link to its words shows when it opens.
     await vi.advanceTimersByTimeAsync(BUBBLE_DELAY - 1)
-    expect(bubble.query()).toBeNull()
+    expect(item.element()).not.toHaveAttribute('aria-describedby')
 
-    // At the delay
+    // At the delay. Read once: a retry moves the fake clock on, so it would
+    // pass with the delay far too long.
     await vi.advanceTimersByTimeAsync(1)
+    expect(item.element()).toHaveAttribute('aria-describedby')
     await expect.element(bubble).toHaveTextContent('Live updates.')
   })
 
@@ -167,9 +168,10 @@ describe('opening the bubble', () => {
     await expect.element(button).not.toBeInTheDocument()
 
     // Focus leaves and comes back, as it does with the window
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     ;(item.element() as HTMLElement).blur()
     ;(item.element() as HTMLElement).focus()
-    await waitPastCloseDelay()
+    await vi.advanceTimersByTimeAsync(BUBBLE_DELAY)
     await expect.element(button).not.toBeInTheDocument()
   })
 })
@@ -183,9 +185,11 @@ describe('leaving the item', () => {
     await userEvent.hover(lostItemButton(screen))
     await expect.element(button).toBeVisible()
 
-    // Move onto the bubble and stay past the close delay
+    // Move onto the bubble and stay past the close delay. The clock is fake
+    // first, since the move starts the delay; moving the clock on is harmless.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     await userEvent.hover(button)
-    await waitPastCloseDelay()
+    await vi.advanceTimersByTimeAsync(BUBBLE_DELAY)
     await expect.element(button).toBeVisible()
   })
 
@@ -209,9 +213,10 @@ describe('leaving the item', () => {
     await expect.element(button).toBeVisible()
 
     // The pointer passes over the item and on
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     await userEvent.hover(item)
     await userEvent.unhover(item)
-    await waitPastCloseDelay()
+    await vi.advanceTimersByTimeAsync(BUBBLE_DELAY)
 
     await expect.element(button).toBeVisible()
   })
@@ -222,8 +227,9 @@ describe('leaving the item', () => {
     await userEvent.hover(lostItemButton(screen))
     await userEvent.click(button)
 
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     await userEvent.unhover(button)
-    await waitPastCloseDelay()
+    await vi.advanceTimersByTimeAsync(BUBBLE_DELAY)
 
     await expect.element(button).toBeVisible()
   })
@@ -380,9 +386,13 @@ describe('retrying', () => {
   })
 
   test('a busy item says it is unavailable a second in, until the work ends', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    const screen = await renderLostItem({ busy: true })
+    const screen = await renderLostItem()
     const item = lostItemButton(screen)
+
+    // The work starts on a fake clock once the pointer is off: an action on
+    // an element moves a fake clock while it runs.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await screen.rerender(lostItem({ busy: true }))
 
     // Just before the delay
     await vi.advanceTimersByTimeAsync(LOADER_DELAY - 1)
@@ -414,7 +424,6 @@ describe('retrying', () => {
     await userEvent.hover(lostItemButton(screen))
     const reloadButton = screen.getByRole('button', {
       name: 'Reload',
-      exact: true,
     })
 
     // Double-click Try now

@@ -61,7 +61,7 @@ async function openPopover() {
     wrapper: withProviders({ store, client }),
   })
 
-  await screen.getByRole('button', { name: 'Tags' }).click()
+  await screen.getByRole('button', { name: /^Tags/ }).click()
   // The popover moves focus onto its search box a tick after it opens.
   await expect.element(screen.getByPlaceholder('Search tags')).toHaveFocus()
 
@@ -119,16 +119,14 @@ test('Clear all drops the tags the search is hiding too', async () => {
   // With the search cleared, the tag it was hiding is unchecked too
   await screen.getByRole('button', { name: 'Clear search' }).click()
   await expect
-    .element(
-      screen.getByRole('checkbox', { name: 'Beam properties', exact: true })
-    )
+    .element(screen.getByRole('checkbox', { name: 'Beam properties' }))
     .not.toBeChecked()
 })
 
 test('a tag opens the variables it would show', async () => {
   const screen = await openPopover()
 
-  await screen.getByRole('button', { name: 'Run details', exact: true }).click()
+  await screen.getByRole('button', { name: 'Run details' }).click()
 
   await expect.element(screen.getByText('Variables')).toBeVisible()
   await expect.element(screen.getByText('Scan type')).toBeVisible()
@@ -139,14 +137,12 @@ test('a tag with no column the user can hide has nothing to open', async () => {
   const screen = await openPopover()
 
   await expect.element(screen.getByText('Timing')).toBeVisible()
-  expect(
-    screen.getByRole('button', { name: 'Timing', exact: true }).elements()
-  ).toEqual([])
+  expect(screen.getByRole('button', { name: 'Timing' }).elements()).toEqual([])
 })
 
 test("the keyboard reaches a tag's variables from the search box", async () => {
   const screen = await openPopover()
-  const tag = screen.getByRole('button', { name: '(Untagged)', exact: true })
+  const tag = screen.getByRole('button', { name: '(Untagged)' })
 
   // Tab out of the search box onto the first tag
   await userEvent.tab()

@@ -15,6 +15,7 @@ ENV \
 COPY pyproject.toml uv.lock ./
 COPY api/pyproject.toml api/
 COPY libs/core/pyproject.toml libs/core/
+COPY libs/damnit/pyproject.toml libs/damnit/
 COPY libs/databases/pyproject.toml libs/databases/
 COPY libs/mymdc/pyproject.toml libs/mymdc/
 COPY workers/proposal-sync/pyproject.toml workers/proposal-sync/

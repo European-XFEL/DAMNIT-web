@@ -102,7 +102,7 @@ test('a preview plots the variable over the runs typed', async () => {
   const { form, onSubmit } = await renderForm()
 
   await form.getByText('Preview').click()
-  await choose(form, { label: 'Variable', option: 'Pulses' })
+  await choose(form, { label: 'Variable', option: 'XGM/Pulses' })
   await form.getByRole('textbox', { name: 'Runs' }).fill('7,9')
   await form.getByRole('button', { name: 'Plot' }).click()
 
