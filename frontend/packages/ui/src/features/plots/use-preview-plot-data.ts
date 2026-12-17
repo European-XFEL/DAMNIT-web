@@ -182,7 +182,8 @@ export function usePreviewPlotData({
       proposal,
       page: 1,
       per_page: ALL_RUNS_PAGE_SIZE,
-      names: [VARIABLES.run, variable],
+      // `comment` keeps a cached run from showing an empty, editable comment.
+      names: [VARIABLES.run, VARIABLES.comment, variable],
     },
     fetchPolicy: 'cache-and-network',
     // A refetch overwrites by default, cutting every cached run down to this

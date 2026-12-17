@@ -60,8 +60,9 @@ export function useSummaryPlotData({
         proposal,
         page: 1,
         per_page: ALL_RUNS_PAGE_SIZE,
-        // `run` keys each row; the rest are what the plot charts.
-        names: [VARIABLES.run, ...variables],
+        // `run` keys each row, and `comment` keeps a cached run from showing
+        // an empty, editable comment; the rest are what the plot charts.
+        names: [VARIABLES.run, VARIABLES.comment, ...variables],
       },
       fetchPolicy: 'cache-and-network',
       // A refetch overwrites by default, cutting every cached run down to the
