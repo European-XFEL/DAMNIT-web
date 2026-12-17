@@ -29,6 +29,11 @@ class DamnitWebError(Exception):
         self.details = details
         self.request_id = structlog.contextvars.get_contextvars().get("request_id")
 
+    @property
+    def extensions(self) -> dict:
+        """GraphQL copies these into the error a resolver raised, for the client."""
+        return {"code": self.code}
+
 
 class InvalidInputError(DamnitWebError):
     """Error for malformed or invalid caller input."""
