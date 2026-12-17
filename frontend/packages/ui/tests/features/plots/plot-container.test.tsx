@@ -148,7 +148,7 @@ test('a preview whose runs all come back empty says so instead of loading', asyn
 
   await expect
     .element(screen.getByRole('alert', { name: 'Unable to display the plot' }))
-    .toHaveTextContent('None of its runs has data that can be plotted.')
+    .toMatchTextContent('None of its runs has data that can be plotted.')
 })
 
 test('a preview whose every run raised says it failed to load', async () => {
@@ -244,7 +244,7 @@ test('a preview over 60 runs with no data in its first 50 names the cap', async 
 
   await expect
     .element(screen.getByRole('alert', { name: 'Unable to display the plot' }))
-    .toHaveTextContent(
+    .toMatchTextContent(
       'None of the first 50 runs has data that can be plotted.'
     )
 })
