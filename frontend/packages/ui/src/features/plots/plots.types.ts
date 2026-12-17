@@ -14,7 +14,7 @@ type AxisValues = (number | string)[]
 export type PlotTrace = {
   x?: TraceChannel<AxisValues>
   y?: TraceChannel<AxisValues>
-  z?: TraceChannel<number[][]>
+  z?: TraceChannel<ArrayLike<number>[]>
   data?: TraceChannel<unknown>
 }
 

@@ -38,9 +38,9 @@ repos:
       rev: v0.15.8
       hooks:
           - id: ruff-check
-            files: ^(api|libs|scripts)/
+            files: ^(api|libs|scripts|workers)/
           - id: ruff-format
-            files: ^(api|libs|scripts)/
+            files: ^(api|libs|scripts|workers)/
 
     # Local hooks cd into subdirectories and strip the prefix from
     # file arguments so tools see project-relative paths.

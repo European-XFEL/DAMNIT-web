@@ -6,6 +6,7 @@ on:
     paths:
       - "api/**"
       - "libs/**"
+      - "workers/**"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/test-api.yml"
@@ -13,6 +14,7 @@ on:
     paths:
       - "api/**"
       - "libs/**"
+      - "workers/**"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/test-api.yml"
@@ -48,25 +50,26 @@ jobs:
         run: uv sync --locked --group test --group lint
 
       - name: Ruff check
-        run: uv run --no-sync ruff check . ../libs
+        run: uv run --no-sync ruff check . ../libs ../workers
 
       - name: Ruff format check
-        run: uv run --no-sync ruff format --check . ../libs
+        run: uv run --no-sync ruff format --check . ../libs ../workers
 
-      # Each library alone, so an import of the API or a missing dependency fails
-      - name: Libraries in isolation
+      # Each library and worker alone, so an import of the API or a missing dependency
+      # fails
+      - name: Libraries and workers in isolation
         working-directory: .
         run: |
-          for lib in libs/*/; do
-            name=$(basename "$lib")
+          for package in libs/*/ workers/*/; do
+            name=$(basename "$package")
             uv run --isolated --package "damnit-web-$name" python -c "
           import importlib, pkgutil, sys
           package = importlib.import_module(sys.argv[1])
           for module in pkgutil.walk_packages(package.__path__, package.__name__ + '.'):
               importlib.import_module(module.name)
-          " "damnit_web.$name"
-            if [ -d "$lib/tests" ]; then
-              uv run --isolated --package "damnit-web-$name" --group test pytest "$lib"
+          " "damnit_web.${name//-/_}"
+            if [ -d "$package/tests" ]; then
+              uv run --isolated --package "damnit-web-$name" --group test pytest "$package"
             fi
           done
 

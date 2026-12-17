@@ -32,6 +32,7 @@ function requested(fields: PreviewFields, runs: number[]): RunsState {
   return requestRuns(EMPTY_RUNS, {
     wanted: { meta: [], data: [], [fields]: runs },
     seen: new Map(),
+    newest: new Map(),
   })
 }
 
@@ -61,6 +62,7 @@ test('metadata goes in one request, and data in requests of 50 runs', () => {
   const { requests } = requestRuns(EMPTY_RUNS, {
     wanted: { meta: runs, data: runs },
     seen: new Map(),
+    newest: new Map(),
   })
 
   expect(
@@ -77,6 +79,19 @@ test('metadata goes in one request, and data in requests of 50 runs', () => {
   ])
 })
 
+test('runs an open request holds are not asked again, as when an effect runs twice', () => {
+  const { requests } = requestRuns(requested('meta', [1, 2]), {
+    wanted: { meta: [1, 2, 3], data: [2] },
+    seen: new Map(),
+    newest: new Map(),
+  })
+
+  expect(requests.map(({ fields, runs }) => ({ fields, runs }))).toEqual([
+    { fields: 'meta', runs: [1, 2] },
+    { fields: 'meta', runs: [3] },
+  ])
+})
+
 test('a request takes a key no earlier request had, even once that one settled', () => {
   const settled = settleRequest(requested('meta', [1]), {
     key: 0,
@@ -86,6 +101,7 @@ test('a request takes a key no earlier request had, even once that one settled',
   const { requests } = requestRuns(settled, {
     wanted: { meta: [], data: [1] },
     seen: new Map(),
+    newest: new Map(),
   })
 
   expect(requests.map(({ key }) => key)).toEqual([1])
@@ -132,17 +148,6 @@ test('a missing run that loads is missing no more', () => {
   })
 
   expect(missing).toEqual(new Set([2]))
-})
-
-test('a request that answers every run sets the retry clock back to its shortest wait', () => {
-  const state: RunsState = { ...requested('data', [1, 2]), retries: 4 }
-
-  const { retries } = settleRequest(state, {
-    key: 0,
-    settled: { loaded: [1], failed: [], missing: [2] },
-  })
-
-  expect(retries).toBe(0)
 })
 
 test('an answer to a request that is gone changes nothing', () => {

@@ -20,7 +20,7 @@ function renderWindow(url: string) {
       main={
         <>
           <PlotToolbar />
-          The plot
+          <div>The plot</div>
         </>
       }
       identity={<ProposalIdentity instrument="MID" label="p6996" />}

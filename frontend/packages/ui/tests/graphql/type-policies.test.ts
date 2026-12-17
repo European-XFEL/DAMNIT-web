@@ -14,6 +14,7 @@ import {
   CACHED_PREVIEWS_QUERY,
   PREVIEW_DATA,
   PREVIEW_META,
+  writeNewestCellTimes,
   writePreviewCells,
   type PreviewCell,
 } from '#src/features/plots/preview-plot.graphql'
@@ -364,4 +365,21 @@ test("a plot's cached cells read back by id, leaving out a run with none cached"
 
   expect(read?.cachedCells.map(({ id }) => id)).toEqual([xgmOf(1)])
   expect(read?.cachedCells[0].preview).toMatchObject({ data: XGM_DATA })
+})
+
+test('a newest time for a cell evicted since its render leaves it evicted', () => {
+  writePreview(PREVIEW_DATA.fragment, {
+    ...xgmMeta,
+    coords: null,
+    attrs: {},
+    data: XGM_DATA,
+    computed_at: 5,
+  })
+  cache.evict({ id: cache.identify({ __typename: 'Cell', id: XGM_CELL }) })
+
+  writeNewestCellTimes(cache, new Map([[XGM_CELL, 5]]))
+
+  expect(cache.extract()).not.toHaveProperty(
+    cache.identify({ __typename: 'Cell', id: XGM_CELL })!
+  )
 })

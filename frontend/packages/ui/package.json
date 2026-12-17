@@ -91,7 +91,6 @@
     "@types/node": "catalog:types",
     "@types/react": "catalog:types",
     "@types/react-dom": "catalog:types",
-    "@types/react-plotly.js": "catalog:types",
     "@vitejs/plugin-react": "catalog:tooling",
     "@vitest/browser": "catalog:testing",
     "@vitest/browser-playwright": "catalog:testing",
