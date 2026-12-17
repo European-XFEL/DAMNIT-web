@@ -58,6 +58,8 @@ The `JSON` scalar type represents JSON values as specified by [ECMA-404](https:/
 scalar JSON @specifiedBy(url: "https://ecma-international.org/wp-content/uploads/ECMA-404_2nd_edition_december_2017.pdf")
 
 type Mutation {
+  save_comment(database: DatabaseInput!, run: RunIdInput!, text: String!, previous: String = null): SaveResult!
+  save_variable(database: DatabaseInput!, run: RunIdInput!, name: String!, text: String = null, previous: Any = null): SaveResult!
   change_default_view(database: DatabaseInput!, kind: ViewKind!, patch: JSON!, tab_id: String!, idempotency_key: String!): View!
 }
 
@@ -129,6 +131,11 @@ type RunUpdates {
   runs: [DamnitRun!]!
   metadata: TableMeta
   timestamp: Timestamp!
+}
+
+type SaveResult {
+  saved: Boolean!
+  current: Any
 }
 
 type Subscription {
