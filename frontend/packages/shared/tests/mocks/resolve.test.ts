@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 
 import {
   MockDataNotFound,
+  createTableViews,
   resolveOperation,
   type MockDataSource,
   type RunData,
@@ -26,6 +27,7 @@ const source: MockDataSource = {
     throw new MockDataNotFound()
   },
   proposalMetadata: async () => [],
+  tableViews: createTableViews(),
 }
 
 async function resolveRuns(
@@ -67,4 +69,28 @@ test('ids narrow the runs before paging', async () => {
   const runs = await resolveRuns('SelectedRunQuery', { ids })
 
   expect(runs).toEqual([12, 13])
+})
+
+test('a view change merges into what the next read of the view returns', async () => {
+  const views = { ...source, tableViews: createTableViews() }
+  const change = (patch: unknown) =>
+    resolveOperation('ChangeTableViewMutation', {
+      variables: { proposal: PROPOSAL, patch },
+      source: views,
+    })
+
+  await change({ columnSizing: { run: 80, energy: 120 } })
+  await change({ columnSizing: { run: null }, columnOrder: ['energy'] })
+  const { body } = await resolveOperation('TableViewQuery', {
+    variables: { proposal: PROPOSAL },
+    source: views,
+  })
+
+  expect(body.data).toEqual({
+    default_view: {
+      __typename: 'View',
+      layout: { columnSizing: { energy: 120 }, columnOrder: ['energy'] },
+      last_change_id: 2,
+    },
+  })
 })

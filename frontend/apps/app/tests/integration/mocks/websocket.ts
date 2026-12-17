@@ -167,6 +167,12 @@ export async function mockWebSocket(
           ws.send(JSON.stringify({ type: 'connection_ack' }))
           break
         case 'subscribe':
+          // The only subscription this mock models. Changes to All runs come
+          // from another tab, which no test opens here.
+          if (msg.payload?.operationName !== 'RunUpdates') {
+            break
+          }
+
           subscriptions += 1
           if (refused) {
             refuseSubscription(ws, msg.id)

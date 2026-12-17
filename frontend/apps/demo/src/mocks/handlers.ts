@@ -3,6 +3,7 @@ import { http, HttpResponse, graphql } from 'msw'
 import {
   MockDataNotFound,
   SEED_TIMESTAMP_MS,
+  createTableViews,
   resolveOperation,
   type MockDataSource,
   type Runs,
@@ -61,6 +62,8 @@ const source: MockDataSource = {
   proposalMetadata: async () => {
     throw new MockDataNotFound()
   },
+  // Changes work in the tab, and a reload starts from the built-in layout.
+  tableViews: createTableViews(),
 }
 
 const gqlHandlers = [

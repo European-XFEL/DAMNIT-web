@@ -10,6 +10,7 @@ import {
   unmockedOperationError,
   type ExamplePreview,
 } from './shape'
+import type { TableViews } from './table-views'
 import type { RunData, RunId, Runs } from './types'
 
 // Thrown by a data source when the requested example data does not exist, so
@@ -27,6 +28,7 @@ export type MockDataSource = {
     variable: string
   }): Promise<unknown>
   proposalMetadata(options: { proposalNumbers?: number[] }): Promise<unknown>
+  tableViews: TableViews
 }
 
 export type Resolution = {
@@ -125,6 +127,23 @@ export async function resolveOperation(
           ),
         })
       }
+      case 'TableViewQuery':
+        return resolved({
+          default_view: {
+            __typename: 'View',
+            ...source.tableViews.read(proposal),
+          },
+        })
+      case 'ChangeTableViewMutation':
+        return resolved({
+          change_default_view: {
+            __typename: 'View',
+            last_change_id: source.tableViews.change(
+              proposal,
+              variables.patch as Parameters<TableViews['change']>[1]
+            ),
+          },
+        })
       case 'ProposalMetadata': {
         const metadata = await source.proposalMetadata({
           proposalNumbers: variables.proposalNumbers as number[] | undefined,
