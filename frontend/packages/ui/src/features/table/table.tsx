@@ -131,10 +131,16 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
     }
 
     const subtitle = column.title
-    const runNumbers = selectedRuns.map((selected) => String(selected.run))
+    // A guest proposal's run is named with its proposal, as the plot's runs
+    // field reads it: `900485:1`.
+    const runs = selectedRuns.map((selected) =>
+      selected.proposal === proposal
+        ? String(selected.run)
+        : `${selected.proposal}:${selected.run}`
+    )
 
     showPlotMenu(position, {
-      plot: { source: 'preview', variables: [variable], runs: runNumbers },
+      plot: { source: 'preview', variables: [variable], runs },
       subtitle,
     })
   }
