@@ -120,6 +120,11 @@ export function retryDelay(retries: number): number {
   return Math.min(FIRST_RETRY_DELAY * 2 ** retries, LONGEST_RETRY_DELAY)
 }
 
+// Up to 1 s of spread, so the open tabs do not all try again at once.
+export function spreadRetryDelay(retries: number): number {
+  return retryDelay(retries) + Math.random() * 1000
+}
+
 type DescribeRetryOptions = { tryShown: boolean }
 
 // When a status item on this clock tries next. A no-break space, so a wrap
@@ -136,8 +141,7 @@ export function waitBeforeRetry(retries: number): Promise<void> {
   recordLiveUpdatesEvent({ type: 'waiting' })
 
   return new Promise((resolve) => {
-    // Up to 1 s of spread, so the open tabs do not all reconnect at once.
-    setTimeout(resolve, retryDelay(retries) + Math.random() * 1000)
+    setTimeout(resolve, spreadRetryDelay(retries))
     endPendingWait = resolve
   })
 }
