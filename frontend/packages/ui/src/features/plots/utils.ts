@@ -17,19 +17,38 @@ export function plotName(
     : titleOf(variables[0])
 }
 
-// A single run reads as a range of one.
-const RUN_OR_RANGE = /^(\d+)(?:\s*-\s*(\d+))?$/
+// A single run reads as a range of one, and a guest proposal's run or range
+// takes its proposal before a colon.
+const RUN_OR_RANGE = /^(?:(\d+)\s*:\s*)?(\d+)(?:\s*-\s*(\d+))?$/
 
 // Wider than any proposal's runs, so a range or a selection past it is a typo
 // like one zero too many, which would otherwise hang the tab building the list.
 const MAX_RUNS = 10_000
 
+// A plot's run is a token: `5` for the open proposal's run 5, and `900485:5`
+// for a guest proposal's.
+function readRunToken(token: string) {
+  const [proposal, run] = token.includes(':')
+    ? token.split(':')
+    : [undefined, token]
+
+  return { proposal, run: Number(run) }
+}
+
+// The open proposal's runs first, then each guest proposal's by number.
+function sortRunTokens(tokens: Iterable<string>) {
+  return sortBy(uniq([...tokens]), [
+    (token) => Number(readRunToken(token).proposal ?? -1),
+    (token) => readRunToken(token).run,
+  ])
+}
+
 // Reads the dialog's run selection: a comma-separated list of runs and ranges,
-// as the field's hint spells out ("3, 7, 10-20").
+// as the field's hint spells out ("3, 7, 10-20, 900485:5").
 export function parseRunSelection(
   input: string
 ): { runs: string[] } | { error: string } {
-  const runs = new Set<number>()
+  const runs = new Set<string>()
 
   for (const rawEntry of input.split(',')) {
     const entry = rawEntry.trim()
@@ -42,8 +61,9 @@ export function parseRunSelection(
       return { error: `"${entry}" is not a run or a range` }
     }
 
-    const first = Number(match[1])
-    const last = Number(match[2] ?? match[1])
+    const [, proposal, firstText, lastText = firstText] = match
+    const first = Number(firstText)
+    const last = Number(lastText)
     const bottom = Math.min(first, last)
     const top = Math.max(first, last)
     // Past the largest safe integer, `run++` stops counting and never ends.
@@ -55,7 +75,7 @@ export function parseRunSelection(
     }
 
     for (let run = bottom; run <= top; run++) {
-      runs.add(run)
+      runs.add(proposal === undefined ? String(run) : `${proposal}:${run}`)
     }
     if (runs.size > MAX_RUNS) {
       return { error: `The selection holds more than ${MAX_RUNS} runs` }
@@ -66,29 +86,34 @@ export function parseRunSelection(
     return { error: 'Enter at least one run' }
   }
 
-  return {
-    runs: sortBy([...runs]).map(String),
-  }
+  return { runs: sortRunTokens(runs) }
 }
 
-// Writes runs in the form `parseRunSelection` reads, with each row of
-// consecutive runs as one range: 1-20,25.
-export function formatRunSelection(runs: string[]) {
-  const ranges: { first: number; last: number }[] = []
+type RunRange = { proposal?: string; first: number; last: number }
 
-  for (const run of sortBy(uniq(runs.map(Number)))) {
+// Writes runs in the form `parseRunSelection` reads, with each row of
+// consecutive runs of one proposal as one range: 1-20,25,900485:1-3.
+export function formatRunSelection(runs: string[]) {
+  const ranges: RunRange[] = []
+
+  for (const { proposal, run } of sortRunTokens(runs).map(readRunToken)) {
     const range = ranges.at(-1)
-    if (range !== undefined && run === range.last + 1) {
+    if (
+      range !== undefined &&
+      range.proposal === proposal &&
+      run === range.last + 1
+    ) {
       range.last = run
     } else {
-      ranges.push({ first: run, last: run })
+      ranges.push({ proposal, first: run, last: run })
     }
   }
 
   return ranges
-    .map(({ first, last }) =>
-      first === last ? `${first}` : `${first}-${last}`
-    )
+    .map(({ proposal, first, last }) => {
+      const span = first === last ? `${first}` : `${first}-${last}`
+      return proposal === undefined ? span : `${proposal}:${span}`
+    })
     .join(',')
 }
 
