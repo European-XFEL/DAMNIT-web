@@ -26,7 +26,7 @@ Still present on upstream `main`, and reported there as
 the same cause from the other end: the press lands on whatever sits under the
 scrollbar. Drop the patch once that is fixed.
 
-The patch only recognises scrollbars that take layout space. Overlay scrollbars
+The patch only recognizes scrollbars that take layout space. Overlay scrollbars
 sit over the client box, so a press on one looks exactly like a press on a cell
 and still gets through. Covered by
 `apps/app/tests/integration/table/scrollbar-drag.spec.ts`.
@@ -80,6 +80,35 @@ columns keep their position. Covered by
 `bgCell`.
 
 Still present on upstream `main`, and not yet reported there.
+
+### Enter right after a keystroke drops the edit
+
+The overlay editor's `onKeyDown` in `internal/data-grid-overlay-editor`
+schedules a zero-delay timeout for every key. Only Escape, Enter and Tab set the
+shared `customMotion` ref, and the timeout finishes the edit whenever that ref
+is set, saving only when its own key was Enter or Tab. So when Enter arrives
+before the last letter's timeout has run, as on a busy page, the letter's
+timeout runs first, reads Enter's motion and finishes with nothing to save: the
+editor closes, the selection moves down, and the typed text is gone. The patch
+schedules the timeout only once a key has set the motion.
+
+Still present on upstream `main` (checked 2026-11-30), and not yet reported
+there. Covered by `apps/app/tests/integration/table/edit-comment.spec.ts`,
+which types and presses Enter at Playwright's speed.
+
+### Backspace on a text cell opens its editor without the last character
+
+`onKeyDown` in `data-editor/data-editor` opens a cell's editor only on a
+printable key, with that key as the editor's whole text, and the grid's ref
+has no call that opens the editor with other text. A selected Comment cell
+draws as a focused input, so Backspace must act as it does in one. The patch
+opens a read-write text cell's editor on Backspace, through the same
+`reselect`, with the cell's text minus its last character. The table binds
+Glide's `delete` to Delete alone, so Backspace reaches this branch on macOS
+too.
+
+A feature, not a bug: upstream `main` has no such path (checked 2026-12-18).
+Covered by `apps/app/tests/integration/table/edit-comment.spec.ts`.
 
 ## `@mantine/core`
 
