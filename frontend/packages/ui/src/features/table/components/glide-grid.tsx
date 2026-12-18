@@ -41,6 +41,7 @@ import {
   makeCellRenderers,
   numberCell,
   textCell,
+  textWidth,
 } from '#src/features/table/utils/cells'
 import { pointerInContent } from '#src/utils/sparkline'
 import { getColumnTitle, getGroupTitle } from '#src/data/table/column-title'
@@ -309,6 +310,7 @@ function GlideGrid(
         left: padding,
         width: width - 2 * padding,
       }),
+      contentWidth: textWidth(width, { padding }),
     }
   }
 

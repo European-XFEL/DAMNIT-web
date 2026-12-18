@@ -1,12 +1,19 @@
 import { DTYPES } from '#src/constants'
 import type { Cell } from '#src/data/table/table-data.types'
 import type { CellTooltip } from '#src/features/table/components/tooltips/table-tooltip'
-import { toSparkline } from '#src/features/table/utils/cells'
+import { drawsAsText, toSparkline } from '#src/features/table/utils/cells'
+import { fitText } from '#src/features/table/utils/fit-text'
 import { hoveredIndexAt, type HoveredIndexAtParams } from '#src/utils/sparkline'
+
+// `contentWidth` is the width the grid draws a text in, as `textWidth` gives.
+type CellTooltipParams = HoveredIndexAtParams & {
+  // The width the grid draws a text at, in px.
+  measureText: (text: string) => number
+}
 
 export const cellTooltip = (
   cell: Cell,
-  pointer: HoveredIndexAtParams
+  { measureText, ...pointer }: CellTooltipParams
 ): CellTooltip | undefined => {
   const { value, dtype } = cell.summary
 
@@ -15,6 +22,14 @@ export const cellTooltip = (
   }
   if (dtype === DTYPES.image && typeof value === 'string' && value) {
     return { kind: 'image', src: value }
+  }
+  if (drawsAsText(dtype) && value != null && value !== '') {
+    const text = String(value)
+    const drawn = fitText(text, {
+      width: pointer.contentWidth,
+      measure: measureText,
+    })
+    return drawn === text ? undefined : { kind: 'text', text }
   }
   if (dtype !== DTYPES.array1d) {
     return undefined
@@ -28,4 +43,15 @@ export const cellTooltip = (
   // The same point the cell's ring is drawn on.
   const index = hoveredIndexAt(sparkline, pointer)
   return { kind: 'sparkline', x: sparkline.x[index], y: sparkline.y[index] }
+}
+
+export function textMeasurer(font: string) {
+  const context = document.createElement('canvas').getContext('2d')
+  if (!context) {
+    throw new Error('the browser gave no 2d canvas context')
+  }
+
+  context.font = font
+
+  return (text: string) => context.measureText(text).width
 }

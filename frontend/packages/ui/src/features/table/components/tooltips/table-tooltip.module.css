@@ -7,3 +7,9 @@
     pointer-events: visiblePainted;
   }
 }
+
+/* A text keeps its line breaks. */
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

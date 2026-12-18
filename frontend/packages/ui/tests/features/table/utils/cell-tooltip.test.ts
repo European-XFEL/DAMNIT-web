@@ -5,7 +5,9 @@ import { serverCell } from '#tests/support/cells'
 
 const RUN = { database: '900485', proposal: '900485', run: 12 }
 const IMAGE = 'data:image/png;base64,iVBORw0KGgo='
-const MIDDLE = { normalizedX: 0.5, contentWidth: 100 }
+// Every character 7 px wide, so 14 of them fill a 100 px cell.
+const measureText = (text: string) => text.length * 7
+const MIDDLE = { normalizedX: 0.5, contentWidth: 100, measureText }
 
 describe('cellTooltip', () => {
   test('shows an error before the value', () => {
@@ -51,7 +53,7 @@ describe('cellTooltip', () => {
     const g2 = { x: [0.1, 0.2, 0.4, 0.8], y: [1.3, 1.21, 1.08, 1.02] }
     const cell = serverCell({ ...RUN, name: 'g2', value: g2, dtype: 'array1d' })
 
-    const pointer = { normalizedX: 0.37, contentWidth: 100 }
+    const pointer = { normalizedX: 0.37, contentWidth: 100, measureText }
 
     expect(cellTooltip(cell, pointer)).toEqual({
       kind: 'sparkline',

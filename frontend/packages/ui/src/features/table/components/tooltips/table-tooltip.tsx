@@ -5,6 +5,7 @@ import {
   useComputedColorScheme,
   useMantineTheme,
   rem,
+  Text,
 } from '@mantine/core'
 import type { ComponentType } from 'react'
 import {
@@ -29,6 +30,7 @@ export type CellTooltip =
   | { kind: 'error'; error: CellError }
   | { kind: 'image'; src: string }
   | { kind: 'sparkline'; x: number; y: number }
+  | { kind: 'text'; text: string }
 
 type TableTooltipProps = {
   target: CellTooltip
@@ -40,6 +42,8 @@ type TableTooltipProps = {
 }
 
 const IMAGE_MAX_SIZE = 300
+// The Undo notice stops at the same width and lines.
+const TEXT_MAX_WIDTH = 400
 const SURFACE_RADIUS = 4
 const IMAGE_MARGIN = 4
 
@@ -65,6 +69,14 @@ function renderBody(target: CellTooltip) {
           radius={SURFACE_RADIUS - IMAGE_MARGIN}
           style={{ pointerEvents: 'none' }}
         />
+      )
+    case 'text':
+      return (
+        <Box maw={TEXT_MAX_WIDTH} px={10} py={8}>
+          <Text size="xs" c="white" lineClamp={10} className={classes.text}>
+            {target.text}
+          </Text>
+        </Box>
       )
     case 'sparkline':
       return (

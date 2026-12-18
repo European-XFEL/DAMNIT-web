@@ -1,6 +1,7 @@
 import {
   AllCellRenderers,
   GridCellKind,
+  measureTextCached,
   type BaseGridCell,
   type CustomCell,
   type CustomRenderer,
@@ -24,6 +25,7 @@ import type { SparklineValue } from '#src/utils/sparkline'
 import { formatDate, formatNumber } from '#src/utils/format'
 import { FONT_FAMILY_MONO, FONT_SIZES } from '#src/styles/fonts'
 import { DEFAULT_COLUMN_WIDTH } from '#src/features/table/utils/column-widths'
+import { fitText } from '#src/features/table/utils/fit-text'
 import {
   makeSparklineCellRenderer,
   SPARKLINE_CELL_KIND,
@@ -73,6 +75,13 @@ export const textCell = (
     allowOverlay: false,
     ...params,
   }
+}
+
+type TextWidthOptions = { padding: number }
+
+// The width a cell's text draws in, inside Glide's padding.
+export function textWidth(cellWidth: number, { padding }: TextWidthOptions) {
+  return cellWidth - 2 * padding
 }
 
 export const numberCell = (
@@ -273,6 +282,10 @@ const gridCellFactory: Partial<Record<string, CellFactory>> = {
   [DTYPES.timestamp]: dateCell,
 }
 
+export function drawsAsText(dtype: string) {
+  return (gridCellFactory[dtype] ?? textCell) === textCell
+}
+
 type GetCellOptions = {
   value: CellValue
   dtype: string
@@ -344,9 +357,42 @@ const withLoadedWidth = (renderer: GlideRenderer): GlideRenderer =>
       }
     : renderer
 
+// Glide cuts a long text mid-letter, so nothing says there is more.
+const withEllipsis = (renderer: GlideRenderer): GlideRenderer => {
+  if (renderer.kind !== GridCellKind.Text) {
+    return renderer
+  }
+
+  const { draw } = renderer
+  return {
+    ...renderer,
+    // Glide hands each renderer only the cells of its kind.
+    draw: (args, gridCell) => {
+      const cell = gridCell as TextCell
+      const { ctx, rect, theme } = args
+      const width = textWidth(rect.width, {
+        padding: theme.cellHorizontalPadding,
+      })
+      const displayData = fitText(cell.displayData, {
+        width,
+        measure: (text) =>
+          measureTextCached(text, ctx, theme.baseFontFull).width,
+      })
+      if (displayData === cell.displayData) {
+        draw(args, cell)
+        return
+      }
+
+      const fitted = { ...cell, displayData }
+      draw({ ...args, cell: fitted }, fitted)
+    },
+  }
+}
+
 export const GRID_RENDERERS = AllCellRenderers.map(measureInCellFont)
   .map(withShortImageText)
   .map(withLoadedWidth)
+  .map(withEllipsis)
 
 type MakeCellRenderersOptions = {
   errorColors: ErrorColors
