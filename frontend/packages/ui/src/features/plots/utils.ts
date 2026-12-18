@@ -3,7 +3,7 @@ import { sortBy, uniq } from 'lodash-es'
 import { getTitleByName, runKey } from '#src/data/table/table-data.transforms'
 import type { RunId, Variable } from '#src/data/table/table-data.types'
 import type { PlotSpec } from '#src/types'
-import { readRunToken } from '#src/utils/run-token'
+import { readRunToken, runIdOfToken } from '#src/utils/run-token'
 
 // "Pulses vs. Run" for a summary, "Detector image" for a preview. A variable
 // with no title goes by its name.
@@ -122,10 +122,7 @@ export function plotRunIds(
   }
 
   const wanted = new Set(
-    selection.map((token) => {
-      const { proposal: tokenProposal, run } = readRunToken(token)
-      return runKey({ proposal: tokenProposal ?? proposal, run })
-    })
+    selection.map((token) => runKey(runIdOfToken(token, proposal)))
   )
 
   return allRuns.filter((run) => wanted.has(runKey(run)))

@@ -16,3 +16,9 @@ export function readRunToken(token: string) {
 
   return { proposal, run: Number(run) }
 }
+
+export function runIdOfToken(token: string, openProposal: string) {
+  const { proposal = openProposal, run } = readRunToken(token)
+
+  return { proposal, run }
+}
