@@ -47,6 +47,18 @@ async def test_a_save_writes_the_value_as_manual_input(damnit_dir):
     assert read_row(damnit_dir, RUN_1, "comment") == ("Beam back", "manual-input")
 
 
+async def test_a_first_comment_saves_when_the_editor_started_from_empty_text(
+    damnit_dir,
+):
+    result = await save_comment(str(PROPOSAL), (PROPOSAL, 2), "Dark run", previous="")
+
+    assert result is None
+    assert read_row(damnit_dir, (PROPOSAL, 2), "comment") == (
+        "Dark run",
+        "manual-input",
+    )
+
+
 async def test_a_save_that_finds_the_database_locked_lands_on_a_retry(
     damnit_dir, monkeypatch
 ):
