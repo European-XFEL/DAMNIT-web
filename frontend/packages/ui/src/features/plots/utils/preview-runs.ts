@@ -1,5 +1,6 @@
 import { chunk, difference, partition } from 'lodash-es'
 
+import { runKey } from '#src/data/table/table-data.transforms'
 import type { PreviewRunsResult } from '#src/features/plots/preview-plot.graphql'
 import type {
   PreviewData,
@@ -17,32 +18,34 @@ export type PreviewFields = 'meta' | 'data'
 export type PreviewRequest = {
   key: number
   fields: PreviewFields
-  runs: number[]
+  runs: string[]
   // Each run's cached cell `computed_at` when asked, for the runs with a cell.
-  seen: ReadonlyMap<number, number | null>
+  seen: ReadonlyMap<string, number | null>
   // The plot's newest time per run when asked. Only a time past it is a push
   // that landed while the request was out.
-  newest: ReadonlyMap<number, number>
+  newest: ReadonlyMap<string, number>
 }
 
+// Each run goes by its `runKey`, so a guest proposal's run stays apart from the
+// open proposal's run of the same number.
 export type RunsState = {
   requests: readonly PreviewRequest[]
   // Never starts over, so no two requests share a key.
   nextKey: number
   // A loaded run had its cached reason asked again. A missing run came back
   // with no cell, which the cache cannot hold.
-  lastRead: ReadonlyMap<number, 'loaded' | 'missing'>
+  lastRead: ReadonlyMap<string, 'loaded' | 'missing'>
   // Failed reads per run, counted until one answers.
-  attempts: ReadonlyMap<number, number>
+  attempts: ReadonlyMap<string, number>
   // Runs that failed since the last retry and can try again, waiting for the
   // retry clock.
-  waiting: ReadonlySet<number>
+  waiting: ReadonlySet<string>
   // Each tick of the retry clock counts, so the clock starts again for a run
   // that failed in the same render as the tick.
   ticks: number
   // Displayed runs asked to reload, wanted despite their data until fresh data
   // answers or their tries run out.
-  reloads: ReadonlySet<number>
+  reloads: ReadonlySet<string>
 }
 
 export const EMPTY_RUNS: RunsState = {
@@ -56,20 +59,20 @@ export const EMPTY_RUNS: RunsState = {
 }
 
 export type Settled = {
-  loaded: number[]
-  failed: number[]
-  missing: number[]
+  loaded: string[]
+  failed: string[]
+  missing: string[]
 }
 
-const add = (set: ReadonlySet<number>, runs: number[]) =>
+const add = (set: ReadonlySet<string>, runs: string[]) =>
   new Set([...set, ...runs])
-const remove = (set: ReadonlySet<number>, runs: number[]) =>
+const remove = (set: ReadonlySet<string>, runs: string[]) =>
   new Set(difference([...set], runs))
 
 // A run that comes back with no cell, or is left out, has no such variable, so
 // it settles as missing.
 export function settledRuns(
-  runs: number[],
+  runs: string[],
   // Null when the root field failed, such as on a refused proposal
   data: PreviewRunsResult | null | undefined
 ): Settled {
@@ -77,7 +80,7 @@ export function settledRuns(
     return { loaded: [], failed: runs, missing: [] }
   }
 
-  const cellOf = new Map(data.runs.map((run) => [run.run, run.cells[0]]))
+  const cellOf = new Map(data.runs.map((run) => [runKey(run), run.cells[0]]))
   const [missing, found] = partition(
     runs,
     (run) => cellOf.get(run) === undefined
@@ -91,7 +94,7 @@ export function settledRuns(
 }
 
 type RequestRunsOptions = {
-  wanted: Record<PreviewFields, number[]>
+  wanted: Record<PreviewFields, string[]>
   seen: PreviewRequest['seen']
   newest: PreviewRequest['newest']
 }
@@ -144,7 +147,7 @@ function nextAttempts(
   return next
 }
 
-export const canTry = (attempts: RunsState['attempts'], run: number) =>
+export const canTry = (attempts: RunsState['attempts'], run: string) =>
   (attempts.get(run) ?? 0) < MAX_ATTEMPTS
 
 // The retry clock fired, so the waiting runs are wanted again.
@@ -157,7 +160,7 @@ export function resetAttempts(state: RunsState): RunsState {
   return { ...state, attempts: new Map(), waiting: new Set() }
 }
 
-export function reloadRuns(state: RunsState, runs: number[]): RunsState {
+export function reloadRuns(state: RunsState, runs: string[]): RunsState {
   const attempts = new Map(state.attempts)
   for (const run of runs) {
     attempts.delete(run)
@@ -208,15 +211,15 @@ export function settleRequest(
 }
 
 type OutdatedRunsOptions = {
-  displayed: { run: number; preview: PreviewData }[]
+  displayed: { run: string; preview: PreviewData }[]
   // The newest cell time seen per run, which a live push moves on.
-  computedAtOf: ReadonlyMap<number, number>
+  computedAtOf: ReadonlyMap<string, number>
 }
 
 export function outdatedRuns({
   displayed,
   computedAtOf,
-}: OutdatedRunsOptions): number[] {
+}: OutdatedRunsOptions): string[] {
   return displayed.flatMap(({ run, preview }) => {
     const time = computedAtOf.get(run)
     const read = preview.computed_at

@@ -53,6 +53,7 @@ const buildPreviewDocuments = ({
       $variable: String!
     ) {
       runs(database: { proposal: $proposal }, ids: $ids, per_page: $per_page) {
+        proposal
         run
         cells(names: [$variable]) {
           id
@@ -200,7 +201,7 @@ export type PreviewCell = {
 }
 
 export type PreviewRunsResult = {
-  runs: { run: number; cells: PreviewCell[] }[]
+  runs: (RunId & { cells: PreviewCell[] })[]
 }
 
 export type PreviewRunsVariables = {

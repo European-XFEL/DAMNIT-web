@@ -5,11 +5,12 @@ import { formatRunsSubtitle } from '#src/utils/format'
 
 export function usePlotEntries() {
   const plots = useAppSelector((state) => state.plots.data)
+  const proposal = useAppSelector((state) => state.metadata.proposal.value)
 
   return useMemo(
     () =>
       Object.entries(plots).map(([id, plot]) => {
-        const subtitle = formatRunsSubtitle(plot.runs)
+        const subtitle = formatRunsSubtitle(plot.runs, proposal)
         return {
           id,
           kind: plot.source,
@@ -19,6 +20,6 @@ export function usePlotEntries() {
           label: `${plot.name}, ${plot.source} plot, ${subtitle}`,
         }
       }),
-    [plots]
+    [plots, proposal]
   )
 }

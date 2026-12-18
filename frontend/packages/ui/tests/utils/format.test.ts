@@ -29,32 +29,50 @@ describe('formatDate', () => {
 })
 
 describe('formatRunsSubtitle', () => {
+  const OPEN = '6996'
+
   test('says all runs for a plot with no runs of its own', () => {
-    expect(formatRunsSubtitle(undefined)).toBe('All runs')
+    expect(formatRunsSubtitle(undefined, OPEN)).toBe('All runs')
   })
 
   test('returns an empty string for an empty selection', () => {
-    expect(formatRunsSubtitle([])).toBe('')
+    expect(formatRunsSubtitle([], OPEN)).toBe('')
   })
 
   test('shows a single run', () => {
-    expect(formatRunsSubtitle(['5'])).toBe('Run 5')
+    expect(formatRunsSubtitle(['5'], OPEN)).toBe('Run 5')
   })
 
   test('shows a contiguous selection as a range of runs', () => {
-    expect(formatRunsSubtitle(['5', '6', '7', '8', '9'])).toBe('Runs 5-9')
+    expect(formatRunsSubtitle(['5', '6', '7', '8', '9'], OPEN)).toBe('Runs 5-9')
   })
 
   test('counts a sparse selection before its span, so it never reads as a range', () => {
-    expect(formatRunsSubtitle(['1', '4', '5', '9'])).toBe('4 runs, 1-9')
+    expect(formatRunsSubtitle(['1', '4', '5', '9'], OPEN)).toBe('4 runs, 1-9')
   })
 
   test('orders runs by number, not as text', () => {
-    expect(formatRunsSubtitle(['10', '8', '9'])).toBe('Runs 8-10')
+    expect(formatRunsSubtitle(['10', '8', '9'], OPEN)).toBe('Runs 8-10')
   })
 
   test('counts a run picked twice once', () => {
-    expect(formatRunsSubtitle(['1', '1', '2', '3'])).toBe('Runs 1-3')
+    expect(formatRunsSubtitle(['1', '1', '2', '3'], OPEN)).toBe('Runs 1-3')
+  })
+
+  test("names a single guest proposal's run with its proposal", () => {
+    expect(formatRunsSubtitle(['900485:1'], OPEN)).toBe('p900485 run 1')
+  })
+
+  test('counts runs of more than one proposal by run and proposal', () => {
+    expect(formatRunsSubtitle(['1', '2', '900485:1'], OPEN)).toBe(
+      '3 runs of 2 proposals'
+    )
+  })
+
+  test('counts several runs of one guest proposal under its proposal', () => {
+    expect(formatRunsSubtitle(['900485:1', '900485:2'], OPEN)).toBe(
+      '2 runs of p900485'
+    )
   })
 })
 

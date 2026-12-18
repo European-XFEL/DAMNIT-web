@@ -38,6 +38,11 @@ export function runKey({ proposal, run }: RunId): string {
   return `${proposal}:${run}`
 }
 
+export function parseRunKey(key: string): RunId {
+  const [proposal, run] = key.split(':')
+  return { proposal, run: Number(run) }
+}
+
 // One run's cells by variable name, shared by the grid and the run panel.
 export function cellsByName(cells: Cell[]): RunCells {
   return new Map(cells.map((cell) => [cell.name, cell]))

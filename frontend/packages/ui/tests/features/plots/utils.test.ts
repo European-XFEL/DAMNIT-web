@@ -84,6 +84,24 @@ test('a run selection refuses a range past the largest safe number', () => {
   })
 })
 
+test("a run selection reads a guest proposal's runs, after the open proposal's", () => {
+  expect(parseRunSelection('900485:1-2, 3')).toEqual({
+    runs: ['3', '900485:1', '900485:2'],
+  })
+})
+
+test('a run selection refuses an entry whose proposal is not a number', () => {
+  expect(parseRunSelection('3, p900485:1')).toEqual({
+    error: '"p900485:1" is not a run or a range',
+  })
+})
+
+test("a run list writes the open proposal's runs first, then each guest proposal's", () => {
+  expect(formatRunSelection(['900485:2', '5', '900485:1', '4', '7001:9'])).toBe(
+    '4-5,7001:9,900485:1-2'
+  )
+})
+
 test('a run list writes runs in a row as one range', () => {
   const firstTwenty = times(20, (index) => String(index + 1))
 
@@ -128,7 +146,7 @@ test("a preview plot is named by its variable's title", () => {
   ).toBe('Detector image')
 })
 
-test("a plot's runs leave out a guest proposal's run of the same number", () => {
+test("a plot's runs tell a guest proposal's run from the open proposal's run of the same number", () => {
   const allRuns = [
     { proposal: '6996', run: 1 },
     { proposal: '6996', run: 2 },
@@ -136,8 +154,11 @@ test("a plot's runs leave out a guest proposal's run of the same number", () => 
   ]
 
   expect(
-    plotRunIds(allRuns, { proposal: '6996', selection: ['2', '3'] })
-  ).toEqual([{ proposal: '6996', run: 2 }])
+    plotRunIds(allRuns, { proposal: '6996', selection: ['1', '7001:2'] })
+  ).toEqual([
+    { proposal: '6996', run: 1 },
+    { proposal: '7001', run: 2 },
+  ])
 })
 
 test('a line of 20 or more points marks only its lone values', () => {

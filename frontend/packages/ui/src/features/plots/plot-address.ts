@@ -21,8 +21,8 @@ export function plotAddress({ source, variables, runs }: PlotSpec) {
     ([key, name]) => `${key}=${encodeURIComponent(name)}`
   )
 
-  // Runs hold only digits, dashes and commas, so they go in unescaped and the
-  // commas stay readable.
+  // Runs hold only digits, dashes, colons and commas, so they go in unescaped
+  // and stay readable.
   if (runs !== undefined) {
     parts.push(`runs=${formatRunSelection(runs)}`)
   }
