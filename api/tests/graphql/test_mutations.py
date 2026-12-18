@@ -1,13 +1,7 @@
 """Save run values through the app in local mode, into a copy of a mock proposal."""
 
-import shutil
-
 import pytest
-from damnit.backend.db import DamnitDB, ReducedData
-from damnit.backend.user_variables import UserEditableVariable
 from structlog.testing import capture_logs
-
-from ..conftest import ALL_VALUE_TYPES_DIR
 
 pytestmark = pytest.mark.asyncio
 
@@ -17,19 +11,8 @@ RUN_1 = f'run: {{proposal: "{PROPOSAL}", run: 1}}'
 
 
 @pytest.fixture
-def damnit_dir(tmp_path):
-    """A copy of the mock proposal, with a comment and one user variable."""
-    damnit_dir = tmp_path / "damnit"
-    shutil.copytree(ALL_VALUE_TYPES_DIR, damnit_dir)
-    with DamnitDB.from_dir(damnit_dir) as db:
-        db.set_variable(
-            PROPOSAL, 1, "comment", ReducedData("Beam lost"), provenance="manual-input"
-        )
-        db.add_user_variable(
-            UserEditableVariable("sample_temp", "Sample temperature", "number")
-        )
-
-    return damnit_dir
+def damnit_dir(edited_damnit_dir):
+    return edited_damnit_dir
 
 
 async def post_query(client, query):

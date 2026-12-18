@@ -1,12 +1,11 @@
 """A typed value saves into a copy of a mock proposal's `runs.sqlite`."""
 
 import asyncio
-import shutil
 import sqlite3
 from contextlib import closing
 
 import pytest
-from damnit.backend.db import DamnitDB, ReducedData
+from damnit.backend.db import DamnitDB
 from damnit.backend.user_variables import UserEditableVariable
 from damnit_web.damnit.writer import Conflict
 from structlog.testing import capture_logs
@@ -20,8 +19,6 @@ from damnit_api.shared.errors import (
 )
 from damnit_api.shared.settings import settings
 
-from ..conftest import ALL_VALUE_TYPES_DIR
-
 pytestmark = pytest.mark.asyncio
 
 PROPOSAL = 999001
@@ -29,23 +26,10 @@ RUN_1 = (PROPOSAL, 1)
 
 
 @pytest.fixture
-def damnit_dir(tmp_path, monkeypatch):
-    """A copy of the mock proposal served in local mode.
-
-    Its run 1 has a comment, and it has one user variable, a number.
-    """
-    damnit_dir = tmp_path / "damnit"
-    shutil.copytree(ALL_VALUE_TYPES_DIR, damnit_dir)
-    with DamnitDB.from_dir(damnit_dir) as db:
-        db.set_variable(
-            PROPOSAL, 1, "comment", ReducedData("Beam lost"), provenance="manual-input"
-        )
-        db.add_user_variable(
-            UserEditableVariable("sample_temp", "Sample temperature", "number")
-        )
-
-    monkeypatch.setattr(settings, "damnit_path", damnit_dir)
-    return damnit_dir
+def damnit_dir(edited_damnit_dir, monkeypatch):
+    """The edited copy of the mock proposal, served in local mode."""
+    monkeypatch.setattr(settings, "damnit_path", edited_damnit_dir)
+    return edited_damnit_dir
 
 
 def read_row(damnit_dir, run_id, name):
