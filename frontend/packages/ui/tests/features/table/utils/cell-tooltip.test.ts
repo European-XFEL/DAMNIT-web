@@ -104,4 +104,14 @@ describe('cellTooltip', () => {
 
     expect(cellTooltip(cell, MIDDLE)).toEqual({ kind: 'text', text: value })
   })
+
+  test('shows a cut comment with its break as a space', () => {
+    const value = 'Beam lost after 200 trains\nretuned'
+    const cell = serverCell({ ...RUN, name: 'comment', value, dtype: 'string' })
+
+    expect(cellTooltip(cell, MIDDLE)).toEqual({
+      kind: 'text',
+      text: 'Beam lost after 200 trains retuned',
+    })
+  })
 })

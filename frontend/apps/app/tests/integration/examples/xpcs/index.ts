@@ -236,6 +236,23 @@ export const IMAGE_CELL = {
 export const IMAGE_VARIABLE = imageVariable
 export const IMAGE_VALUE = imageEntry[1].value
 
+type WithRunValueOptions = {
+  run: number
+  name: string
+  value: RunData['variables'][string]
+}
+
+export function withRunValue(
+  data: RunData[],
+  { run, name, value }: WithRunValueOptions
+): RunData[] {
+  return data.map((entry) =>
+    entry.variables.run.value === run
+      ? { ...entry, variables: { ...entry.variables, [name]: value } }
+      : entry
+  )
+}
+
 function withErrorCells(run: RunData): RunData {
   const variables = { ...run.variables }
   for (const { variable, error } of FAILURES) {
@@ -321,6 +338,28 @@ export const SPARKLINE_CELL = {
     SPARKLINE_VARIABLE
   ),
   row: 0,
+}
+
+// The demo data has no comments, so this adds the Comment column the API lists
+// for every proposal, right after Run as the grid pins it. Only run 1 has one.
+export const COMMENTED_RUN = XPCS.meta.runs[0]
+export const COMMENT_TEXT = 'Beam lost after 200 trains'
+
+export const xpcsWithComments: Example = {
+  ...XPCS,
+  meta: {
+    ...XPCS.meta,
+    variables: {
+      run: XPCS.meta.variables.run,
+      comment: { name: 'comment', title: 'Comment', tags: [] },
+      ...XPCS.meta.variables,
+    },
+  },
+  data: withRunValue(XPCS.data, {
+    run: COMMENTED_RUN,
+    name: 'comment',
+    value: { dtype: 'string', value: COMMENT_TEXT },
+  }),
 }
 
 // A count and a date wider than any title, the values the grid draws in mono.

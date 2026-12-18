@@ -8,6 +8,7 @@ import {
 
 import {
   arrayCell,
+  commentCell,
   dateCell,
   errorCell,
   getCell,
@@ -113,6 +114,19 @@ describe('textCell', () => {
   })
 })
 
+describe('commentCell', () => {
+  test('draws and edits a stored break as a space, and keeps the stored text', () => {
+    const cell = commentCell('Dark run\nno beam', {
+      editStatus: 'enabled',
+      run: { proposal: '6996', run: 12 },
+    })
+
+    expect(cell.displayData).toBe('Dark run no beam')
+    expect(cell.data).toBe('Dark run no beam')
+    expect(cell.stored).toBe('Dark run\nno beam')
+  })
+})
+
 describe('toSparkline', () => {
   test('passes an x/y sparkline through', () => {
     const sparkline = { x: [0, 5], y: [3, 1] }
@@ -199,6 +213,27 @@ describe('GRID_RENDERERS', () => {
     test('measures 0 when the value it stands in for is unknown', () => {
       expect(loadingWidth(loadingCell(''))).toBe(0)
     })
+  })
+
+  test('a comment measures wide enough for its text inside the field', () => {
+    const canvas = {
+      save() {},
+      restore() {},
+      measureText: () => ({ width: 147 }),
+    } as unknown as CanvasRenderingContext2D
+    const theme = { cellHorizontalPadding: 8 } as never
+    const measure = GRID_RENDERERS.find(
+      (renderer) => renderer.kind === GridCellKind.Text
+    )?.measure
+    const text = 'Beam lost after 200 trains'
+    const comment = commentCell(text, {
+      editStatus: 'enabled',
+      run: { proposal: '6256', run: 2 },
+    })
+
+    // Glide's padding of 8 on each side, and the field's 3 left and 10 right.
+    expect(measure?.(canvas, textCell(text), theme)).toBe(163)
+    expect(measure?.(canvas, comment, theme)).toBe(168)
   })
 })
 
