@@ -43,17 +43,25 @@ type GroupMeta = {
   title?: string
 }
 
+export type RunId = { proposal: string; run: number }
+
 // `groups` is optional because the example data predates grouping and the
 // server sends an empty map for a proposal that uses none.
 export type Meta = {
   sources: Record<string, SourceMeta>
   variables: Record<string, VariableMeta>
   runs: number[]
+  // Other proposals' runs in the same database, which the API lists after the
+  // open proposal's. No example ships any, so only a test adds them.
+  guestRuns?: RunId[]
   tags: Record<string, TagMeta>
   groups?: Record<string, GroupMeta>
 }
 
 export type RunData = {
+  // A guest proposal's run names its proposal. The open proposal's runs have
+  // none.
+  proposal?: string
   source: {
     ref: string
     run_number: number

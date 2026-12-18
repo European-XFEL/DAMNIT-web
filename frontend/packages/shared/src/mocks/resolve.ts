@@ -1,6 +1,7 @@
-import { sortBy } from 'lodash-es'
+import { isMatch, sortBy } from 'lodash-es'
 
 import {
+  runIdOf,
   runNumber,
   shapeMetadata,
   shapePreview,
@@ -9,7 +10,7 @@ import {
   unmockedOperationError,
   type ExamplePreview,
 } from './shape'
-import type { RunData, Runs } from './types'
+import type { RunData, RunId, Runs } from './types'
 
 // Thrown by a data source when the requested example data does not exist, so
 // the resolver reports the operation as unmocked drift instead of a hard error.
@@ -60,9 +61,7 @@ export async function resolveOperation(
           { proposal: string; run: number }[] | null | undefined
         const runs = ids
           ? data.filter((run) =>
-              ids.some(
-                (id) => id.proposal === proposal && id.run === runNumber(run)
-              )
+              ids.some((id) => isMatch(id, runIdOf(run, proposal)))
             )
           : data
 
@@ -71,11 +70,12 @@ export async function resolveOperation(
         const page = (variables.page as number | null | undefined) ?? 1
         const perPage = (variables.per_page as number | null | undefined) ?? 10
 
-        // The API pages in run order, whatever order an example lists them in.
-        const pageRuns = sortBy(runs, runNumber).slice(
-          (page - 1) * perPage,
-          page * perPage
-        )
+        // Pages in the API's order, whatever order an example lists them in: the
+        // open proposal's runs, which name no proposal, then guests' by proposal.
+        const pageRuns = sortBy(runs, [
+          (run) => run.proposal ?? '',
+          runNumber,
+        ]).slice((page - 1) * perPage, page * perPage)
 
         return resolved(
           shapeTableData(pageRuns, {
@@ -101,25 +101,26 @@ export async function resolveOperation(
         // request as drift: answered as missing, the drift would go unseen.
         const [saved, { data }] = await Promise.all([
           Promise.all(
-            ids.map(({ run }) =>
-              source.extractedData({ proposal, run, variable })
-            )
+            ids.map((id) => source.extractedData({ ...id, variable }))
           ),
           // Only the data request's preview carries computed_at.
           full ? source.runs(proposal) : { data: [] },
         ])
 
         return resolved({
-          runs: ids.map(({ run }, index) =>
+          runs: ids.map((id, index) =>
             shapePreviewRun({
               database: proposal,
-              proposal,
-              run,
+              ...id,
               variable,
               cell: {
                 preview: shapePreview(saved[index] as ExamplePreview, {
                   full,
-                  computedAt: computedAtOf(data, { run, variable }),
+                  computedAt: computedAtOf(data, {
+                    id,
+                    database: proposal,
+                    variable,
+                  }),
                 }),
               },
             })
@@ -152,13 +153,16 @@ function unresolved(operationName: string): Resolution {
 }
 
 type ComputedAtOfOptions = {
-  run: number
+  id: RunId
+  database: string
   variable: string
 }
 
-function computedAtOf(data: RunData[], { run, variable }: ComputedAtOfOptions) {
-  return (
-    data.find((row) => runNumber(row) === run)?.variables[variable]
-      ?.computed_at ?? null
-  )
+function computedAtOf(
+  data: RunData[],
+  { id, database, variable }: ComputedAtOfOptions
+) {
+  const row = data.find((row) => isMatch(id, runIdOf(row, database)))
+
+  return row?.variables[variable]?.computed_at ?? null
 }
