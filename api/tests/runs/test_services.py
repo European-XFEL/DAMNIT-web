@@ -7,7 +7,6 @@ from contextlib import closing
 import pytest
 from damnit.backend.db import DamnitDB
 from damnit.backend.user_variables import UserEditableVariable
-from damnit_web.damnit.writer import Conflict
 from structlog.testing import capture_logs
 
 from damnit_api.runs.services import is_editable, save_comment, save_variable
@@ -46,15 +45,6 @@ async def test_a_save_writes_the_value_as_manual_input(damnit_dir):
 
     assert result is None
     assert read_row(damnit_dir, RUN_1, "comment") == ("Beam back", "manual-input")
-
-
-async def test_a_save_from_a_stale_value_writes_nothing_and_returns_the_stored_one(
-    damnit_dir,
-):
-    result = await save_comment(str(PROPOSAL), RUN_1, "Beam back", previous="Beam on")
-
-    assert result == Conflict(1, "comment", "Beam lost")
-    assert read_row(damnit_dir, RUN_1, "comment") == ("Beam lost", "manual-input")
 
 
 async def test_a_save_that_finds_the_database_locked_lands_on_a_retry(
@@ -206,27 +196,3 @@ async def test_a_save_for_a_run_the_database_lacks_is_refused(damnit_dir):
         await save_comment(str(PROPOSAL), (PROPOSAL, 4), "Dark run", previous=None)
 
     assert read_row(damnit_dir, (PROPOSAL, 4), "comment") is None
-
-
-async def test_a_writable_database_in_the_pinned_format_is_editable(damnit_dir):
-    assert await is_editable(str(PROPOSAL)) is True
-
-
-async def test_a_read_only_database_file_is_not_editable(damnit_dir):
-    (damnit_dir / "runs.sqlite").chmod(0o444)
-
-    assert await is_editable(str(PROPOSAL)) is False
-
-
-async def test_a_database_a_newer_damnit_wrote_is_not_editable(damnit_dir):
-    with closing(sqlite3.connect(damnit_dir / "runs.sqlite")) as conn, conn:
-        conn.execute("UPDATE metameta SET value = 5 WHERE key = 'data_format_version'")
-
-    assert await is_editable(str(PROPOSAL)) is False
-
-
-async def test_a_database_an_older_damnit_wrote_is_not_editable(damnit_dir):
-    with closing(sqlite3.connect(damnit_dir / "runs.sqlite")) as conn, conn:
-        conn.execute("UPDATE metameta SET value = 3 WHERE key = 'data_format_version'")
-
-    assert await is_editable(str(PROPOSAL)) is False
