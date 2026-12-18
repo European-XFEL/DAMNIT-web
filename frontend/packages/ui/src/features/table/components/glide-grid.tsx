@@ -70,8 +70,8 @@ import {
 } from '#src/features/table/stores/table.selectors'
 import {
   gridSelectionChanged,
-  runDeselected,
   runSelected,
+  selectionCleared,
 } from '#src/features/table/stores/table.slice'
 
 // Matches the row height of desktop DAMNIT, the spreadsheet where these users
@@ -473,7 +473,7 @@ function GlideGrid(
     })
     if (nextRun == null) {
       if (selectedRun) {
-        dispatch(runDeselected())
+        dispatch(selectionCleared())
       }
     } else if (selectedRun == null || runKey(nextRun) !== runKey(selectedRun)) {
       dispatch(runSelected(nextRun))
@@ -549,6 +549,7 @@ function GlideGrid(
     event: CellClickedEventArgs
   ) => {
     event.preventDefault()
+    tableRef.current?.focus()
 
     // As in the header menu, the run selection is left alone: right-clicking
     // opens a menu, it does not close the aside.
@@ -600,6 +601,9 @@ function GlideGrid(
     event: HeaderClickedEventArgs
   ) => {
     event.preventDefault()
+    // Glide focuses itself on a left click only, and the menu hands focus back
+    // to whatever had it, so a right-click takes it here as a click would.
+    tableRef.current?.focus()
 
     // The row-marker header arrives as -1. Glide guards the group bar against
     // it but not this one, and it has nothing to select or plot.
@@ -696,7 +700,7 @@ function GlideGrid(
       gridSelection={gridSelection}
       onGridSelectionChange={handleGridSelectionChange}
       // Escape or a click on nothing, which unselecting a column is not.
-      onSelectionCleared={() => dispatch(runDeselected())}
+      onSelectionCleared={() => dispatch(selectionCleared())}
       onCellClicked={handleCellClicked}
       onCellActivated={handleCellActivated}
       rangeSelect="multi-cell"

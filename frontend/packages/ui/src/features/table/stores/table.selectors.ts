@@ -1,3 +1,5 @@
+import { isEmpty } from 'lodash-es'
+
 import type { RootState } from '#src/app/store/types'
 
 // ----------------------------------------------------------------------------
@@ -28,8 +30,13 @@ export const selectSelectedColumns = (state: RootState) =>
 export const selectSelectedCells = (state: RootState) =>
   state.table.view.selectedCells
 
-export const selectActiveVariable = (state: RootState) =>
-  state.table.view.activeVariable
+export const selectOpenVariable = (state: RootState) =>
+  state.table.view.openVariable
+
+// With a run selected, the open variable is a cell of that run, so only one
+// opened with no run shows its own details.
+export const selectDetailsVariable = (state: RootState) =>
+  isEmpty(state.table.rowSelection) ? state.table.view.openVariable : null
 
 // ----------------------------------------------------------------------------
 // Tags

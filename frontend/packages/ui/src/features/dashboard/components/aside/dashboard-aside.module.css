@@ -76,6 +76,7 @@
 .tab {
   margin-bottom: -1px;
   padding-inline: var(--aside-inset);
+  min-width: 0;
   border-start-start-radius: 0;
   font-weight: 500;
 
@@ -85,7 +86,15 @@
   }
 }
 
+/* A long variable title gives way to the close button, never the reverse. */
+.tabLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .close {
+  flex: none;
   align-self: center;
 }
 
