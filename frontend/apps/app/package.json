@@ -23,6 +23,7 @@
     "@mantine/core": "catalog:components",
     "@mantine/form": "catalog:components",
     "@mantine/hooks": "catalog:components",
+    "@mantine/notifications": "catalog:components",
     "@monaco-editor/react": "catalog:components",
     "@reduxjs/toolkit": "catalog:redux",
     "@tabler/icons-react": "catalog:components",

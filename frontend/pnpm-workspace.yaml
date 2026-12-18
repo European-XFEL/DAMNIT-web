@@ -13,6 +13,7 @@ catalogs:
     '@mantine/core': 7.17.5
     '@mantine/form': 7.17.5
     '@mantine/hooks': 7.17.5
+    '@mantine/notifications': 7.17.5
     '@monaco-editor/react': 4.7.0
     '@tabler/icons-react': 3.49.0
     mantine-contextmenu: 7.17.1

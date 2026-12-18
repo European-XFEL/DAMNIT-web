@@ -60,6 +60,12 @@ export type CellId = {
 // pointer is across the cell's content.
 export type HoveredCell = CellId & { bounds: Rectangle } & HoveredIndexAtParams
 
+// The runs a paste left out since they had not loaded, so they have no comment
+// to save from, and the lines that paste them again from the first of them.
+export type UnloadedPaste = { runs: RunId[]; lines: string[] }
+
+export type CommentsEditedOptions = { unloaded?: UnloadedPaste }
+
 export type CellMenuArgs = CellId & {
   selectedRuns: RunId[]
   position: Point

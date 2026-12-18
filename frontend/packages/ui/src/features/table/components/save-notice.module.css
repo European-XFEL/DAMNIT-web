@@ -1,0 +1,5 @@
+/* A typed text keeps its own line breaks. */
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
