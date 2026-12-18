@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { Stack, rem } from '@mantine/core'
+import { getDefaultZIndex, Stack, rem } from '@mantine/core'
 import { IconInfoCircle } from '@tabler/icons-react'
 
 import { VARIABLES } from '#src/constants'
@@ -29,6 +29,7 @@ import {
 import { useTableColumns } from '#src/features/table/hooks/use-table-columns'
 import { useTableRuns } from '#src/features/table/hooks/use-table-runs'
 import { useContextMenu } from '#src/features/table/hooks/use-context-menu'
+import { useCommentSaves } from '#src/features/table/hooks/use-comment-saves'
 import type {
   CellId,
   CellMenuArgs,
@@ -59,6 +60,7 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
     retryNow,
   } = useTableRuns(proposal)
   const edit = useEditable(proposal)
+  const saveComments = useCommentSaves(proposal)
 
   const dispatch = useAppDispatch()
   const [contextMenu, setContextMenu] = useContextMenu()
@@ -101,14 +103,24 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
     tooltip,
   } = useTableTooltip(resolveTooltip, { suppressed: contextMenu.isOpen })
 
-  // The run number names the row rather than holding a value, so activating it
-  // opens the whole run.
-  const handleCellActivated = ({ run, variable }: CellId) => {
+  // The run number names the row rather than holding a value, so it opens the
+  // whole run.
+  const showCell = ({ run, variable }: CellId) => {
     dispatch(
       variable === VARIABLES.run
         ? runSelected(run)
         : cellActivated({ ...run, variable })
     )
+  }
+
+  // Activating a comment opens its editor instead, where the proposal takes
+  // edits. A click opens no editor, so it shows the comment like any cell.
+  const handleCellActivated = (cell: CellId) => {
+    if (cell.variable === VARIABLES.comment && edit.status !== 'hidden') {
+      return
+    }
+
+    showCell(cell)
   }
 
   const plotEntry = (plot: PlotSpec, subtitle: string): ContextMenuEntry => ({
@@ -199,13 +211,27 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
               onCellHovered={onCellHovered}
               onCellMouseMove={onCellMouseMove}
               onCellActivated={handleCellActivated}
+              onShowCell={showCell}
               editStatus={edit.status}
+              onCommentsEdited={(edits, options) =>
+                void saveComments(edits, options)
+              }
               onCellContextMenu={handleCellContextMenu}
               onHeaderContextMenu={handleHeaderContextMenu}
             />
             {tooltip}
             <ContextMenu {...contextMenu} />
-            <div id="portal" />
+            {/* Glide places its cell editor at the cell's viewport point, so
+                the portal sits at the viewport's corner. */}
+            <div
+              id="portal"
+              style={{
+                position: 'fixed',
+                left: 0,
+                top: 0,
+                zIndex: getDefaultZIndex('popover'),
+              }}
+            />
           </>
           <ViewStatus>
             <RunCountItem

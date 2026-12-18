@@ -106,8 +106,15 @@ export const commentCell = (
   { editStatus, run, lastUpdated }: CommentCellOptions
 ): CommentCell => {
   const stored = commentText(value)
+  const editable = editStatus === 'enabled'
   return {
     ...textCell(asOneLine(stored), { lastUpdated }),
+    allowOverlay: editable,
+    readonly: !editable,
+    ...(editable && {
+      cursor: 'text',
+      activationBehaviorOverride: 'single-click',
+    }),
     ...(editStatus === 'disabled' && { cursor: 'not-allowed' }),
     run,
     stored,

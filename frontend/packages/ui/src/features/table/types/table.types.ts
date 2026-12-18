@@ -4,6 +4,7 @@ import type {
   TableMeta,
 } from '#src/data/table/table-data.types'
 import type { EditState } from '#src/data/table/use-editable'
+import type { SaveCommentArgs } from '#src/data/table/use-save-comment'
 import type { HoveredIndexAtParams } from '#src/utils/sparkline'
 
 export type Scroll = {
@@ -100,9 +101,15 @@ export type RunGridProps = {
   onCellHovered: (cell: HoveredCell | undefined) => void
   onCellMouseMove: (cell: HoveredCell | undefined) => void
   onCellActivated: (cell: CellId) => void
+  // A plain click or an arrow key while a run is open moves the run panel there.
+  onShowCell: (cell: CellId) => void
   // Whether a Comment cell draws as a field, and, once enabled, opens an editor
   // or takes a paste, which `onCommentsEdited` saves, one batch per edit or paste.
   editStatus: EditState['status']
+  onCommentsEdited: (
+    edits: SaveCommentArgs[],
+    options?: CommentsEditedOptions
+  ) => void
   onCellContextMenu: (args: CellMenuArgs) => void
   onHeaderContextMenu: (args: HeaderMenuArgs) => void
 }

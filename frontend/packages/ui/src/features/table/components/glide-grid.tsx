@@ -19,6 +19,8 @@ import {
   type DataEditorRef,
   type DrawCellCallback,
   type DrawHeaderCallback,
+  type EditableGridCell,
+  type GridKeyEventArgs,
   type GridMouseEventArgs,
   type GridSelection,
   type GroupHeaderClickedEventArgs,
@@ -33,14 +35,18 @@ import { isEqual } from 'lodash-es'
 import { VARIABLES } from '#src/constants'
 import { useAppDispatch, useAppSelector } from '#src/app/store/hooks'
 import { runKey } from '#src/data/table/table-data.transforms'
+import type { SaveCommentArgs } from '#src/data/table/use-save-comment'
+import { commentText } from '#src/data/table/user-values'
 import { FONT_FAMILY_SANS, FONT_SIZE_DATA, FONT_SIZES } from '#src/styles/fonts'
 import {
+  asOneLine,
   commentCell,
   errorCell,
   FIELD_INSET,
   FIELD_TEXT_END,
   getCell,
   GRID_RENDERERS,
+  isCommentCell,
   makeCellRenderers,
   numberCell,
   textCell,
@@ -49,7 +55,11 @@ import {
 import { pointerInContent } from '#src/utils/sparkline'
 import { getColumnTitle, getGroupTitle } from '#src/data/table/column-title'
 import { leftBorder } from '#src/features/table/utils/column-lines'
-import { selectedCommentRows } from '#src/features/table/utils/comment-paste'
+import {
+  selectedCommentRows,
+  unloadedRows,
+  type CommentRowEdit,
+} from '#src/features/table/utils/comment-paste'
 import {
   DEFAULT_COLUMN_WIDTH,
   MAX_FIT_WIDTH,
@@ -196,7 +206,9 @@ function GlideGrid(
     onCellHovered,
     onCellMouseMove,
     onCellActivated,
+    onShowCell,
     editStatus,
+    onCommentsEdited,
     onCellContextMenu,
     onHeaderContextMenu,
   }: RunGridProps,
@@ -409,12 +421,6 @@ function GlideGrid(
   // Glide reports a key's selection change before its keydown returns, so the
   // flag marks exactly that change, whatever the pointer rests on.
   const keyPressed = useRef(false)
-  const handleGridKeyDown = () => {
-    keyPressed.current = true
-    queueMicrotask(() => {
-      keyPressed.current = false
-    })
-  }
 
   // Kept apart from the selection below: the two indices turn over with the
   // table, while the selection turns over with every click and every mouse-move
@@ -611,13 +617,14 @@ function GlideGrid(
     // If the aside is open and a key moved the current cell, update the aside
     // the same way a click does.
     const movedTo = current?.cell
+    const movedToCell = movedTo && toCellId(movedTo)
     if (
       keyPressed.current &&
       selectedRun != null &&
-      movedTo != null &&
+      movedToCell &&
       !isEqual(movedTo, gridSelection.current?.cell)
     ) {
-      handleCellActivated(movedTo)
+      onShowCell(movedToCell)
     }
 
     // Clear range stack if cells from the other column are currently selected
@@ -654,23 +661,108 @@ function GlideGrid(
     }
   }
 
-  // If the aside is open, a plain click activates the cell, so the aside shows
-  // the clicked cell. The row marker (column -1) is handled by the grid
-  // selection instead. Ctrl/Cmd-clicks add to the cell selection and
-  // Shift-clicks leave it unchanged, so neither should move the aside.
+  // Glide's editor changes only `data`, so `displayData` still holds the
+  // comment as the edit found it, and `run` the run it was opened on.
+  const handleCellEdited = (_item: Item, value: EditableGridCell) => {
+    if (!isCommentCell(value)) {
+      return
+    }
+
+    const text = asOneLine(value.data)
+    if (text === value.displayData) {
+      return
+    }
+
+    onCommentsEdited([{ run: value.run, text, previous: value.stored }])
+  }
+
+  // Glide would clear each selected comment as its own save; this clears them
+  // as one, with one notice and one Undo, as a paste does.
+  const handleDelete = () => {
+    if (editStatus === 'enabled' && commentColumn !== undefined) {
+      editComments(
+        selectedCommentRows(gridSelection.current, commentColumn).map(
+          (row) => ({ row, text: '' })
+        )
+      )
+    }
+
+    return false
+  }
+
+  const editComments = (rowEdits: CommentRowEdit[]) => {
+    const edits: SaveCommentArgs[] = []
+    for (const { row, text } of rowEdits) {
+      const run = runs[row]
+      const cells = cellsByKey.get(runKey(run))
+      // A run whose page has not loaded has no known comment to start from.
+      if (cells === undefined) {
+        continue
+      }
+
+      const previous = commentText(cells.get(VARIABLES.comment)?.summary.value)
+      if (text !== previous) {
+        edits.push({ run, text, previous })
+      }
+    }
+
+    const { rows, lines } = unloadedRows(rowEdits, {
+      isLoaded: (row) => cellsByKey.has(runKey(runs[row])),
+    })
+    if (rows.length !== 0) {
+      onCommentsEdited(edits, {
+        unloaded: { runs: rows.map((row) => runs[row]), lines },
+      })
+    } else if (edits.length !== 0) {
+      onCommentsEdited(edits)
+    }
+  }
+
+  const handleGridKeyDown = (event: GridKeyEventArgs) => {
+    keyPressed.current = true
+    queueMicrotask(() => {
+      keyPressed.current = false
+    })
+
+    // Our Glide patch opens one selected comment on Backspace, as an input
+    // would; several clear as one save, as Delete clears them.
+    if (
+      event.key === 'Backspace' &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      commentColumn !== undefined &&
+      selectedCommentRows(gridSelection.current, commentColumn).length > 1
+    ) {
+      event.cancel()
+      handleDelete()
+    }
+  }
+
+  // If the aside is open, a plain click moves it to the clicked cell. The row
+  // marker (column -1) is handled by the grid selection instead. Ctrl/Cmd-clicks
+  // add to the cell selection and Shift-clicks leave it unchanged, so neither
+  // should move the aside.
   const handleCellClicked = (item: Item, event: CellClickedEventArgs) => {
+    const withModifier = event.shiftKey || event.ctrlKey || event.metaKey
+    // One click opens a comment, so these keep a way to select it for a copy,
+    // a paste or a Delete.
+    if (withModifier && item[0] === commentColumn) {
+      event.preventDefault()
+    }
+
     if (
       selectedRun == null ||
       item[0] < 0 ||
       event.button !== 0 ||
-      event.shiftKey ||
-      event.ctrlKey ||
-      event.metaKey
+      withModifier
     ) {
       return
     }
 
-    handleCellActivated(item)
+    const cell = toCellId(item)
+    if (cell) {
+      onShowCell(cell)
+    }
   }
 
   const handleCellContextMenu = (
@@ -819,8 +911,11 @@ function GlideGrid(
       getCellsForSelection={true}
       // Copy rides along with the line above, and a column copy asks for
       // every run, which pagination has not fetched, so a paste is short.
-      keybindings={{ copy: false }}
       maxColumnAutoWidth={MAX_FIT_WIDTH}
+      // Glide's macOS default adds Backspace, which the key handler above
+      // keeps for one comment's last letter.
+      keybindings={{ copy: false, delete: 'Delete' }}
+      onDelete={handleDelete}
       // No cell here sets a span, so Glide's scan for one would read
       // cells on every selection change and throw the answer away.
       spanRangeBehavior="allowPartial"
@@ -833,6 +928,7 @@ function GlideGrid(
       onSelectionCleared={() => dispatch(selectionCleared())}
       onCellClicked={handleCellClicked}
       onCellActivated={handleCellActivated}
+      onCellEdited={handleCellEdited}
       // The field's own border shows the focus, as an input's does.
       drawFocusRing={!currentIsField}
       rangeSelect="multi-cell"
