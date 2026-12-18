@@ -1,4 +1,3 @@
-import { Kind, parse } from 'graphql'
 import { sortBy } from 'lodash-es'
 
 import {
@@ -32,36 +31,6 @@ export type MockDataSource = {
 export type Resolution = {
   resolved: boolean
   body: Record<string, unknown>
-}
-
-// The old preview hook inlines each run in an aliased field, not in `variables`,
-// so its runs are read from the document. Exported for that hook's test.
-export function previewRunFields(query: string) {
-  const fields: { alias: string; run: number }[] = []
-
-  for (const definition of parse(query).definitions) {
-    if (definition.kind !== Kind.OPERATION_DEFINITION) {
-      continue
-    }
-    for (const selection of definition.selectionSet.selections) {
-      if (
-        selection.kind !== Kind.FIELD ||
-        selection.name.value !== 'extracted_data'
-      ) {
-        continue
-      }
-      const run = selection.arguments?.find((arg) => arg.name.value === 'run')
-      if (run?.value.kind !== Kind.INT) {
-        continue
-      }
-      fields.push({
-        alias: selection.alias?.value ?? selection.name.value,
-        run: Number(run.value.value),
-      })
-    }
-  }
-
-  return fields
 }
 
 type ResolveOperationOptions = {
