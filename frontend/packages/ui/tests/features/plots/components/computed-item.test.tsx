@@ -17,7 +17,13 @@ const renderItem = async (ui: Parameters<typeof renderWithProviders>[0]) => {
 
 test('an outdated item names the runs with newer data beside a Reload button', async () => {
   const screen = await renderItem(
-    <ComputedItem time={TWO_HOURS_AGO} outdated={[2, 5]} />
+    <ComputedItem
+      time={TWO_HOURS_AGO}
+      outdated={[
+        { proposal: '6996', run: 2 },
+        { proposal: '6996', run: 5 },
+      ]}
+    />
   )
   const item = screen.getByRole('button', {
     name: 'Computed: 2 hours ago. Reload',

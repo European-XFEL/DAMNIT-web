@@ -30,6 +30,8 @@ import {
 const PROPOSAL = '6996'
 const VARIABLE = 'spectrum'
 
+const own = (run: number) => ({ proposal: PROPOSAL, run })
+
 const spectrumFor = (run: number): SavedPreview => ({
   dtype: 'array1d',
   name: VARIABLE,
@@ -66,6 +68,7 @@ function setup(options: Partial<CreatePreviewServerOptions> = {}) {
 
 type Preview = ReturnType<typeof usePreviewPlotData>
 
+// A plot of the open proposal's runs
 async function renderPreview(
   runs: number[],
   wrapper: ReturnType<typeof withProviders>,
@@ -73,7 +76,11 @@ async function renderPreview(
 ) {
   const { result, rerender, unmount, act } = await renderHook(
     (props) =>
-      usePreviewPlotData({ runs: props!.runs, variable: VARIABLE, enabled }),
+      usePreviewPlotData({
+        runs: props!.runs.map(own),
+        variable: VARIABLE,
+        enabled,
+      }),
     { wrapper, initialProps: { runs } }
   )
 
@@ -136,6 +143,35 @@ describe('opening a plot', () => {
     expect(preview().data.traces[0].y?.value).toEqual([1, 2])
   })
 
+  test("a guest proposal's run draws beside the open proposal's run of the same number", async () => {
+    const guest = '900485'
+    const { wrapper } = setup({
+      previewFor: (run, proposal) =>
+        proposal === guest
+          ? { ...spectrumFor(run), data: [7, 8] }
+          : spectrumFor(run),
+    })
+
+    const { result } = await renderHook(
+      () =>
+        usePreviewPlotData({
+          runs: [own(1), { proposal: guest, run: 1 }],
+          variable: VARIABLE,
+          enabled: true,
+        }),
+      { wrapper }
+    )
+
+    await vi.waitFor(() => {
+      expect(result.current.data.traces.map((trace) => trace.y?.value)).toEqual(
+        [
+          [1, 2],
+          [7, 8],
+        ]
+      )
+    })
+  })
+
   // The cache broadcasts the cells' write before the data request settles
   test('a line stays loading until the data it was answered draws', async () => {
     const { wrapper } = setup()
@@ -144,7 +180,7 @@ describe('opening a plot', () => {
     await renderHook(
       () => {
         const { status, data } = usePreviewPlotData({
-          runs: [1, 2],
+          runs: [own(1), own(2)],
           variable: VARIABLE,
           enabled: true,
         })
@@ -186,7 +222,7 @@ describe('opening a plot', () => {
     expect(server.dataRequests()).toEqual([[4]])
     expect(preview().singleRun).toEqual({
       kind: 'heatmap',
-      run: 4,
+      run: own(4),
       hiddenCount: 2,
     })
   })
@@ -251,7 +287,7 @@ describe('waiting out failed reads', () => {
     await vi.advanceTimersByTimeAsync(10)
 
     expect(server.dataRequests()).toEqual([[1, 2, 3], [2], [2]])
-    expect(preview().failedRuns).toEqual([2])
+    expect(preview().failedRuns).toEqual([own(2)])
     expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 3'])
     expect(preview().status).toBe('ready')
   })
@@ -297,7 +333,7 @@ describe('waiting out failed reads', () => {
 
     expect(server.dataRequests()).toEqual([[4], [4], [4]])
     expect(tracedRuns(preview())).toEqual([])
-    expect(preview().failedRuns).toEqual([4])
+    expect(preview().failedRuns).toEqual([own(4)])
     expect(preview().status).toBe('failed')
   })
 
@@ -341,7 +377,7 @@ describe('waiting out failed reads', () => {
     await vi.advanceTimersByTimeAsync(1000)
     await vi.advanceTimersByTimeAsync(2000)
     await vi.advanceTimersByTimeAsync(10)
-    expect(preview().failedRuns).toEqual([2])
+    expect(preview().failedRuns).toEqual([own(2)])
 
     // The live connection comes back
     countReconnect()
@@ -394,7 +430,7 @@ describe('waiting out failed reads', () => {
     expect(
       server.requests.filter(({ fields }) => fields === 'meta')
     ).toHaveLength(3)
-    expect(preview().failedRuns).toEqual([1, 2])
+    expect(preview().failedRuns).toEqual([own(1), own(2)])
     expect(preview().status).toBe('ready')
   })
 })
@@ -731,7 +767,7 @@ describe('reloading newer data', () => {
       expect(preview().data.traces).toHaveLength(2)
     })
 
-    expect(preview().outdated).toEqual([2])
+    expect(preview().outdated).toEqual([own(2)])
     expect(preview().computedAt).toBe(1000)
   })
 
@@ -750,7 +786,7 @@ describe('reloading newer data', () => {
     const { result } = await renderHook(
       () => {
         const preview = usePreviewPlotData({
-          runs: [1, 2],
+          runs: [own(1), own(2)],
           variable: VARIABLE,
           enabled: true,
         })
@@ -764,7 +800,7 @@ describe('reloading newer data', () => {
     )
 
     await vi.waitFor(() => {
-      expect(result.current.outdated).toEqual([2])
+      expect(result.current.outdated).toEqual([own(2)])
     })
   })
 
@@ -787,7 +823,7 @@ describe('reloading newer data', () => {
     times.set(2, 5000)
     pushCell(cache, { run: 2, computedAt: 5000 })
     await vi.waitFor(() => {
-      expect(preview().outdated).toEqual([2])
+      expect(preview().outdated).toEqual([own(2)])
     })
 
     // Reload
@@ -812,7 +848,7 @@ describe('reloading newer data', () => {
     // A push moves run 2's cell on
     pushCell(cache, { run: 2, computedAt: 5000 })
     await vi.waitFor(() => {
-      expect(preview().outdated).toEqual([2])
+      expect(preview().outdated).toEqual([own(2)])
     })
 
     // The table page lands with the time it read before the push, and with run
@@ -821,7 +857,7 @@ describe('reloading newer data', () => {
     pushCell(cache, { run: 1, computedAt: 3000 })
 
     await vi.waitFor(() => {
-      expect(preview().outdated).toEqual([1, 2])
+      expect(preview().outdated).toEqual([own(1), own(2)])
     })
 
     // The plot closes and opens again on the cached data
@@ -831,7 +867,7 @@ describe('reloading newer data', () => {
     await vi.waitFor(() => {
       expect(reopened.preview().data.traces).toHaveLength(2)
     })
-    expect(reopened.preview().outdated).toEqual([1, 2])
+    expect(reopened.preview().outdated).toEqual([own(1), own(2)])
   })
 
   test('a reload that fails tries again on the retry clock, keeping the old trace meanwhile', async () => {
@@ -856,7 +892,7 @@ describe('reloading newer data', () => {
     times.set(2, 5000)
     pushCell(cache, { run: 2, computedAt: 5000 })
     await vi.advanceTimersByTimeAsync(10)
-    expect(preview().outdated).toEqual([2])
+    expect(preview().outdated).toEqual([own(2)])
 
     // Reload, whose first try fails
     preview().reload()
@@ -894,7 +930,7 @@ describe('reloading newer data', () => {
     computedAt = 5000
     pushCell(cache, { run: 1, computedAt: 5000 })
     await vi.waitFor(() => {
-      expect(preview().outdated).toEqual([1])
+      expect(preview().outdated).toEqual([own(1)])
     })
     gone = true
 

@@ -1,12 +1,13 @@
+import type { RunId } from '#src/data/table/table-data.types'
 import { MAX_ATTEMPTS } from '#src/features/plots/utils/preview-runs'
 import { formatRunRanges } from '#src/utils/format'
 
 import type { SingleRunKind } from './plots.types'
 import { PREVIEW_RUN_LIMIT } from './plots.constants'
 
-function listRuns(runs: number[]) {
+function listRuns(runs: RunId[]) {
   const ranges: { first: number; last: number }[] = []
-  for (const run of runs) {
+  for (const { run } of runs) {
     const previous = ranges.at(-1)
     if (previous && run === previous.last + 1) {
       previous.last = run
@@ -19,13 +20,13 @@ function listRuns(runs: number[]) {
   return formatRunRanges(ranges)
 }
 
-export function describeOutdatedRuns(runs: number[]) {
+export function describeOutdatedRuns(runs: RunId[]) {
   const [noun, verb] = runs.length === 1 ? ['Run', 'has'] : ['Runs', 'have']
 
   return `${noun} ${listRuns(runs)} ${verb} newer data.`
 }
 
-export function describeFailedRuns(runs: number[]) {
+export function describeFailedRuns(runs: RunId[]) {
   const noun = runs.length === 1 ? 'Run' : 'Runs'
 
   return `${noun} ${listRuns(runs)} failed to load, after ${MAX_ATTEMPTS} tries.`

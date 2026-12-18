@@ -1,5 +1,6 @@
 import { Text } from '@mantine/core'
 
+import type { RunId } from '#src/data/table/table-data.types'
 import RetryIcon from '#src/components/icons/retry-icon'
 import StatusItem from '#src/components/statuses/status-item'
 import { describeOutdatedRuns } from '#src/features/plots/preview-plot.transforms'
@@ -9,7 +10,7 @@ import { formatClockTime, formatLongDate, formatTimeAgo } from '#src/utils/time'
 type ComputedItemProps = {
   time: number
   // The displayed runs computed again since, which a preview reloads.
-  outdated?: number[]
+  outdated?: RunId[]
   onReload?: () => void
   reloading?: boolean
 }

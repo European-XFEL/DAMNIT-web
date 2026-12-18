@@ -1,11 +1,12 @@
 import RetryIcon from '#src/components/icons/retry-icon'
 import StatusItem from '#src/components/statuses/status-item'
 import { describeFailedRuns } from '#src/features/plots/preview-plot.transforms'
+import type { RunId } from '#src/data/table/table-data.types'
 import { formatRunCount } from '#src/utils/format'
 
 type FailedRunsItemProps = {
   // The runs out of tries for their data, while the others are displayed.
-  runs: number[]
+  runs: RunId[]
   onRetry: () => void
   retrying: boolean
 }
