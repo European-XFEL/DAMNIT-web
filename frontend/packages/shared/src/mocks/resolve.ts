@@ -125,6 +125,10 @@ export async function resolveOperation(
           ),
         })
       }
+      // The mocks hold example data that nobody saves into.
+      case 'EditableQuery': {
+        return resolved({ editable: false, read_only_for_user: false })
+      }
       case 'ProposalMetadata': {
         const metadata = await source.proposalMetadata({
           proposalNumbers: variables.proposalNumbers as number[] | undefined,
