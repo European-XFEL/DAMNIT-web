@@ -10,11 +10,11 @@ from sqlalchemy.ext.asyncio import (
 )
 
 
-async def create_engine(path: Path) -> AsyncEngine:  # noqa: RUF029  # async first
+async def create_engine(path: Path) -> AsyncEngine:  # ruff: ignore[unused-async]  # async first
     return create_async_engine(f"sqlite+aiosqlite:///{path}")
 
 
-async def create_sessionmaker(  # noqa: RUF029  # async first
+async def create_sessionmaker(  # ruff: ignore[unused-async]  # async first
     engine: AsyncEngine,
 ) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)

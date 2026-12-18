@@ -38,18 +38,29 @@ select = [
     "Q",     # flake8-quotes
     "RSE",   # flake8-raise
     "RET",   # flake8-return
-    "TCH",   # flake8-type-checking
+    "TC",    # flake8-type-checking
     "PTH",   # flake8-use-pathlib
     "LOG",   # flake8-logging
 ]
-ignore = ["B018", "B019", "ISC001", "RUF067"]
+ignore = [
+    "useless-expression",
+    "cached-instance-method",
+    "single-line-implicit-string-concatenation",
+    "non-empty-init-module",
+]
 
 [lint.per-file-ignores]
-"tests/*" = ["S101"]
-"scripts/*" = ["S404", "S603"]
-"tests/mock/proposals/build_proposals.py" = ["S404", "S603"]
+"tests/*" = ["assert"]
+"scripts/*" = [
+    "suspicious-subprocess-import",
+    "subprocess-without-shell-equals-true",
+]
+"tests/mock/proposals/build_proposals.py" = [
+    "suspicious-subprocess-import",
+    "subprocess-without-shell-equals-true",
+]
 # DAMNIT's "meta#..." and "var#..." annotations parse as undefined names
-"tests/mock/proposals/*/context.py" = ["F821"]
+"tests/mock/proposals/*/context.py" = ["undefined-name"]
 
 [lint.isort]
 known-local-folder = ["src"]

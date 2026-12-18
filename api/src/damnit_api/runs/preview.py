@@ -71,7 +71,7 @@ def read_preview(proposal, run_id, variable):
     return encode(preview, name=variable)
 
 
-def load_preview(proposal, run_id, variable):  # noqa: C901
+def load_preview(proposal, run_id, variable):  # ruff: ignore[complex-structure]  # one return per reason a preview is missing
     """Read the preview of one run's variable, or the reason it has none."""
     var_data = find_variable(proposal, run_id, variable)
     if var_data is None:
@@ -212,7 +212,7 @@ def get_array(data):
 # Types
 
 
-def get_damnit_type(data, *, type_hint=None):  # noqa: C901
+def get_damnit_type(data, *, type_hint=None):  # ruff: ignore[complex-structure]  # one branch per type hint and shape
     match type_hint:
         case DataType.Image:
             if is_rgb(data):

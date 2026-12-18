@@ -40,6 +40,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - One look for tooltips and popovers.
 - One typography across pages.
 - Plots shrink to fit their view, with no scrollbar.
+- A preview with nothing to plot says why: no such variable, too large, or cannot be plotted.
 
 ### Removed
 
@@ -65,6 +66,9 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - State left over from the previous proposal.
 - Fewer "database is locked" errors in DAMNIT while DAMNIT-web reads.
 - Previews that froze the app for everyone, and slow first loads of preview plots over many runs.
+- Not-found page for a mistyped address in the demo and on the site.
+- Error page with Reload when a page crashes, in place of a stack trace.
+- Preview plots over many runs that left out runs whose data failed to load.
 
 ### Deployment
 

@@ -30,7 +30,7 @@ dependencies = [
     "async-lru~=2.0",
     "ldap3~=2.9",
     "requests~=2.32",
-    "structlog~=24.4",
+    "structlog~=26.1",
     "colorama~=0.4",
     "xarray>=2024.11", # uses datever
     "tsdownsample~=0.1.5",
@@ -48,13 +48,13 @@ dependencies = [
 test = [
     "asgi-lifespan>=2.1.0",
     "faker>=40.28.1",
-    "pytest~=8.2",
-    "pytest-asyncio~=0.26",
+    "pytest~=9.2",
+    "pytest-asyncio~=1.5",
     "pytest-mock~=3.11",
     "pytest-recording>=0.13.4",
     "syrupy>=5.5.2",
 ]
-lint = ["pyright>=1.1.406", "ruff>=0.7"]
+lint = ["pyright>=1.1.406", "ruff>=0.17"]
 docs = [
     "zensical>=0.0.47",
     "mkdocstrings-python>=2.0.3",
@@ -66,7 +66,6 @@ develop = [
     "datamodel-code-generator[http]>=0.35.0",
     "pre-commit>=4.5.1",
     "rich>=14.2.0",
-    "strawberry-graphql[debug-server]>=0.283.3",
 ]
 dev = [
     { include-group = "develop" },

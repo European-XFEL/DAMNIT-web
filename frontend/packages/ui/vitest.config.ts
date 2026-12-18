@@ -41,7 +41,6 @@ export default defineConfig({
             '@apollo/client/link/retry',
             '@apollo/client/link/subscriptions',
             '@apollo/client/link/remove-typename',
-            'graphql',
             'clsx',
           ],
         },

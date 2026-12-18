@@ -35,7 +35,7 @@ repos:
 
     # ruff walks up from each file to find api/ruff.toml or the root ruff.toml
     - repo: https://github.com/astral-sh/ruff-pre-commit
-      rev: v0.15.8
+      rev: v0.17.7
       hooks:
           - id: ruff-check
             files: ^(api|libs|scripts|workers)/

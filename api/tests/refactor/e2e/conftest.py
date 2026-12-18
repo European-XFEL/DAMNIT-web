@@ -98,7 +98,7 @@ async def e2e_client(vcr):
 
 
 @pytest_asyncio.fixture
-async def logged_in_client(e2e_client):  # noqa: RUF029 - must be async to receive the async fixture
+async def logged_in_client(e2e_client):  # ruff: ignore[unused-async]  # must be async to receive the async fixture
     """ASGI client with new login session cookie."""
     e2e_client.cookies.update(mint_session_cookie())
     return e2e_client

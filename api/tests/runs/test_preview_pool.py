@@ -74,7 +74,7 @@ async def post_preview(client, variable):
 async def wait_for_file(path):
     async with asyncio.timeout(10):
         # A worker process writes the file, so no `asyncio.Event` can tell us
-        while not path.exists():  # noqa: ASYNC110
+        while not path.exists():  # ruff: ignore[async-busy-wait]
             await asyncio.sleep(0.01)
 
 

@@ -2,6 +2,7 @@ import { Button, Loader, Stack, Text } from '@mantine/core'
 
 import UnableToDisplayAlert from '#src/components/feedback/unable-to-display-alert'
 import RetryIcon from '#src/components/icons/retry-icon'
+import { MAX_ATTEMPTS } from '#src/features/plots/utils/preview-runs'
 
 type FailedPlotAlertProps = {
   retrying: boolean
@@ -13,7 +14,7 @@ function FailedPlotAlert({ retrying, onRetry }: FailedPlotAlertProps) {
     <UnableToDisplayAlert title="Unable to load the plot">
       <Stack gap={8} align="flex-start">
         <Text size="sm">
-          Its data failed to load. It tries again on its own.
+          Its data failed to load, after {MAX_ATTEMPTS} tries.
         </Text>
         <Button
           size="xs"

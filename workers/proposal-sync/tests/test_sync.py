@@ -1,8 +1,10 @@
 import asyncio
+import os
 import sqlite3
 import time
 from contextlib import closing, suppress
 from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
@@ -19,6 +21,7 @@ from damnit_web.proposal_sync.sync import (
     run_pass,
     run_passes,
 )
+from sqlalchemy.exc import StatementError
 from sqlalchemy.ext.asyncio import create_async_engine
 from structlog.testing import capture_logs
 
@@ -178,6 +181,46 @@ async def test_a_pass_stores_new_folders_with_their_details_and_drops_gone_ones(
     ]
 
 
+@pytest.mark.asyncio
+async def test_a_read_after_the_folder_search_checks_only_the_proposal_folders_mode(
+    root, recorded_mymdc, sessions, monkeypatch
+):
+    _damnit_folder(root, "MID", "202401", 6996)
+    # The recording's path for p6996, which MyMdC gives the read
+    mymdc_folder = Path("tests/mock/data/gpfs/exfel/exp/MID/202401/p006996")
+    checks = []
+    search = sync.find_damnit_folders
+
+    def recording(name, check):
+        def recorded(path, *args, **kwargs):
+            if isinstance(path, str | os.PathLike):
+                checks.append((name, Path(path)))
+            return check(path, *args, **kwargs)
+
+        return recorded
+
+    async def search_then_mark(root):
+        found = await search(root)
+        checks.append(("searched", root))
+        return found
+
+    # A check of a GPFS folder changes nothing to assert, so the test records them.
+    # pathlib's and anyio's checks of a path all end in one of these two
+    monkeypatch.setattr(os, "stat", recording("stat", os.stat))
+    monkeypatch.setattr(os.path, "realpath", recording("realpath", os.path.realpath))
+    monkeypatch.setattr(sync, "find_damnit_folders", search_then_mark)
+
+    await run_pass(root, recorded_mymdc, sessions, now=time.time())
+
+    after_search = checks[checks.index(("searched", root)) + 1 :]
+    # Lazy imports check paths of their own
+    assert [
+        (name, path)
+        for name, path in after_search
+        if path.is_relative_to(root) or path.is_relative_to(mymdc_folder)
+    ] == [("stat", mymdc_folder)]
+
+
 @pytest.fixture
 def unreadable_amore(root, sessions, db_path):  # sessions migrates
     """A stored DAMNIT folder whose cycle folder the search cannot read."""
@@ -229,6 +272,28 @@ async def test_a_pass_over_a_missing_data_root_keeps_every_stored_folder(
     assert _execute(db_path, "SELECT number, damnit_path FROM proposal_meta") == [
         (6996, str(amore))
     ]
+
+
+async def _user_deleted(_client, id):  # ruff: ignore[unused-async]  # stands in for a MyMdC read
+    request = httpx.Request("GET", f"https://in.xfel.eu/metadata/api/users/{id}")
+    msg = "Not Found"
+    raise httpx.HTTPStatusError(
+        msg, request=request, response=httpx.Response(404, request=request)
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_proposal_whose_pi_mymdc_deleted_is_stored_with_no_pi_name(
+    root, recorded_mymdc, sessions, db_path, monkeypatch
+):
+    amore = _damnit_folder(root, "MID", "202401", 6996)
+    monkeypatch.setattr(MyMdCClientMock, "_get_user_by_id", _user_deleted)
+
+    await run_pass(root, recorded_mymdc, sessions, now=time.time())
+
+    assert _execute(
+        db_path, "SELECT number, damnit_path, principal_investigator FROM proposal_meta"
+    ) == [(6996, str(amore), "Unknown")]
 
 
 @pytest.mark.asyncio
@@ -283,6 +348,36 @@ async def test_an_unexpected_error_in_one_read_is_logged_and_the_pass_goes_on(
     errors = [log for log in logs if log["log_level"] == "error"]
     assert [(log["proposal"], log["exc_info"][0]) for log in errors] == [
         (6996, TypeError)
+    ]
+    assert _execute(db_path, "SELECT number FROM proposal_read_failure") == [(6996,)]
+    assert _execute(db_path, "SELECT number, damnit_path FROM proposal_meta") == [
+        (900001, str(amore_900001))
+    ]
+
+
+@pytest.mark.asyncio
+async def test_details_that_cannot_be_stored_are_logged_and_the_pass_goes_on(
+    root, recorded_mymdc, sessions, db_path, monkeypatch, logs
+):
+    _damnit_folder(root, "SPB", "202401", 6996)
+    amore_900001 = _damnit_folder(root, "FXE", "201730", 900001)
+    fetch = sync.fetch_proposal_meta
+
+    async def fetch_with_no_time_zone(client, number, data_root):
+        details = await fetch(client, number, data_root)
+        if number == 6996:
+            # A time with no zone is what the write must survive, so DTZ001 holds
+            details.embargo_ends_at = datetime(2027, 6, 2, 7, 0)  # ruff: ignore[call-datetime-without-tzinfo]
+
+        return details
+
+    monkeypatch.setattr(sync, "fetch_proposal_meta", fetch_with_no_time_zone)
+
+    await run_pass(root, recorded_mymdc, sessions, now=time.time())
+
+    errors = [log for log in logs if log["log_level"] == "error"]
+    assert [(log["proposal"], log["exc_info"][0]) for log in errors] == [
+        (6996, StatementError)
     ]
     assert _execute(db_path, "SELECT number FROM proposal_read_failure") == [(6996,)]
     assert _execute(db_path, "SELECT number, damnit_path FROM proposal_meta") == [

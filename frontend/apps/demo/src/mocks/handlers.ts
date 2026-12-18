@@ -64,9 +64,8 @@ const source: MockDataSource = {
 }
 
 const gqlHandlers = [
-  api.operation(async ({ operationName, query, variables }) => {
+  api.operation(async ({ operationName, variables }) => {
     const resolution = await resolveOperation(operationName, {
-      query,
       variables: variables as Record<string, unknown>,
       source,
     })

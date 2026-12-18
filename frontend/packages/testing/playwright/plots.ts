@@ -1,8 +1,28 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page, type Request } from '@playwright/test'
 
 import { dashboardNav } from './dashboard'
 import { type Cell, cellPoint, gridBox, headerPoint } from './grid'
-import { contextMenu, rightClickCell, rightClickHeader } from './table'
+import {
+  contextMenu,
+  operationNameOf,
+  rightClickCell,
+  rightClickHeader,
+} from './table'
+
+export function previewDataRuns(request: Request) {
+  if (
+    !request.url().includes('/graphql') ||
+    operationNameOf(request) !== 'PreviewDataQuery'
+  ) {
+    return []
+  }
+
+  const { variables } = request.postDataJSON() as {
+    variables: { ids: { run: number }[] }
+  }
+
+  return variables.ids.map(({ run }) => run)
+}
 
 // Glide reads Cmd on macOS and Ctrl elsewhere; ControlOrMeta lets Playwright
 // send the modifier the current platform expects, so this works on every host.

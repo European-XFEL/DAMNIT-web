@@ -406,7 +406,7 @@ def test_standardize_dataarray():
 def test_standardize_image():
     name = "some_image"
     dtype = DamnitType.IMAGE
-    data = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAABQUlEQVR4nAE2Acn+ARvURClMomT2KO"  # noqa: E501
+    data = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAABQUlEQVR4nAE2Acn+ARvURClMomT2KO"  # ruff: ignore[line-too-long]  # one data URL
 
     assert standardize(data, name=name, dtype=dtype.value) == {
         "data": data,

@@ -6,7 +6,7 @@ from fastapi import Depends
 from .. import _mymdc
 
 
-async def get_client() -> clients.MyMdCClient:  # noqa: RUF029  # async first
+async def get_client() -> clients.MyMdCClient:  # ruff: ignore[unused-async]  # async first
     if _mymdc.CLIENT is None:
         msg = "MyMdC client has not been initialized. Call bootstrap() first."
         raise RuntimeError(msg)

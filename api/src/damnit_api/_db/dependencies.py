@@ -13,7 +13,7 @@ async def get_session() -> AsyncIterator[AsyncSession]:
     """Provide a database session for FastAPI dependencies."""
 
     async with damnit_api._db.__SESSION_LOCAL() as session:
-        yield session
+        yield session  # ruff: ignore[yield-in-context-manager-in-async-generator]  # FastAPI closes it
 
 
 DBSession = Annotated[AsyncSession, Depends(get_session)]

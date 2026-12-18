@@ -8,7 +8,11 @@ extend-select = ["TID251"]
 "damnit_api".msg = "Only the API imports `damnit_api`: a library or a tool must run without it."
 
 [lint.per-file-ignores]
-"scripts/**" = ["S404", "S603", "S607"]
-"scripts/**/test_*.py" = ["S101"]
-"libs/*/tests/*" = ["S101"]
-"workers/*/tests/*" = ["S101"]
+"scripts/**" = [
+    "suspicious-subprocess-import",
+    "subprocess-without-shell-equals-true",
+    "start-process-with-partial-path",
+]
+"scripts/**/test_*.py" = ["assert"]
+"libs/*/tests/*" = ["assert"]
+"workers/*/tests/*" = ["assert"]

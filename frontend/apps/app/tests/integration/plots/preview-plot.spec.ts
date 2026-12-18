@@ -132,6 +132,7 @@ test('selecting cells from two runs plots both in one figure', async ({
   await expect(entry).toBeVisible()
   await expect(entry).toContainText('Runs 1-2')
   await expect(plotFigure(page)).toHaveCount(1)
+  await expect(plotFigure(page).locator('.scatterlayer .trace')).toHaveCount(2)
 })
 
 test('right-clicking a scalar cell shows the unable-to-display notice', async ({

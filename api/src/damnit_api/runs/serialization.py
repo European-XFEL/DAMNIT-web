@@ -59,7 +59,7 @@ def finite_points(arr):
     return x[order], y[order]
 
 
-def serialize(value, *, dtype=DamnitType.STRING):  # noqa: C901
+def serialize(value, *, dtype=DamnitType.STRING):  # ruff: ignore[complex-structure]  # one case per DAMNIT type
     if value is None:
         return value, dtype
 

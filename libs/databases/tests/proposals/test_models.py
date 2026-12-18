@@ -55,7 +55,7 @@ def test_a_stored_time_reads_back_in_utc_with_its_zone(engine):
 
 def test_a_time_with_no_zone_is_not_stored(engine):
     with Session(engine) as session:
-        no_zone = datetime(2020, 7, 11, 14, 23, 52)  # noqa: DTZ001  # the case under test
+        no_zone = datetime(2020, 7, 11, 14, 23, 52)  # ruff: ignore[call-datetime-without-tzinfo]  # the case under test
         session.add(_proposal(no_zone))
 
         with pytest.raises(StatementError, match="has no time zone"):

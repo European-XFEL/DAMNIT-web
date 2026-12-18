@@ -10,6 +10,7 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 from strawberry.exceptions import StrawberryGraphQLError
 
@@ -265,8 +266,8 @@ def test_every_proposal_field_and_mutation_holds_its_permission():
 def test_every_write_route_is_listed_with_its_check(web_app):
     write_routes = {
         (method, route.path)
-        for route in web_app.routes
-        for method in getattr(route, "methods", None) or ()
+        for route in iter_route_contexts(web_app.routes)
+        for method in route.methods or ()
         if method not in {"GET", "HEAD", "OPTIONS"}
     }
 

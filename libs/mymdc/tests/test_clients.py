@@ -9,7 +9,7 @@ import pytest
 from damnit_web.mymdc.clients import MyMdCAuth, MyMdCClientAsync
 from damnit_web.mymdc.ports import MyMdCWritesOffError
 
-TOKEN_URL = "https://mymdc.test/oauth/token"  # noqa: S105  # a URL, not a secret
+TOKEN_URL = "https://mymdc.test/oauth/token"  # ruff: ignore[hardcoded-password-string]  # a URL, not a secret
 
 
 @pytest.fixture
@@ -17,7 +17,7 @@ def request_starts(monkeypatch):
     """When each MyMdC API request reached the network, the token request left out."""
     starts = []
 
-    async def respond(_transport, request):  # noqa: RUF029  # stands in for an async method
+    async def respond(_transport, request):  # ruff: ignore[unused-async]  # stands in for an async method
         if str(request.url) == TOKEN_URL:
             return httpx.Response(200, json={"access_token": "t", "expires_in": 3600})
 
@@ -105,7 +105,7 @@ async def test_a_token_that_expires_during_the_wait_is_renewed(auth, monkeypatch
     tokens = iter(["first", "second"])
     sent_with = []
 
-    async def respond(_transport, request):  # noqa: RUF029  # stands in for an async method
+    async def respond(_transport, request):  # ruff: ignore[unused-async]  # stands in for an async method
         if str(request.url) == TOKEN_URL:
             token = next(tokens)
             return httpx.Response(200, json={"access_token": token, "expires_in": 0.1})
@@ -121,6 +121,93 @@ async def test_a_token_that_expires_during_the_wait_is_renewed(auth, monkeypatch
         await client.get("users/2")
 
     assert sent_with == ["Bearer first", "Bearer second"]
+
+
+@pytest.mark.asyncio
+async def test_requests_on_a_cold_client_share_one_token_request(auth, monkeypatch):
+    token_requests = []
+
+    async def respond(_transport, request):
+        if str(request.url) == TOKEN_URL:
+            token_requests.append(request)
+            await asyncio.sleep(0.05)
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 3600})
+
+        return httpx.Response(200, json={})
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", respond)
+
+    async with MyMdCClientAsync(auth) as client:
+        await asyncio.gather(*(client.get(f"users/{user}") for user in range(1, 6)))
+
+    assert len(token_requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_requests_waiting_on_a_failed_token_request_share_its_error(
+    auth, monkeypatch
+):
+    token_requests = []
+
+    async def respond(_transport, request):
+        assert str(request.url) == TOKEN_URL
+        token_requests.append(request)
+        await asyncio.sleep(0.05)
+        msg = "MyMdC did not answer"
+        raise httpx.ConnectTimeout(msg, request=request)
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", respond)
+
+    async with MyMdCClientAsync(auth) as client:
+        results = await asyncio.gather(
+            *(client.get(f"users/{user}") for user in range(1, 6)),
+            return_exceptions=True,
+        )
+
+    assert [type(result) for result in results] == [httpx.ConnectTimeout] * 5
+    assert len(token_requests) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_request_after_a_failed_token_request_asks_again(auth, monkeypatch):
+    token_requests = []
+
+    async def respond(_transport, request):  # ruff: ignore[unused-async]  # stands in for an async method
+        assert str(request.url) == TOKEN_URL
+        token_requests.append(request)
+        msg = "MyMdC did not answer"
+        raise httpx.ConnectTimeout(msg, request=request)
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", respond)
+
+    async with MyMdCClientAsync(auth) as client:
+        with pytest.raises(httpx.ConnectTimeout, match="MyMdC did not answer"):
+            await client.get("users/1")
+        with pytest.raises(httpx.ConnectTimeout, match="MyMdC did not answer"):
+            await client.get("users/2")
+
+    assert len(token_requests) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_failed_token_request_takes_its_request_slot(auth, monkeypatch):
+    token_request_starts = []
+
+    async def respond(_transport, request):  # ruff: ignore[unused-async]  # stands in for an async method
+        assert str(request.url) == TOKEN_URL
+        token_request_starts.append(time.monotonic())
+        return httpx.Response(401, json={"error": "invalid_client"})
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", respond)
+
+    async with MyMdCClientAsync(auth, request_gap=0.2) as client:
+        with pytest.raises(ValueError, match="Invalid response from MyMdC"):
+            await client.get("users/1")
+        with pytest.raises(ValueError, match="Invalid response from MyMdC"):
+            await client.get("users/2")
+
+    assert len(token_request_starts) == 2
+    assert token_request_starts[1] - token_request_starts[0] >= 0.2
 
 
 @pytest.mark.asyncio
