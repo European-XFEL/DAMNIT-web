@@ -84,6 +84,24 @@ test('a run selection refuses a range past the largest safe number', () => {
   })
 })
 
+test("a run selection reads a guest proposal's runs, after the open proposal's", () => {
+  expect(parseRunSelection('900485:1-2, 3')).toEqual({
+    runs: ['3', '900485:1', '900485:2'],
+  })
+})
+
+test('a run selection refuses an entry whose proposal is not a number', () => {
+  expect(parseRunSelection('3, p900485:1')).toEqual({
+    error: '"p900485:1" is not a run or a range',
+  })
+})
+
+test("a run list writes the open proposal's runs first, then each guest proposal's", () => {
+  expect(formatRunSelection(['900485:2', '5', '900485:1', '4', '7001:9'])).toBe(
+    '4-5,7001:9,900485:1-2'
+  )
+})
+
 test('a run list writes runs in a row as one range', () => {
   const firstTwenty = times(20, (index) => String(index + 1))
 
