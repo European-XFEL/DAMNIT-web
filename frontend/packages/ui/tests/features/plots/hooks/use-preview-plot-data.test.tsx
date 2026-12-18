@@ -136,7 +136,7 @@ describe('opening a plot', () => {
     expect(preview().data.traces[0].y?.value).toEqual([1, 2])
   })
 
-  // The cache broadcasts a write a task after the data request settles
+  // The cache broadcasts the cells' write before the data request settles
   test('a line stays loading until the data it was answered draws', async () => {
     const { wrapper } = setup()
     const renders: { status: string; traces: number }[] = []
@@ -253,6 +253,29 @@ describe('waiting out failed reads', () => {
     expect(server.dataRequests()).toEqual([[1, 2, 3], [2], [2]])
     expect(preview().failedRuns).toEqual([2])
     expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 3'])
+    expect(preview().status).toBe('ready')
+  })
+
+  test('a run that leaves the plot while it waits to try again keeps the plot loading no longer', async () => {
+    const { wrapper } = setup({
+      fails: ({ run, fields }) => run === 2 && fields === 'data',
+    })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+
+    // Run 2's data fails, so it waits for the retry clock
+    const { preview, showRuns } = await renderPreview([1, 2], wrapper)
+    await vi.advanceTimersByTimeAsync(10)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(tracedRuns(preview())).toEqual(['Run 1'])
+    expect(preview().status).toBe('loading')
+
+    // Run 2 leaves the plot before the clock fires
+    await showRuns([1])
+    await vi.advanceTimersByTimeAsync(10)
+
     expect(preview().status).toBe('ready')
   })
 
@@ -637,8 +660,8 @@ describe('watching runs change', () => {
     expect(preview().status).toBe('ready')
   })
 
-  test("a run whose data another plot's metadata drops leaves the plot ready, not loading", async () => {
-    const { cache, wrapper } = setup()
+  test("a run whose data another plot's metadata drops is asked for its data again, and draws", async () => {
+    const { server, cache, wrapper } = setup()
     const { preview } = await renderPreview([1, 2], wrapper)
     await vi.waitFor(() => {
       expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
@@ -669,7 +692,10 @@ describe('watching runs change', () => {
     })
 
     await vi.waitFor(() => {
-      expect(tracedRuns(preview())).toEqual(['Run 1'])
+      expect(server.dataRequests()).toEqual([[1, 2], [2]])
+    })
+    await vi.waitFor(() => {
+      expect(tracedRuns(preview())).toEqual(['Run 1', 'Run 2'])
     })
     expect(preview().status).toBe('ready')
   })
@@ -846,6 +872,38 @@ describe('reloading newer data', () => {
     expect(server.dataRequests()).toEqual([[1, 2], [2], [2]])
     expect(preview().outdated).toEqual([])
     expect(preview().reloading).toBe(false)
+  })
+
+  // Apollo's own write of the response would keep the old cell in the run's
+  // cells, so the reload would draw the old data again.
+  test('a reload of a displayed run whose variable is gone says so', async () => {
+    let gone = false
+    let computedAt = 1000
+    const { cache, wrapper } = setup({
+      previewFor: (run) => (gone ? undefined : spectrumFor(run)),
+      computedAtFor: () => computedAt,
+    })
+
+    // Run 1 draws
+    const { preview } = await renderPreview([1], wrapper)
+    await vi.waitFor(() => {
+      expect(tracedRuns(preview())).toEqual(['Run 1'])
+    })
+
+    // A reprocess moves its cell on, and the next one removes the variable
+    computedAt = 5000
+    pushCell(cache, { run: 1, computedAt: 5000 })
+    await vi.waitFor(() => {
+      expect(preview().outdated).toEqual([1])
+    })
+    gone = true
+
+    // Reload
+    preview().reload()
+
+    await vi.waitFor(() => {
+      expect(preview().unavailable).toBe('missing')
+    })
   })
 })
 
