@@ -1,6 +1,7 @@
 """A typed value saves into a copy of a mock proposal's `runs.sqlite`."""
 
 import asyncio
+import json
 import sqlite3
 from contextlib import closing
 
@@ -9,7 +10,12 @@ from damnit.backend.db import DamnitDB
 from damnit.backend.user_variables import UserEditableVariable
 from structlog.testing import capture_logs
 
-from damnit_api.runs.services import is_editable, save_comment, save_variable
+from damnit_api.runs.services import (
+    Saved,
+    is_editable,
+    save_comment,
+    save_variable,
+)
 from damnit_api.runs.session import get_lock
 from damnit_api.shared.errors import (
     DataUnavailableError,
@@ -155,7 +161,7 @@ async def test_a_user_variable_saves_its_text_as_its_type(damnit_dir):
         str(PROPOSAL), RUN_1, "sample_temp", "21.5", previous=None
     )
 
-    assert result is None
+    assert result == Saved(21.5)
     assert read_row(damnit_dir, RUN_1, "sample_temp") == (21.5, "manual-input")
 
 
@@ -166,7 +172,7 @@ async def test_an_infinite_value_saves_over_from_the_text_the_api_sent(damnit_di
         str(PROPOSAL), RUN_1, "sample_temp", "21.5", previous="Infinity"
     )
 
-    assert result is None
+    assert result == Saved(21.5)
     assert read_row(damnit_dir, RUN_1, "sample_temp") == (21.5, "manual-input")
 
 
@@ -178,7 +184,7 @@ async def test_a_retry_of_a_nan_save_that_already_landed_reads_as_saved(damnit_d
         str(PROPOSAL), RUN_1, "sample_temp", "nan", previous=21.5
     )
 
-    assert result is None
+    assert result == Saved(None)
 
 
 async def test_an_integer_past_64_bits_is_refused(damnit_dir):
@@ -189,6 +195,31 @@ async def test_an_integer_past_64_bits_is_refused(damnit_dir):
         await save_variable(
             str(PROPOSAL), RUN_1, "n_shots", "99999999999999999999", previous=None
         )
+
+
+async def test_a_boolean_saves_and_answers_as_the_number_a_read_sends(damnit_dir):
+    with DamnitDB.from_dir(damnit_dir) as db:
+        db.add_user_variable(
+            UserEditableVariable("sample_aligned", "Sample aligned", "boolean")
+        )
+
+    result = await save_variable(
+        str(PROPOSAL), RUN_1, "sample_aligned", "true", previous=None
+    )
+
+    assert json.dumps(result.stored) == "1"
+    assert read_row(damnit_dir, RUN_1, "sample_aligned") == (1, "manual-input")
+
+
+async def test_nan_saves_and_answers_as_no_value(damnit_dir):
+    await save_variable(str(PROPOSAL), RUN_1, "sample_temp", "21.5", previous=None)
+
+    result = await save_variable(
+        str(PROPOSAL), RUN_1, "sample_temp", "nan", previous=21.5
+    )
+
+    assert result == Saved(None)
+    assert read_row(damnit_dir, RUN_1, "sample_temp") == (None, "manual-input")
 
 
 async def test_a_computed_variable_is_refused(damnit_dir):

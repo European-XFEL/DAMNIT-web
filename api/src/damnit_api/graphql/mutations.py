@@ -3,7 +3,7 @@ from strawberry.types import Info
 
 from .. import get_logger
 from ..auth.permissions import PROPOSAL_WRITE_PERMISSIONS, SentOverHTTP
-from ..runs.services import is_editable, save_comment, save_variable
+from ..runs.services import Saved, is_editable, save_comment, save_variable
 from ..runs.types import Any
 from ..shared.errors import ForbiddenError
 from .inputs import DatabaseInput, RunIdInput
@@ -15,7 +15,8 @@ logger = get_logger()
 @strawberry.type
 class SaveResult:
     saved: bool
-    # When not saved, the newer value that changed since the edit began.
+    # When not saved, the newer value that changed since the edit began. A saved
+    # user variable carries the value its text was stored as.
     current: Any | None = None
 
 
@@ -57,13 +58,15 @@ class Mutation:
         """
         await _check_editable(info, database.proposal)
         run_id = run.key()
-        conflict = await save_variable(
+        result = await save_variable(
             database.proposal, run_id, name, text, previous=previous
         )
-        if conflict is None:
-            await _log_saved(info, run_id, name)
+        if not isinstance(result, Saved):
+            return _result(result)
 
-        return _result(conflict)
+        await _log_saved(info, run_id, name)
+
+        return SaveResult(saved=True, current=Any(result.stored))
 
 
 async def _check_editable(info, proposal):

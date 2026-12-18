@@ -2,6 +2,7 @@
 
 import asyncio
 import sqlite3
+from dataclasses import dataclass
 
 import numpy as np
 from damnit_web.damnit import writer
@@ -40,16 +41,40 @@ async def save_comment(proposal, run_id, text, *, previous) -> writer.Conflict |
     return await _save(proposal, run_id, "comment", text, previous, None)
 
 
+@dataclass(frozen=True)
+class Saved:
+    """A save that landed, with the value stored as the API sends it."""
+
+    stored: object
+
+
 async def save_variable(
     proposal, run_id, name, text, *, previous
-) -> writer.Conflict | None:
+) -> writer.Conflict | Saved:
     """Write a user variable from its typed text unless it is no longer `previous`.
 
     Raises InvalidInputError for a name that is not a user variable, or for
     text that its type does not parse, and `DataUnavailableError` when the
     database is still locked after LOCKED_ATTEMPTS tries.
     """
-    return await _save(proposal, run_id, name, text, previous, _as_user_variable)
+    # The comment saves through `save_comment`, even where a user variable has its name.
+    if name == "comment":
+        msg = f"{name!r} is not a user variable"
+        raise InvalidInputError(msg)
+
+    parsed = []
+
+    # The response carries DAMNIT's parse, so the client keeps no parse of its own.
+    def convert(db, name, text):
+        value = _as_user_variable(db, name, text)
+        parsed.append(value)
+        return value
+
+    conflict = await _save(proposal, run_id, name, text, previous, convert)
+    if conflict is not None:
+        return conflict
+
+    return Saved(_as_sent(name, _as_stored(parsed[-1])))
 
 
 async def _save(proposal, run_id, name, text, previous, convert):
@@ -137,11 +162,6 @@ def _write(path, run_id, name, text, previous, convert):
 
 
 def _as_user_variable(db, name, text):
-    # The comment saves through `save_comment`, even where a user variable has its name.
-    if name == "comment":
-        msg = f"{name!r} is not a user variable"
-        raise InvalidInputError(msg)
-
     if text is None or text == "":
         return None
 
@@ -161,6 +181,14 @@ def _as_user_variable(db, name, text):
     if isinstance(value, int) and not -(2**63) <= value < 2**63:
         msg = f"{text!r} is too large for an integer"
         raise InvalidInputError(msg)
+
+    return value
+
+
+def _as_stored(value):
+    # SQLite stores a bool as 0 or 1, which a read then sends.
+    if isinstance(value, bool):
+        return int(value)
 
     return value
 

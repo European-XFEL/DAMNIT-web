@@ -94,6 +94,21 @@ async def test_a_saved_user_variable_reads_back_as_its_type(local_client):
     assert await read_cell(local_client, "sample_temp") == pytest.approx(21.5)
 
 
+async def test_a_saved_user_variable_answers_with_the_value_damnit_parsed(
+    local_client,
+):
+    payload = await post_query(
+        local_client,
+        f"""mutation {{
+          save_variable(
+            {DATABASE}, {RUN_1}, name: "sample_temp", text: "inf", previous: null
+          ) {{ saved current }}
+        }}""",
+    )
+
+    assert payload["data"]["save_variable"] == {"saved": True, "current": "Infinity"}
+
+
 async def test_a_save_on_a_proposal_that_is_not_editable_is_refused(
     local_client, damnit_dir
 ):
