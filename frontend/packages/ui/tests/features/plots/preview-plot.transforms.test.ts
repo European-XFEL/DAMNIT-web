@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 
 import { indexRunCells } from '#src/data/table/table-data.transforms'
 import {
+  describeFailedRuns,
   describeHiddenRuns,
   describeLeftOutRuns,
   describeOutdatedRuns,
@@ -200,6 +201,12 @@ test('reloaded runs of another variable leave the recorded times alone', () => {
       cellsAtPress: cellsAt({ 1: 30 }),
     })
   ).toBe(recorded)
+})
+
+test('several runs that failed to load are named together', () => {
+  expect(describeFailedRuns([3, 4, 5, 9])).toBe(
+    'Runs 3 to 5 and 9 failed to load, after 3 tries.'
+  )
 })
 
 test('one outdated run is named alone', () => {

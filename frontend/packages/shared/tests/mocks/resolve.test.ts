@@ -33,7 +33,6 @@ async function resolveRuns(
   variables: Record<string, unknown>
 ) {
   const { body } = await resolveOperation(operationName, {
-    query: '',
     variables: { proposal: PROPOSAL, ...variables },
     source,
   })
@@ -52,6 +51,15 @@ test('a query that sends no page gets the first 10 runs', async () => {
   const runs = await resolveRuns('TableDataQuery', {})
 
   expect(runs).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+})
+
+test('a preview query that asks for no runs is reported as unmocked', async () => {
+  const { resolved } = await resolveOperation('PreviewMetaQuery', {
+    variables: { proposal: PROPOSAL, variable: 'spectrum' },
+    source,
+  })
+
+  expect(resolved).toBe(false)
 })
 
 test('ids narrow the runs before paging', async () => {

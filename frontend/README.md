@@ -71,13 +71,18 @@ proposals in one file (`typePolicies` in `graphql/type-policies.ts`).
   the lightweight, deferred, and pushed cell sets into one bag per run, keyed by
   name; a held-back blank (an errorless null) never overwrites a value already
   in place.
-- **Preview plots** render straight from the Apollo cache. `extracted_data`
-  fetches one run per call and has no batch field, so `usePreviewPlotData`
-  builds a document that aliases the field per run
-  (`r142: extracted_data(run: 142, ...)`), chunked by run value. One
-  `PreviewChunkLoader` per chunk fetches
-  cache-and-network, while the parent watches the whole aliased document
-  cache-only with `returnPartialData`, so the plot fills in as chunks land.
+- **Preview plots** read each run's `Cell.preview` through `runs(ids:)`, in
+  two kinds of request. The meta request asks each run for its metadata,
+  which the API reads from the file headers. The data requests then fetch
+  only the runs the plot displays: every run of a line, one run of an image or a
+  heatmap. Both kinds write into the cache, where the `Cell.preview` field
+  policy merges them. `usePreviewPlotData` watches the cache with
+  `returnPartialData`, so the plot fills in as requests land.
+
+  The hook sends each request once, and a data request takes 50 runs.
+  The priority link sends the data requests one at a time, ahead of the table's
+  deferred pass. A line arrives as base64 of float64 bytes, and a heatmap as
+  float32.
 
 Liveness comes from the cache. The `run_updates` subscription (`use-proposal`)
 writes changed runs into the normalized cache and, when the run list, variables,

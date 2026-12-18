@@ -32,9 +32,8 @@ type ProposalMetadata = {
   damnit_path: string
 }
 
-// Wire shape of a per-run extracted-data file: the raw values plus their
-// metadata (dtype, dims, coords, attrs). Served verbatim as the ExtractedData
-// query's extracted_data field, exactly as the demo's own handler serves it.
+// A per-run file in the API's old `extracted_data` shape. The mock reshapes it
+// as `Cell.preview`, as it does for the demo.
 type ExtractedData = {
   data: unknown
   dtype: string
@@ -116,7 +115,7 @@ export const XPCS = {
 
   // Per-run extracted data lives beside runs.json, one file per table variable.
   // Read lazily per query: some png payloads are ~190 KB, so only the requested
-  // (run, variable) is loaded when the ExtractedData query fires.
+  // (run, variable) is loaded when a preview query fires.
   extractedData(run: number | string, variable: string): ExtractedData {
     return readJson<ExtractedData>(
       join(base, 'data', String(run)),

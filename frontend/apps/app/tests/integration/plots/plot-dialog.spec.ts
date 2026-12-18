@@ -1,15 +1,14 @@
 import { sortBy, uniq } from 'lodash-es'
 
-import { previewRunFields } from '@damnit-frontend/shared/mocks'
 import { test, expect } from '#tests/integration/fixtures'
 import { WIDE_VIEWPORT } from '@damnit-frontend/testing/playwright/grid'
-import { operationNameOf } from '@damnit-frontend/testing/playwright/table'
 import { openProposal, titleOf } from '#tests/integration/support/example'
 import {
   chooseVariable,
   openPlotDialog,
   plotFigure,
   plotEntry,
+  previewDataRuns,
   submitPlot,
 } from '@damnit-frontend/testing/playwright/plots'
 
@@ -59,19 +58,9 @@ test('plotting a preview for runs "7,9" fetches only runs 7 and 9, not the range
   await openProposal(page, example)
   const dialog = await openPlotDialog(page)
 
-  // A preview inlines its runs into the document, so read them back from it.
   const requestedRuns: number[] = []
   page.on('request', (request) => {
-    if (!request.url().includes('/graphql')) {
-      return
-    }
-    if (operationNameOf(request) !== 'PreviewDataQuery') {
-      return
-    }
-    const { query } = request.postDataJSON() as { query?: string }
-    if (query) {
-      requestedRuns.push(...previewRunFields(query).map((field) => field.run))
-    }
+    requestedRuns.push(...previewDataRuns(request))
   })
 
   // Preview swaps the axes for one Variable field and asks for runs; the

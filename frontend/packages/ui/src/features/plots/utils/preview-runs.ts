@@ -10,7 +10,7 @@ import type {
 // plot over many runs draws as each request lands.
 const DATA_REQUEST_SIZE = 50
 
-const MAX_ATTEMPTS = 3
+export const MAX_ATTEMPTS = 3
 
 export type PreviewFields = 'meta' | 'data'
 
