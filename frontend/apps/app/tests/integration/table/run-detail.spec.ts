@@ -308,7 +308,9 @@ test('escape on a header menu closes the menu and keeps the run', async ({
 }) => {
   await openProposal(page, example)
   await selectRun(page, { row: 0 })
-  await rightClickHeader(page, { col: columnOf(example, 'xgm_intensity') })
+  // The opening aside narrows the grid from the right as it slides in, so a
+  // column on the left stays under the pointer at any point of the slide.
+  await rightClickHeader(page, { col: columnOf(example, 'n_trains') })
   await expect(contextMenu(page)).toBeVisible()
 
   await page.keyboard.press('Escape')
