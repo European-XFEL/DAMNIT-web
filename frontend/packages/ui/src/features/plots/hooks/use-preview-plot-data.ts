@@ -14,6 +14,7 @@ import { useAppSelector } from '#src/app/store/hooks'
 import { parseRunKey, runKey } from '#src/data/table/table-data.transforms'
 import type { RunId } from '#src/data/table/table-data.types'
 import { reconnectCount, retryDelay } from '#src/graphql/live-updates'
+import { formatRun } from '#src/utils/format'
 import type { PlotData, SingleRunKind } from '#src/features/plots/plots.types'
 import {
   CACHED_PREVIEWS_QUERY,
@@ -358,7 +359,7 @@ export function usePreviewPlotData({
   const plotData = plotMeta
     ? {
         traces: displayed.map(({ run, preview }) =>
-          toPlotTrace(preview, { run: String(parseRunKey(run).run) })
+          toPlotTrace(preview, { name: formatRun(parseRunKey(run), proposal) })
         ),
         meta: plotMeta,
       }

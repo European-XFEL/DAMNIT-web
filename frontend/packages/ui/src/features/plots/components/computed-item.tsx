@@ -1,8 +1,9 @@
 import { Text } from '@mantine/core'
 
-import type { RunId } from '#src/data/table/table-data.types'
+import { useAppSelector } from '#src/app/store/hooks'
 import RetryIcon from '#src/components/icons/retry-icon'
 import StatusItem from '#src/components/statuses/status-item'
+import type { RunId } from '#src/data/table/table-data.types'
 import { describeOutdatedRuns } from '#src/features/plots/preview-plot.transforms'
 import { useMinuteClock } from '#src/hooks/use-minute-clock'
 import { formatClockTime, formatLongDate, formatTimeAgo } from '#src/utils/time'
@@ -22,6 +23,7 @@ function ComputedItem({
   reloading = false,
 }: ComputedItemProps) {
   const now = useMinuteClock()
+  const proposal = useAppSelector((state) => state.metadata.proposal.value)
   const isOutdated = outdated.length > 0
   const value = formatTimeAgo(time, { now })
 
@@ -41,7 +43,7 @@ function ComputedItem({
               {formatClockTime(time)}
             </Text>
           </Text>
-          {isOutdated && describeOutdatedRuns(outdated)}
+          {isOutdated && describeOutdatedRuns(outdated, proposal)}
         </>
       }
       aria-label={isOutdated ? `Computed: ${value}.` : undefined}

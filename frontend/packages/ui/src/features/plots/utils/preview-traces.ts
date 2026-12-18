@@ -31,18 +31,19 @@ function decodeCoord(coords: PreviewCoords | null | undefined, dim: string) {
 // cell's own preview object while it is unchanged, so each one is decoded once.
 const traces = new WeakMap<PreviewData, PlotTrace>()
 
-type ToPlotTraceOptions = { run: string }
+// The trace's name, such as `Run 5`
+type ToPlotTraceOptions = { name: string }
 
 export function toPlotTrace(
   value: PreviewData,
-  { run }: ToPlotTraceOptions
+  { name }: ToPlotTraceOptions
 ): PlotTrace {
   const cached = traces.get(value)
   if (cached) {
     return cached
   }
 
-  const trace = decodePlotTrace(value, { run })
+  const trace = decodePlotTrace(value, { name })
   traces.set(value, trace)
 
   return trace
@@ -52,7 +53,7 @@ export function toPlotTrace(
 // has brought it. Each branch reads it as Plot expects for that kind of trace.
 function decodePlotTrace(
   value: PreviewData,
-  { run }: ToPlotTraceOptions
+  { name }: ToPlotTraceOptions
 ): PlotTrace {
   switch (value.dtype) {
     case 'array1d': {
@@ -60,7 +61,7 @@ function decodePlotTrace(
 
       return {
         x: { name: dim, value: decodeCoord(value.coords, dim) },
-        y: { name: `Run ${run}`, value: decodeFloat64(value.data as string) },
+        y: { name, value: decodeFloat64(value.data as string) },
       }
     }
     case 'array2d': {
@@ -77,14 +78,14 @@ function decodePlotTrace(
         values.subarray(row * columns, (row + 1) * columns)
       )
 
-      return { x, y, z: { name: `Run ${run}`, value: z } }
+      return { x, y, z: { name, value: z } }
     }
     default:
       // Everything left plots as a bare value. A new array dtype has to be
       // given its own branch above before it builds.
       value satisfies PreviewScalar
 
-      return { data: { name: `Run ${run}`, value: value.data } }
+      return { data: { name, value: value.data } }
   }
 }
 

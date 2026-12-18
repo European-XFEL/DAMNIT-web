@@ -170,6 +170,7 @@ describe('opening a plot', () => {
         ]
       )
     })
+    expect(tracedRuns(result.current)).toEqual(['Run 1', 'p900485 · run 1'])
   })
 
   // The cache broadcasts the cells' write before the data request settles
