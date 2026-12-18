@@ -9,6 +9,7 @@ import { ViewStatus } from '#src/components/statuses/view-status'
 import { useAppDispatch, useAppSelector } from '#src/app/store/hooks'
 import { hasValue, runKey } from '#src/data/table/table-data.transforms'
 import { useTableMeta } from '#src/data/table/use-table-meta'
+import { useEditable } from '#src/data/table/use-editable'
 import type { PlotSpec } from '#src/types'
 import {
   cellTooltip,
@@ -57,6 +58,7 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
     loadErrors,
     retryNow,
   } = useTableRuns(proposal)
+  const edit = useEditable(proposal)
 
   const dispatch = useAppDispatch()
   const [contextMenu, setContextMenu] = useContextMenu()
@@ -80,6 +82,11 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
     normalizedX,
     contentWidth,
   }) => {
+    // A disabled field takes no focus on the canvas, so it says why at the pointer.
+    if (edit.status === 'disabled' && variable === VARIABLES.comment) {
+      return { kind: 'text', text: edit.reason }
+    }
+
     const cell = cellsByKey.get(runKey(run))?.get(variable)
     if (!cell) {
       return undefined
@@ -192,6 +199,7 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
               onCellHovered={onCellHovered}
               onCellMouseMove={onCellMouseMove}
               onCellActivated={handleCellActivated}
+              editStatus={edit.status}
               onCellContextMenu={handleCellContextMenu}
               onHeaderContextMenu={handleHeaderContextMenu}
             />

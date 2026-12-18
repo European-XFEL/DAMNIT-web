@@ -7,6 +7,7 @@ import {
   type CustomRenderer,
   type GridCell,
   type ImageCell,
+  type InnerGridCell,
   type LoadingCell,
   type NumberCell,
   type TextCell,
@@ -20,7 +21,9 @@ import {
   type CellError,
   type ErrorKind,
 } from '#src/utils/cell-errors'
-import type { CellValue } from '#src/data/table/table-data.types'
+import type { CellValue, RunId } from '#src/data/table/table-data.types'
+import type { EditState } from '#src/data/table/use-editable'
+import { commentText } from '#src/data/table/user-values'
 import type { SparklineValue } from '#src/utils/sparkline'
 import { formatDate, formatNumber } from '#src/utils/format'
 import { FONT_FAMILY_MONO, FONT_SIZES } from '#src/styles/fonts'
@@ -77,11 +80,63 @@ export const textCell = (
   }
 }
 
-type TextWidthOptions = { padding: number }
+// A comment is one line, so a break the DAMNIT GUI, Tinmad or MyMdC stored
+// shows as a space.
+export const asOneLine = (text: string) => text.replace(/\r\n|\r|\n/g, ' ')
 
-// The width a cell's text draws in, inside Glide's padding.
-export function textWidth(cellWidth: number, { padding }: TextWidthOptions) {
-  return cellWidth - 2 * padding
+// Glide's editor keeps the cell it opened on, so the run stays the edited one
+// when a run arrives above it. `stored` keeps the comment's breaks, which the
+// save sends as the value it started from.
+export type CommentCell = TextCell & {
+  run: RunId
+  stored: string
+  field: boolean
+}
+
+type CommentCellOptions = {
+  editStatus: EditState['status']
+  run: RunId
+  lastUpdated?: number
+}
+
+// The one cell Glide's own text editor opens on, and only where the proposal
+// takes edits. It draws as a field, so one click opens it, as in an input.
+export const commentCell = (
+  value: CellValue,
+  { editStatus, run, lastUpdated }: CommentCellOptions
+): CommentCell => {
+  const stored = commentText(value)
+  return {
+    ...textCell(asOneLine(stored), { lastUpdated }),
+    ...(editStatus === 'disabled' && { cursor: 'not-allowed' }),
+    run,
+    stored,
+    field: editStatus !== 'hidden',
+  }
+}
+
+export const isCommentCell = (cell: InnerGridCell): cell is CommentCell =>
+  cell.kind === GridCellKind.Text && 'run' in cell
+
+// The Comment field's outline sits this far inside its cell, clear of Glide's
+// focus ring. The row line takes the cell's top pixel, so 3 above and 2 below
+// leave the same gap on each side.
+export const FIELD_INSET = { side: 3, top: 3, bottom: 2 }
+
+// The field's text stops this far inside the outline's right edge.
+export const FIELD_TEXT_END = 7
+
+type TextWidthOptions = { padding: number; field: boolean }
+
+// The width a cell's text draws in: inside Glide's padding, or in a Comment
+// field from its padding past the outline to FIELD_TEXT_END before its end.
+export function textWidth(
+  cellWidth: number,
+  { padding, field }: TextWidthOptions
+) {
+  return field
+    ? cellWidth - 2 * FIELD_INSET.side - padding - FIELD_TEXT_END
+    : cellWidth - 2 * padding
 }
 
 export const numberCell = (
@@ -357,6 +412,29 @@ const withLoadedWidth = (renderer: GlideRenderer): GlideRenderer =>
       }
     : renderer
 
+// A Comment field draws its text FIELD_INSET further in than Glide's padding
+// and clips it before the outline, so a fit adds both. A reader's has no field
+// and fits 5 px wide.
+const withFieldWidth = (renderer: GlideRenderer): GlideRenderer => {
+  const { measure } = renderer
+  if (renderer.kind !== GridCellKind.Text || measure === undefined) {
+    return renderer
+  }
+
+  return {
+    ...renderer,
+    measure: (ctx, cell, theme) => {
+      const width = measure(ctx, cell, theme)
+      if (!isCommentCell(cell)) {
+        return width
+      }
+
+      const fieldPadding = 2 * FIELD_INSET.side + FIELD_TEXT_END
+      return width + fieldPadding - theme.cellHorizontalPadding
+    },
+  }
+}
+
 // Glide cuts a long text mid-letter, so nothing says there is more.
 const withEllipsis = (renderer: GlideRenderer): GlideRenderer => {
   if (renderer.kind !== GridCellKind.Text) {
@@ -372,6 +450,7 @@ const withEllipsis = (renderer: GlideRenderer): GlideRenderer => {
       const { ctx, rect, theme } = args
       const width = textWidth(rect.width, {
         padding: theme.cellHorizontalPadding,
+        field: isCommentCell(cell) && cell.field,
       })
       const displayData = fitText(cell.displayData, {
         width,
@@ -392,6 +471,7 @@ const withEllipsis = (renderer: GlideRenderer): GlideRenderer => {
 export const GRID_RENDERERS = AllCellRenderers.map(measureInCellFont)
   .map(withShortImageText)
   .map(withLoadedWidth)
+  .map(withFieldWidth)
   .map(withEllipsis)
 
 type MakeCellRenderersOptions = {

@@ -3,6 +3,7 @@ import type {
   RunId,
   TableMeta,
 } from '#src/data/table/table-data.types'
+import type { EditState } from '#src/data/table/use-editable'
 import type { HoveredIndexAtParams } from '#src/utils/sparkline'
 
 export type Scroll = {
@@ -99,6 +100,9 @@ export type RunGridProps = {
   onCellHovered: (cell: HoveredCell | undefined) => void
   onCellMouseMove: (cell: HoveredCell | undefined) => void
   onCellActivated: (cell: CellId) => void
+  // Whether a Comment cell draws as a field, and, once enabled, opens an editor
+  // or takes a paste, which `onCommentsEdited` saves, one batch per edit or paste.
+  editStatus: EditState['status']
   onCellContextMenu: (args: CellMenuArgs) => void
   onHeaderContextMenu: (args: HeaderMenuArgs) => void
 }

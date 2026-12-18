@@ -4,6 +4,7 @@ import { AppShell, getDefaultZIndex, VisuallyHidden } from '@mantine/core'
 import { useDidUpdate, useFocusReturn } from '@mantine/hooks'
 
 import { useAppSelector } from '#src/app/store/hooks'
+import { useEditableRetry } from '#src/data/table/use-editable'
 import StatusBar from '#src/components/statuses/status-bar'
 import { ViewStatusProvider } from '#src/components/statuses/view-status'
 import { PENDING_DELAY, useShownAfter } from '#src/hooks/use-shown-after'
@@ -48,8 +49,10 @@ function DashboardWindow({
 }: DashboardWindowProps) {
   const navCollapsed = useAppSelector(selectNavCollapsed)
   const mobileNavOpened = useAppSelector(selectMobileNavOpened)
+  const proposal = useAppSelector((state) => state.metadata.proposal.value)
   const navRef = useRef<HTMLElement>(null)
   const takenWhileHidden = useTakePlotFromPopup()
+  useEditableRetry(proposal)
 
   // Opening the mobile nav focuses the view on show; closing it hands focus back
   // to the Burger, which useFocusReturn records before that focus moves.

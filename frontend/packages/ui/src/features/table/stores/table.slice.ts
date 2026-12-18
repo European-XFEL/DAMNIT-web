@@ -64,7 +64,10 @@ const initialState: TableState = {
   columnOrder: [],
   // These lead the grid and stay put while it scrolls. Glide freezes a leading
   // run of columns, so `end` is here only because the shape carries it.
-  columnPinning: { start: [VARIABLES.proposal, VARIABLES.run], end: [] },
+  columnPinning: {
+    start: [VARIABLES.proposal, VARIABLES.run, VARIABLES.comment],
+    end: [],
+  },
   // Keyed by variable name; a missing one draws at the default width.
   columnSizing: {},
   // Keyed by runKey, so the selection survives the rows moving under it.

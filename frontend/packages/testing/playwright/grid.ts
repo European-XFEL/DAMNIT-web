@@ -34,7 +34,7 @@ export const REAL_SCROLLBARS = {
 
 // The columns the table pins, in the order it pins them. Mirrors the store's
 // columnPinning.start seed.
-const PINNED_COLUMNS = ['proposal', 'run']
+const PINNED_COLUMNS = ['proposal', 'run', 'comment']
 
 // Every coordinate helper here maps a variable's position in meta order to the
 // column the grid draws. The app pins columns by pulling them to the front, so
@@ -254,7 +254,7 @@ export async function canScroll(page: Page, axis: Axis): Promise<boolean> {
   return track.scroll > track.client
 }
 
-// The centre of a scrollbar thumb, in page coordinates, ready for page.mouse.
+// The center of a scrollbar thumb, in page coordinates, ready for page.mouse.
 export async function scrollbarThumb(page: Page, axis: Axis): Promise<Point> {
   const scroller = gridScroller(page)
   await expect(scroller).toBeVisible()

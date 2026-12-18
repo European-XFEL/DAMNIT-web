@@ -107,9 +107,12 @@ describe('setColumnVisibility', () => {
 describe('columnPinning', () => {
   // Nothing pins or unpins, so the seed is the whole feature: the grid reads it
   // to decide which leading columns to freeze.
-  test('seeds the identity columns pinned to the start, proposal first', () => {
+  test('seeds the identity columns and the comment pinned to the start, proposal first', () => {
     const state = reducer(undefined, { type: 'unknown' })
-    expect(state.columnPinning).toEqual({ start: ['proposal', 'run'], end: [] })
+    expect(state.columnPinning).toEqual({
+      start: ['proposal', 'run', 'comment'],
+      end: [],
+    })
   })
 })
 

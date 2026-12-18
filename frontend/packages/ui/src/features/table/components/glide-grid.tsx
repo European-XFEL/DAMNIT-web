@@ -35,7 +35,10 @@ import { useAppDispatch, useAppSelector } from '#src/app/store/hooks'
 import { runKey } from '#src/data/table/table-data.transforms'
 import { FONT_FAMILY_SANS, FONT_SIZE_DATA, FONT_SIZES } from '#src/styles/fonts'
 import {
+  commentCell,
   errorCell,
+  FIELD_INSET,
+  FIELD_TEXT_END,
   getCell,
   GRID_RENDERERS,
   makeCellRenderers,
@@ -46,6 +49,7 @@ import {
 import { pointerInContent } from '#src/utils/sparkline'
 import { getColumnTitle, getGroupTitle } from '#src/data/table/column-title'
 import { leftBorder } from '#src/features/table/utils/column-lines'
+import { selectedCommentRows } from '#src/features/table/utils/comment-paste'
 import {
   DEFAULT_COLUMN_WIDTH,
   MAX_FIT_WIDTH,
@@ -112,6 +116,65 @@ function paintInnerLine(
   ctx.restore()
 }
 
+// Inset from the cell's edges, where Glide draws the focus ring, and on half
+// pixels so the 1 px outline lands on one row of pixels.
+function traceField(ctx: CanvasRenderingContext2D, rect: Rectangle) {
+  ctx.beginPath()
+  ctx.roundRect(
+    rect.x + FIELD_INSET.side + 0.5,
+    rect.y + FIELD_INSET.top + 0.5,
+    rect.width - 2 * FIELD_INSET.side - 1,
+    rect.height - FIELD_INSET.top - FIELD_INSET.bottom - 1,
+    4
+  )
+}
+
+type PaintFieldOptions = { rect: Rectangle; color: string }
+
+function paintFieldGround(
+  ctx: CanvasRenderingContext2D,
+  { rect, color }: PaintFieldOptions
+) {
+  ctx.save()
+  ctx.fillStyle = color
+  traceField(ctx, rect)
+  ctx.fill()
+  ctx.restore()
+}
+
+function paintFieldOutline(
+  ctx: CanvasRenderingContext2D,
+  { rect, color }: PaintFieldOptions
+) {
+  ctx.save()
+  ctx.strokeStyle = color
+  ctx.lineWidth = 1
+  traceField(ctx, rect)
+  ctx.stroke()
+  ctx.restore()
+}
+
+type DrawInsideFieldOptions = { rect: Rectangle; drawContent: () => void }
+
+// The text starts 8 px inside the outline, where the editor's text opens, and
+// stops short of its right edge, so a long comment no longer runs through it.
+function drawInsideField(
+  ctx: CanvasRenderingContext2D,
+  { rect, drawContent }: DrawInsideFieldOptions
+) {
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(
+    rect.x,
+    rect.y,
+    rect.width - FIELD_INSET.side - FIELD_TEXT_END,
+    rect.height
+  )
+  ctx.clip()
+  ctx.translate(FIELD_INSET.side, 0)
+  drawContent()
+  ctx.restore()
+}
 // Glide gives a click relative to its cell; the menu wants the viewport point.
 function toClientPoint(event: CellClickedEventArgs | HeaderClickedEventArgs) {
   return {
@@ -133,6 +196,7 @@ function GlideGrid(
     onCellHovered,
     onCellMouseMove,
     onCellActivated,
+    editStatus,
     onCellContextMenu,
     onHeaderContextMenu,
   }: RunGridProps,
@@ -255,13 +319,28 @@ function GlideGrid(
       }
 
       const key = runKey(identity)
-      const cell = cellsByKey.get(key)?.get(variable)
-      if (!cell) {
+      const runCells = cellsByKey.get(key)
+      // The run's page has not loaded, so even its comment is not known yet.
+      if (!runCells) {
         return textCell('')
       }
 
-      if (cell.error) {
+      const cell = runCells.get(variable)
+      if (cell?.error) {
         return errorCell(cell.error)
+      }
+
+      // A run nobody commented on has no comment cell, and still takes one.
+      if (variable === VARIABLES.comment) {
+        return commentCell(cell?.summary.value, {
+          editStatus,
+          run: identity,
+          lastUpdated: lastUpdatedByKey.get(key),
+        })
+      }
+
+      if (!cell) {
+        return textCell('')
       }
 
       return getCell({
@@ -270,7 +349,7 @@ function GlideGrid(
         options: { lastUpdated: lastUpdatedByKey.get(key) },
       })
     },
-    [tableColumns, runs, cellsByKey, lastUpdatedByKey]
+    [tableColumns, runs, cellsByKey, lastUpdatedByKey, editStatus]
   )
 
   const selectedColumns = useAppSelector(selectSelectedColumns)
@@ -302,6 +381,7 @@ function GlideGrid(
     const width = gridColumns[args.location[0]].width
     const padding =
       gridTheme.cellHorizontalPadding ?? getDefaultTheme().cellHorizontalPadding
+    const field = editStatus !== 'hidden' && cell.variable === VARIABLES.comment
 
     return {
       ...cell,
@@ -310,7 +390,7 @@ function GlideGrid(
         left: padding,
         width: width - 2 * padding,
       }),
-      contentWidth: textWidth(width, { padding }),
+      contentWidth: textWidth(width, { padding, field }),
     }
   }
 
@@ -348,6 +428,46 @@ function GlideGrid(
     [runs]
   )
 
+  const gridSelection = useMemo<GridSelection>(() => {
+    let columns = CompactSelection.empty()
+    for (const variable of selectedColumns) {
+      const index = columnIndex.get(variable)
+      if (index != null) {
+        columns = columns.add(index)
+      }
+    }
+
+    // The highlight follows the selected run rather than the row it sat on, so
+    // a run arriving above it cannot slide it onto its neighbor.
+    let rows = CompactSelection.empty()
+    for (const key of Object.keys(rowSelection)) {
+      const index = rowIndex.get(key)
+      if (index != null) {
+        rows = rows.add(index)
+      }
+    }
+
+    return {
+      columns,
+      rows,
+      current: toCurrent(selectedCells, columnIndex, rowIndex),
+    }
+  }, [columnIndex, rowIndex, selectedColumns, rowSelection, selectedCells])
+
+  const commentColumn = columnIndex.get(VARIABLES.comment)
+
+  // A selected Comment field draws as a focused input, so Glide's ring around
+  // the current cell gives way to its border. A row selected whole does not.
+  const focusedComments = useMemo(
+    () =>
+      editStatus === 'enabled' && commentColumn !== undefined
+        ? new Set(selectedCommentRows(gridSelection.current, commentColumn))
+        : new Set<number>(),
+    [editStatus, commentColumn, gridSelection]
+  )
+  const currentIsField =
+    editStatus === 'enabled' && gridSelection.current?.cell[0] === commentColumn
+
   const {
     highlightRegions,
     drawHeader: drawFlashHeader,
@@ -369,23 +489,53 @@ function GlideGrid(
   // gray.0, and a shade darker than any selected or flashed fill.
   const innerCellLine = withAlpha(theme.colors.gray[6], 0.055)
   const innerHeaderLine = withAlpha(theme.colors.gray[6], 0.12)
+  // The border every Mantine input in the app has, though its 1.5:1 is under
+  // the 3:1 WCAG 1.4.11 asks where an outline alone marks an input.
+  const fieldOutline = theme.colors.gray[4]
+  const focusedOutline = theme.colors.indigo[7]
+  // Mantine's disabled ground, without its fade, so the comment stays in ink.
+  const fieldGround =
+    editStatus === 'disabled' ? theme.colors.gray[1] : theme.white
 
   // A cell's line is blended to an opaque color, since a one-cell repaint
   // does not clear that pixel first; Glide refills the whole header every time.
   const drawCell = useCallback<DrawCellCallback>(
     (args, drawContent) => {
-      drawContent()
-
       // Glide hands this callback its renderers' draw args, fill included,
       // though the callback's type leaves the fill out.
-      const { ctx, rect, col, cellFillColor } = args as BaseDrawArgs
+      const { ctx, rect, col, row, cellFillColor } = args as BaseDrawArgs
+      const isField =
+        editStatus !== 'hidden' && tableColumns[col]?.id === VARIABLES.comment
+      if (isField) {
+        paintFieldGround(ctx, { rect, color: fieldGround })
+        drawInsideField(ctx, { rect, drawContent })
+      } else {
+        drawContent()
+      }
+
       if (leftBorderOf(col) === 'inner') {
         // A selected row's fill arrives translucent, painted over the cell's own.
         const fill = blend(cellFillColor, args.theme.bgCell)
         paintInnerLine(ctx, { rect, color: blend(innerCellLine, fill) })
       }
+
+      if (isField) {
+        paintFieldOutline(ctx, {
+          rect,
+          color: focusedComments.has(row) ? focusedOutline : fieldOutline,
+        })
+      }
     },
-    [leftBorderOf, innerCellLine]
+    [
+      leftBorderOf,
+      innerCellLine,
+      editStatus,
+      tableColumns,
+      fieldGround,
+      fieldOutline,
+      focusedOutline,
+      focusedComments,
+    ]
   )
   const drawHeader = useCallback<DrawHeaderCallback>(
     (args, drawContent) => {
@@ -425,32 +575,6 @@ function GlideGrid(
     (group: string) => groupDetails[group] ?? { name: group },
     [groupDetails]
   )
-
-  const gridSelection = useMemo<GridSelection>(() => {
-    let columns = CompactSelection.empty()
-    for (const variable of selectedColumns) {
-      const index = columnIndex.get(variable)
-      if (index != null) {
-        columns = columns.add(index)
-      }
-    }
-
-    // The highlight follows the selected run rather than the row it sat on, so
-    // a run arriving above it cannot slide it onto its neighbor.
-    let rows = CompactSelection.empty()
-    for (const key of Object.keys(rowSelection)) {
-      const index = rowIndex.get(key)
-      if (index != null) {
-        rows = rows.add(index)
-      }
-    }
-
-    return {
-      columns,
-      rows,
-      current: toCurrent(selectedCells, columnIndex, rowIndex),
-    }
-  }, [columnIndex, rowIndex, selectedColumns, rowSelection, selectedCells])
 
   // Highlight the row of the current cell in Glide's selected-row tint, without
   // selecting the run (which would open the aside).
@@ -709,6 +833,8 @@ function GlideGrid(
       onSelectionCleared={() => dispatch(selectionCleared())}
       onCellClicked={handleCellClicked}
       onCellActivated={handleCellActivated}
+      // The field's own border shows the focus, as an input's does.
+      drawFocusRing={!currentIsField}
       rangeSelect="multi-cell"
       onCellContextMenu={handleCellContextMenu}
       onHeaderContextMenu={handleHeaderContextMenu}

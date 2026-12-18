@@ -1,7 +1,11 @@
-import { DTYPES } from '#src/constants'
+import { DTYPES, VARIABLES } from '#src/constants'
 import type { Cell } from '#src/data/table/table-data.types'
 import type { CellTooltip } from '#src/features/table/components/tooltips/table-tooltip'
-import { drawsAsText, toSparkline } from '#src/features/table/utils/cells'
+import {
+  asOneLine,
+  drawsAsText,
+  toSparkline,
+} from '#src/features/table/utils/cells'
 import { fitText } from '#src/features/table/utils/fit-text'
 import { hoveredIndexAt, type HoveredIndexAtParams } from '#src/utils/sparkline'
 
@@ -23,8 +27,10 @@ export const cellTooltip = (
   if (dtype === DTYPES.image && typeof value === 'string' && value) {
     return { kind: 'image', src: value }
   }
+  // A comment draws its breaks as spaces.
   if (drawsAsText(dtype) && value != null && value !== '') {
-    const text = String(value)
+    const text =
+      cell.name === VARIABLES.comment ? asOneLine(String(value)) : String(value)
     const drawn = fitText(text, {
       width: pointer.contentWidth,
       measure: measureText,
