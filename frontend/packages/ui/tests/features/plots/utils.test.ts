@@ -146,7 +146,7 @@ test("a preview plot is named by its variable's title", () => {
   ).toBe('Detector image')
 })
 
-test("a plot's runs leave out a guest proposal's run of the same number", () => {
+test("a plot's runs tell a guest proposal's run from the open proposal's run of the same number", () => {
   const allRuns = [
     { proposal: '6996', run: 1 },
     { proposal: '6996', run: 2 },
@@ -154,8 +154,11 @@ test("a plot's runs leave out a guest proposal's run of the same number", () => 
   ]
 
   expect(
-    plotRunIds(allRuns, { proposal: '6996', selection: ['2', '3'] })
-  ).toEqual([{ proposal: '6996', run: 2 }])
+    plotRunIds(allRuns, { proposal: '6996', selection: ['1', '7001:2'] })
+  ).toEqual([
+    { proposal: '6996', run: 1 },
+    { proposal: '7001', run: 2 },
+  ])
 })
 
 test('a line of 20 or more points marks only its lone values', () => {
