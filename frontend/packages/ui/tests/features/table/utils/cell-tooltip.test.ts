@@ -79,4 +79,29 @@ describe('cellTooltip', () => {
 
     expect(cellTooltip(cell, MIDDLE)).toBeUndefined()
   })
+
+  test('shows nothing for a text that fits', () => {
+    const cell = serverCell({
+      ...RUN,
+      name: 'comment',
+      value: 'Dark run',
+      dtype: 'string',
+    })
+
+    expect(cellTooltip(cell, MIDDLE)).toBeUndefined()
+  })
+
+  test('shows a text wider than its cell whole', () => {
+    const value = 'Beam lost after 200 trains'
+    const cell = serverCell({ ...RUN, name: 'comment', value, dtype: 'string' })
+
+    expect(cellTooltip(cell, MIDDLE)).toEqual({ kind: 'text', text: value })
+  })
+
+  test('shows a text of two lines whole', () => {
+    const value = 'Dark run\nno beam'
+    const cell = serverCell({ ...RUN, name: 'motor', value, dtype: 'string' })
+
+    expect(cellTooltip(cell, MIDDLE)).toEqual({ kind: 'text', text: value })
+  })
 })
