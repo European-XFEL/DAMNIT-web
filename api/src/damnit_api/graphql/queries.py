@@ -8,6 +8,7 @@ from .. import get_logger
 from ..auth.permissions import PROPOSAL_VIEW_PERMISSIONS
 from ..metadata.services import _get_proposal_meta, _update_proposal_meta
 from ..runs.repository import async_active_proposal, async_table, order_by_active
+from ..runs.services import is_editable
 from ..runs.session import get_session
 from ..runs.types import KNOWN_DTYPES, DamnitRun, TableMeta
 from .inputs import DatabaseInput, RunIdInput
@@ -255,6 +256,15 @@ class Query:
 
         snapshot = await fetch_metadata(proposal)
         return TableMeta.from_snapshot(snapshot)
+
+    @strawberry.field(permission_classes=PROPOSAL_VIEW_PERMISSIONS)
+    async def editable(self, info: Info, database: DatabaseInput) -> bool:
+        """Whether this API can save into the proposal's runs.
+
+        Whether the user may write is `read_only_for_user`'s answer.
+        """
+        await _ensure_damnit_path(info, database.proposal)
+        return await is_editable(database.proposal)
 
     # Nullable, because a preview asks for many runs in one request, aliasing
     # this field once per run. A non-null field that raises propagates the null

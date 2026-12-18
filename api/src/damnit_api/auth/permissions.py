@@ -1,6 +1,7 @@
 """Strawberry permissions for GraphQL authorization."""
 
 from damnit_web.core.types import proposal_number
+from starlette.websockets import WebSocket
 from strawberry.exceptions import StrawberryGraphQLError
 from strawberry.permission import BasePermission
 from strawberry.types import Info
@@ -18,6 +19,16 @@ class IsAuthenticated(BasePermission):
 
     async def has_permission(self, source, info: Info, **kwargs) -> bool:
         return info.context is not None and info.context.oauth_user is not None
+
+
+class SentOverHTTP(BasePermission):
+    message = "Send a change over HTTP, not over live updates."
+    error_extensions = {"code": ForbiddenError.code}  # ruff: ignore[mutable-class-default]  # Strawberry reads it per class
+
+    async def has_permission(self, source, info: Info, **kwargs) -> bool:
+        # The live updates socket checks no Origin, so a page on a sibling host
+        # could send a change with a writer's session cookie.
+        return not isinstance(info.context.request, WebSocket)
 
 
 class IsProposalViewer(BasePermission):
