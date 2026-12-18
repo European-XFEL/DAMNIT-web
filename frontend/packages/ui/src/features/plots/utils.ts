@@ -1,6 +1,6 @@
 import { sortBy, uniq } from 'lodash-es'
 
-import { getTitleByName } from '#src/data/table/table-data.transforms'
+import { getTitleByName, runKey } from '#src/data/table/table-data.transforms'
 import type { RunId, Variable } from '#src/data/table/table-data.types'
 import type { PlotSpec } from '#src/types'
 
@@ -122,7 +122,6 @@ type PlotRunIdsOptions = {
   selection?: string[]
 }
 
-// A plot names runs by number only, so it leaves out a guest proposal's run.
 export function plotRunIds(
   allRuns: RunId[],
   { proposal, selection }: PlotRunIdsOptions
@@ -131,11 +130,14 @@ export function plotRunIds(
     return allRuns
   }
 
-  const wanted = new Set(selection)
-
-  return allRuns.filter(
-    (run) => run.proposal === proposal && wanted.has(String(run.run))
+  const wanted = new Set(
+    selection.map((token) => {
+      const { proposal: tokenProposal, run } = readRunToken(token)
+      return runKey({ proposal: tokenProposal ?? proposal, run })
+    })
   )
+
+  return allRuns.filter((run) => wanted.has(runKey(run)))
 }
 
 const MARKER_SIZE = 6 // Plotly's default
