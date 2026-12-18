@@ -13,7 +13,7 @@ const VARIABLE = 'xgm'
 const OPTIONS = {
   proposal: PROPOSAL,
   fields: 'data' as const,
-  runs: [1, 2],
+  runs: ['900405:1', '900405:2'],
   variable: VARIABLE,
 }
 
@@ -53,7 +53,11 @@ test("a closed plot's read leaves another plot's identical read to settle", asyn
   closed.abort()
 
   expect(await first).toBeNull()
-  expect(await second).toEqual({ loaded: [1, 2], failed: [], missing: [] })
+  expect(await second).toEqual({
+    loaded: ['900405:1', '900405:2'],
+    failed: [],
+    missing: [],
+  })
 })
 
 test('a read whose request fails, with its plot open, fails every run', async () => {
@@ -66,5 +70,9 @@ test('a read whose request fails, with its plot open, fails every run', async ()
     signal: new AbortController().signal,
   })
 
-  expect(settled).toEqual({ loaded: [], failed: [1, 2], missing: [] })
+  expect(settled).toEqual({
+    loaded: [],
+    failed: ['900405:1', '900405:2'],
+    missing: [],
+  })
 })

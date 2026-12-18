@@ -5,6 +5,7 @@ import { isEqual } from 'lodash-es'
 
 import { useAppSelector } from '#src/app/store/hooks'
 import { ViewStatus } from '#src/components/statuses/view-status'
+import type { RunId } from '#src/data/table/table-data.types'
 import { useTableMeta } from '#src/data/table/use-table-meta'
 import ComputedItem from '#src/features/plots/components/computed-item'
 import FailedPlotAlert from '#src/features/plots/components/failed-plot-alert'
@@ -70,9 +71,8 @@ function PlotContainer({ plot, popupFrame }: PlotContainerProps) {
     [plot.runs, allRuns, proposal]
   )
 
-  const runNumbers = useMemo(() => runIds.map((run) => run.run), [runIds])
-  const previewRuns = runNumbers.slice(0, PREVIEW_RUN_LIMIT)
-  const leftOut = isSummary ? 0 : runNumbers.length - previewRuns.length
+  const previewRuns = runIds.slice(0, PREVIEW_RUN_LIMIT)
+  const leftOut = isSummary ? 0 : runIds.length - previewRuns.length
 
   const { data: summaryData, computedAt: summaryComputedAt } =
     useSummaryPlotData({
@@ -114,7 +114,7 @@ function PlotContainer({ plot, popupFrame }: PlotContainerProps) {
   const retrying = showsFailed && status === 'loading'
 
   // The Not loaded item stays the same way, with the runs its retry asks for
-  const [heldFailedRuns, setHeldFailedRuns] = useState<number[]>([])
+  const [heldFailedRuns, setHeldFailedRuns] = useState<RunId[]>([])
   if (failedRuns.length && !isEqual(failedRuns, heldFailedRuns)) {
     setHeldFailedRuns(failedRuns)
   }
@@ -154,7 +154,7 @@ function PlotContainer({ plot, popupFrame }: PlotContainerProps) {
       )}
       <ViewStatus>
         {singleRun && <SingleRunItem {...singleRun} />}
-        {leftOut > 0 && <RunLimitItem total={runNumbers.length} />}
+        {leftOut > 0 && <RunLimitItem total={runIds.length} />}
         {traces.length > 0 && heldFailedRuns.length > 0 && (
           <FailedRunsItem
             runs={heldFailedRuns}
