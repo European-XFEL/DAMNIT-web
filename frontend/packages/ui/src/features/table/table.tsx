@@ -9,6 +9,7 @@ import { useAppDispatch, useAppSelector } from '#src/app/store/hooks'
 import { hasValue, runKey } from '#src/data/table/table-data.transforms'
 import { useTableMeta } from '#src/data/table/use-table-meta'
 import type { PlotSpec } from '#src/types'
+import { runToken } from '#src/utils/run-token'
 import { cellTooltip } from '#src/features/table/utils/cell-tooltip'
 import { summaryAxes } from '#src/features/table/utils/summary-axes'
 import { TableToolbar } from '#src/features/table/components/table-toolbar'
@@ -133,13 +134,7 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
       return
     }
 
-    // A guest proposal's run is named with its proposal, as the plot's runs
-    // field reads it: `900485:1`.
-    const runs = selectedRuns.map((selected) =>
-      selected.proposal === proposal
-        ? String(selected.run)
-        : `${selected.proposal}:${selected.run}`
-    )
+    const runs = selectedRuns.map((selected) => runToken(selected, proposal))
     const plot = plotEntry(
       { source: 'preview', variables: [variable], runs },
       column.title

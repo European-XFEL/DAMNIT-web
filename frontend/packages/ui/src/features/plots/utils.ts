@@ -3,6 +3,7 @@ import { sortBy, uniq } from 'lodash-es'
 import { getTitleByName, runKey } from '#src/data/table/table-data.transforms'
 import type { RunId, Variable } from '#src/data/table/table-data.types'
 import type { PlotSpec } from '#src/types'
+import { readRunToken } from '#src/utils/run-token'
 
 // "Pulses vs. Run" for a summary, "Detector image" for a preview. A variable
 // with no title goes by its name.
@@ -24,16 +25,6 @@ const RUN_OR_RANGE = /^(?:(\d+)\s*:\s*)?(\d+)(?:\s*-\s*(\d+))?$/
 // Wider than any proposal's runs, so a range or a selection past it is a typo
 // like one zero too many, which would otherwise hang the tab building the list.
 const MAX_RUNS = 10_000
-
-// A plot's run is a token: `5` for the open proposal's run 5, and `900485:5`
-// for a guest proposal's.
-function readRunToken(token: string) {
-  const [proposal, run] = token.includes(':')
-    ? token.split(':')
-    : [undefined, token]
-
-  return { proposal, run: Number(run) }
-}
 
 // The open proposal's runs first, then each guest proposal's by number.
 function sortRunTokens(tokens: Iterable<string>) {
