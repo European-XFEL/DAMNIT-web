@@ -8,11 +8,8 @@ from damnit_web.databases import views
 
 from damnit_api.graphql import subscriptions
 from damnit_api.graphql.metadata import fetch_metadata
-from damnit_api.runs.sqlite import (
-    DatabaseSessionManager,
-    async_active_proposal,
-    async_table,
-)
+from damnit_api.runs.repository import async_active_proposal, async_table
+from damnit_api.runs.session import DatabaseSessionManager
 
 MOCK_DIR = Path(__file__).parent / "mock"
 PROPOSALS_DIR = MOCK_DIR / "proposals"
