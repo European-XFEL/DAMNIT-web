@@ -7,6 +7,10 @@ type TraceChannel<T> = {
 type AxisValues = (number | string)[]
 
 export type PlotTrace = {
+  // The legend's name, in place of the y channel's
+  name?: string
+  // Each point's name on hover
+  text?: string[]
   x?: TraceChannel<AxisValues>
   y?: TraceChannel<AxisValues>
   z?: TraceChannel<ArrayLike<number>[]>

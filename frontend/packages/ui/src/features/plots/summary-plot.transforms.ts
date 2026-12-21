@@ -1,3 +1,5 @@
+import { groupBy, sortBy } from 'lodash-es'
+
 import { DTYPES } from '#src/constants'
 import { hasValue, runKey } from '#src/data/table/table-data.transforms'
 import type { Cell, RunCells, RunId } from '#src/data/table/table-data.types'
@@ -17,6 +19,22 @@ export function drawnCells(
   )
 
   return allNumeric ? cells : null
+}
+
+// With no runs, the open proposal keeps an empty group: a plot with no trace
+// shows "Unable to display the plot" in place of its axes.
+export function runsByProposal(
+  runIds: RunId[],
+  openProposal: string
+): [string, RunId[]][] {
+  if (runIds.length === 0) {
+    return [[openProposal, []]]
+  }
+
+  return sortBy(Object.entries(groupBy(runIds, (id) => id.proposal)), [
+    ([proposal]) => proposal !== openProposal,
+    ([proposal]) => Number(proposal),
+  ])
 }
 
 type NewestComputedTimeOptions = {

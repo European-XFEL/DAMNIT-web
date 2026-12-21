@@ -53,10 +53,22 @@ type Plot = {
  */
 
 const xyTraces = (traces: PlotTrace[]) =>
-  traces.flatMap(({ x, y }) =>
+  traces.flatMap(({ x, y, name, text }) =>
     x?.value == null || y?.value == null
       ? []
-      : [{ x: x.value, y: y.value, name: y.name, type: 'scatter' as const }]
+      : [
+          {
+            x: x.value,
+            y: y.value,
+            name: name ?? y.name,
+            type: 'scatter' as const,
+            ...(text && {
+              text,
+              // The empty <extra> drops the trace's name from beside the point's
+              hovertemplate: '%{text}<br>(%{x}, %{y})<extra></extra>',
+            }),
+          },
+        ]
   )
 
 const scatterPlot = ({ traces }: PlotData): Plot => ({
