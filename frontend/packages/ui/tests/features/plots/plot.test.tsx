@@ -106,3 +106,49 @@ test('a proposal hidden from the legend stays hidden when a new run arrives', as
   )
   expect(drawnTraces()).toHaveLength(1)
 })
+
+test('a proposal hidden from the legend stays hidden when a proposal arrives in front of it', async () => {
+  const meta: PlotMeta = { type: 'scatter' }
+  const host: PlotTrace = {
+    id: '6996',
+    name: 'p6996',
+    x: { name: 'run', value: [39, 40] },
+    y: { name: 'energy', value: [880, 883] },
+  }
+  const hidden: PlotTrace = {
+    id: '900485',
+    name: 'p900485',
+    x: { name: 'run', value: [1, 2, 3] },
+    y: { name: 'energy', value: [512, 515, 519] },
+  }
+  const { container, rerender } = await render(
+    <Plot traces={[host, hidden]} meta={meta} />
+  )
+  const drawnPoints = () => container.querySelectorAll('.scatterlayer .point')
+  await vi.waitFor(() => expect(drawnPoints()).toHaveLength(5))
+
+  // Hide p900485 from the legend
+  await userEvent.click(container.querySelectorAll('.legend .legendtoggle')[1])
+  await vi.waitFor(() => expect(drawnPoints()).toHaveLength(2))
+
+  // p5397's run 40 arrives, sorted in front of p900485
+  await rerender(
+    <Plot
+      traces={[
+        host,
+        {
+          id: '5397',
+          name: 'p5397',
+          x: { name: 'run', value: [40] },
+          y: { name: 'energy', value: [1409] },
+        },
+        hidden,
+      ]}
+      meta={meta}
+    />
+  )
+  await vi.waitFor(() =>
+    expect(container.querySelectorAll('.scatterlayer .trace')).toHaveLength(2)
+  )
+  expect(drawnPoints()).toHaveLength(3)
+})
