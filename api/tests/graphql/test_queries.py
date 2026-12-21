@@ -11,9 +11,9 @@ from damnit_web.core.paths import DAMNIT_PATH
 from sqlalchemy import text
 
 from damnit_api.runs.preview_pool import PreviewPool, new_preview_loader
-from damnit_api.runs.sqlite import (
+from damnit_api.runs.repository import async_variables
+from damnit_api.runs.session import (
     DatabaseSessionManager,
-    async_variables,
     get_damnit_path,
     get_session,
 )
@@ -261,7 +261,7 @@ async def real_damnit_db(mocker, tmp_path):
     DamnitDB.from_dir(proposal_root / DAMNIT_PATH, create=True).close()
 
     mocker.patch(
-        "damnit_api.runs.sqlite.session.find_proposal",
+        "damnit_api.runs.session.find_proposal",
         return_value=str(proposal_root),
     )
     # `registry` is injected by the `Registry` metaclass at class creation.
@@ -486,7 +486,7 @@ async def two_proposal_db(mocker, tmp_path, request):
     DamnitDB.from_dir(proposal_root / DAMNIT_PATH, create=True).close()
 
     mocker.patch(
-        "damnit_api.runs.sqlite.session.find_proposal",
+        "damnit_api.runs.session.find_proposal",
         return_value=str(proposal_root),
     )
     DatabaseSessionManager.registry.pop(proposal, None)  # pyright: ignore[reportAttributeAccessIssue]

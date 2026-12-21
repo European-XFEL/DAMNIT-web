@@ -13,8 +13,8 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.pool import NullPool
 
-from ...shared.const import DEFAULT_PROPOSAL
-from ...utils import Registry, find_proposal
+from ..shared.const import DEFAULT_PROPOSAL
+from ..utils import Registry, find_proposal
 
 # -----------------------------------------------------------------------------
 # Asynchronous
@@ -105,13 +105,21 @@ async def get_database_mtime(proposal) -> int | None:
     return stat.st_mtime_ns
 
 
+def get_lock(proposal) -> asyncio.Lock:
+    """The lock `get_session` and `get_connection` take on this database.
+
+    Hold it around a write that opens the database itself, such as DAMNIT's `DamnitDB`.
+    """
+    return DatabaseSessionManager(proposal)._lock
+
+
 # -----------------------------------------------------------------------------
 # Etc.
 
 
 def get_damnit_path(proposal_number: str = DEFAULT_PROPOSAL) -> str:
     """Returns the directory of the given proposal."""
-    from ...shared.settings import settings
+    from ..shared.settings import settings
 
     if settings.is_local:
         return str(settings.damnit_path)

@@ -177,11 +177,9 @@ export async function mockApi(
   })
 
   await context.route('**/graphql', async (route) => {
-    const { operationName, query, variables } = (route
-      .request()
-      .postDataJSON() ?? {}) as {
+    const { operationName, variables } = (route.request().postDataJSON() ??
+      {}) as {
       operationName: string
-      query: string
       variables?: Record<string, unknown>
     }
 
@@ -200,7 +198,6 @@ export async function mockApi(
 
     try {
       const resolution = await resolveOperation(operationName, {
-        query,
         variables: variables ?? {},
         source,
       })

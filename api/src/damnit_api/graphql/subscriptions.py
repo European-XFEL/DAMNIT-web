@@ -6,7 +6,8 @@ from async_lru import alru_cache
 
 from .. import get_logger
 from ..auth.permissions import PROPOSAL_VIEW_PERMISSIONS
-from ..runs.sqlite import async_latest_rows, async_max, async_table, get_database_mtime
+from ..runs.repository import async_latest_rows, async_max, async_table
+from ..runs.session import get_database_mtime
 from ..runs.types import DamnitRun, TableMeta, Timestamp
 from .inputs import DatabaseInput
 from .metadata import fetch_metadata, read_metadata

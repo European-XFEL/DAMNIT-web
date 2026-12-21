@@ -15,7 +15,6 @@ export {
 export { cellId } from '../constants'
 export {
   MockDataNotFound,
-  previewRunFields,
   resolveOperation,
   type MockDataSource,
 } from './resolve'

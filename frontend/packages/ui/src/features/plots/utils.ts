@@ -97,8 +97,7 @@ type PlotRunIdsOptions = {
   selection?: string[]
 }
 
-// A plot names runs by number only, so it leaves out a guest proposal's run:
-// charting one needs its identity in `extracted_data`, which previews lack.
+// A plot names runs by number only, so it leaves out a guest proposal's run.
 export function plotRunIds(
   allRuns: RunId[],
   { proposal, selection }: PlotRunIdsOptions
@@ -118,9 +117,9 @@ const MARKER_SIZE = 6 // Plotly's default
 // From this length on, Plotly's default draws a trace as a bare line.
 const PLOTLY_POINTS_LINES_ONLY = 20
 
-// A line draws a segment of one point as nothing, so a finite value with no
-// finite neighbor vanishes. Null keeps Plotly's default look.
-export function loneValueMarkerSizes(y: readonly (number | string | null)[]) {
+// A line draws a lone point as nothing, so a finite value whose neighbors are
+// NaN or the array's end vanishes. A null result keeps Plotly's default look.
+export function loneValueMarkerSizes(y: readonly (number | string)[]) {
   if (y.length < PLOTLY_POINTS_LINES_ONLY) {
     return null
   }

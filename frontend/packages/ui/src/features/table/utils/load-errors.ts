@@ -1,6 +1,7 @@
 import { sortBy, upperFirst } from 'lodash-es'
 
 import type { RunId } from '#src/data/table/table-data.types'
+import { formatRunRanges } from '#src/utils/format'
 import type {
   LoadErrors,
   RowRange,
@@ -12,9 +13,6 @@ type RunRange = {
   first: number
   last: number
 }
-
-// "1 to 10, 41 to 50 and 91 to 100", with no comma before the "and".
-const listFormat = new Intl.ListFormat('en-GB')
 
 // What the run count's bubble says about the failed rows, or null when no run
 // failed. Rows come first: their values show once the rows land anyway.
@@ -105,9 +103,5 @@ function byProposal(ranges: RunRange[]) {
 function formatRuns(ranges: RunRange[]) {
   const single = ranges.length === 1 && ranges[0].first === ranges[0].last
 
-  return `${single ? 'run' : 'runs'} ${listFormat.format(ranges.map(formatRange))}`
-}
-
-function formatRange({ first, last }: RunRange) {
-  return first === last ? String(first) : `${first} to ${last}`
+  return `${single ? 'run' : 'runs'} ${formatRunRanges(ranges)}`
 }

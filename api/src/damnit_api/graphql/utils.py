@@ -4,7 +4,8 @@ from typing import Any
 
 from sqlalchemy import select, tuple_
 
-from ..runs.sqlite import async_table, get_session
+from ..runs.repository import async_table
+from ..runs.session import get_session
 
 
 @dataclass
