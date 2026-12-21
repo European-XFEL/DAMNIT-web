@@ -85,10 +85,12 @@ function writeRuns(cache: InMemoryCache, runs: ReturnType<typeof runFor>[]) {
   })
 }
 
+type SetupOptions = { link?: ApolloLink }
+
 function setup(
   runs: ReturnType<typeof runFor>[],
   variables: Record<string, Variable>,
-  { link = new ApolloLink(() => null) }: { link?: ApolloLink } = {}
+  { link = new ApolloLink(() => null) }: SetupOptions = {}
 ) {
   const store = setupStore()
   store.dispatch(setProposalPending(PROPOSAL))

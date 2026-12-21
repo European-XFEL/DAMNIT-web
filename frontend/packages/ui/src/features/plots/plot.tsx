@@ -142,9 +142,11 @@ function isAllowedPlotType(type: unknown): type is AllowedPlotTypes {
   return typeof type === 'string' && Object.keys(PLOTS).includes(type)
 }
 
-function getPlot<T extends AllowedPlotTypes>(
-  plot: PlotData & { meta: { type: T } }
-) {
+type PlotDataOf<T extends AllowedPlotTypes> = PlotData & {
+  meta: { type: T }
+}
+
+function getPlot<T extends AllowedPlotTypes>(plot: PlotDataOf<T>) {
   return PLOTS[plot.meta.type](plot) as ReturnType<(typeof PLOTS)[T]>
 }
 
