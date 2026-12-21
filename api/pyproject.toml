@@ -40,6 +40,7 @@ dependencies = [
     "anyio>=4.11.0",
     "python-ulid[pydantic]>=3.1.0",
     "damnit-web-core",
+    "damnit-web-damnit",
     "damnit-web-databases",
     "damnit-web-mymdc",
 ]

@@ -7,12 +7,8 @@ from strawberry.types.nodes import SelectedField
 from .. import get_logger
 from ..auth.permissions import PROPOSAL_VIEW_PERMISSIONS
 from ..metadata.services import _get_proposal_meta, _update_proposal_meta
-from ..runs.sqlite import (
-    async_active_proposal,
-    async_table,
-    get_session,
-    order_by_active,
-)
+from ..runs.repository import async_active_proposal, async_table, order_by_active
+from ..runs.session import get_session
 from ..runs.types import KNOWN_DTYPES, DamnitRun, TableMeta
 from .inputs import DatabaseInput, RunIdInput
 from .metadata import fetch_metadata
