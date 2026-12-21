@@ -288,8 +288,8 @@ class Query:
 
         run_id = (None, run)
         if id is not None:
-            # A guest run's file is named for its own proposal. `int` keeps a
-            # string such as "../.." out of that file name.
+            # A guest run's file is named for its own proposal. `key()` keeps
+            # a string such as "../.." out of that file name.
             run_id = id.key()
             # DAMNIT reads a proposal of 0 as the active one.
             if run_id[0] <= 0:
