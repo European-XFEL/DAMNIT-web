@@ -63,7 +63,7 @@ def request_id_at_front(logger, method_name, event_dict):
     return event_dict
 
 
-def configure(add_call_site_parameters: bool = True) -> None:
+def configure() -> None:
     """
     Configures logging and sets up Uvicorn to use Structlog.
 
@@ -111,16 +111,12 @@ def configure(add_call_site_parameters: bool = True) -> None:
         structlog.dev.set_exc_info,
         structlog.processors.TimeStamper(fmt="%Y-%m-%dT%H:%M:%SZ", utc=True),
         request_id_at_front,
+        structlog.processors.CallsiteParameterAdder({
+            structlog.processors.CallsiteParameter.FUNC_NAME,
+            structlog.processors.CallsiteParameter.LINENO,
+        }),  # type: ignore[arg-type]
+        pretty_format_name_callsite,
     ]
-
-    if add_call_site_parameters:
-        shared_processors.extend([
-            structlog.processors.CallsiteParameterAdder({
-                structlog.processors.CallsiteParameter.FUNC_NAME,
-                structlog.processors.CallsiteParameter.LINENO,
-            }),  # type: ignore[arg-type]
-            pretty_format_name_callsite,
-        ])
 
     structlog_processors = [*shared_processors, renderer]
     logging_processors = [ProcessorFormatter.remove_processors_meta, renderer]
@@ -151,7 +147,6 @@ def configure(add_call_site_parameters: bool = True) -> None:
     log = structlog.get_logger()
     log.info(
         "Configured Logging",
-        call_site_parameters=add_call_site_parameters,
         log_level=logging.getLevelName(level),
     )
 
