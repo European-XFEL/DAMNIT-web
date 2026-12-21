@@ -13,12 +13,18 @@ const LINE_HEIGHT = rem(22)
 type DataTextProps = {
   children: string
   muted?: boolean
+  className?: string
 }
 
 // Italic when muted, as in the nav's placeholder: the app speaking, not the data.
-export function DataText({ children, muted = false }: DataTextProps) {
+export function DataText({
+  children,
+  muted = false,
+  className,
+}: DataTextProps) {
   return (
     <Text
+      className={className}
       fz={FONT_SIZE_DATA}
       lh={LINE_HEIGHT}
       fs={muted ? 'italic' : undefined}

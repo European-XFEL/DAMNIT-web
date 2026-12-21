@@ -1,0 +1,22 @@
+.fields {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding-bottom: 16px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+}
+
+.value {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Docstrings keep their author's line breaks. */
+.description {
+  white-space: pre-wrap;
+}

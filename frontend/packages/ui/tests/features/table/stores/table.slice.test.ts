@@ -8,10 +8,11 @@ import reducer, {
   columnResized,
   columnsFitted,
   columnWidthsReset,
-  runDeselected,
   runSelected,
+  selectionCleared,
   setColumnVisibility,
   setTagChecked,
+  variableOpened,
 } from '#src/features/table/stores/table.slice'
 
 describe('runSelected', () => {
@@ -21,7 +22,7 @@ describe('runSelected', () => {
       runSelected({ proposal: '900485', run: 5 })
     )
     expect(state.rowSelection).toEqual({ '900485:5': true })
-    expect(state.view.activeVariable).toBeNull()
+    expect(state.view.openVariable).toBeNull()
   })
 
   // The proposal disambiguates a run number that collides across proposals, so
@@ -44,7 +45,7 @@ describe('runSelected', () => {
       cellActivated({ proposal: '900485', run: 5, variable: 'motor' })
     )
     state = reducer(state, runSelected({ proposal: '900485', run: 5 }))
-    expect(state.view.activeVariable).toBeNull()
+    expect(state.view.openVariable).toBeNull()
   })
 
   // Referential stability is the contract: glide is handed a selection rebuilt
@@ -59,18 +60,6 @@ describe('runSelected', () => {
   })
 })
 
-describe('runDeselected', () => {
-  test('empties the row selection and shows every variable', () => {
-    let state = reducer(
-      undefined,
-      cellActivated({ proposal: '900485', run: 5, variable: 'motor' })
-    )
-    state = reducer(state, runDeselected())
-    expect(state.rowSelection).toEqual({})
-    expect(state.view.activeVariable).toBeNull()
-  })
-})
-
 describe('cellActivated', () => {
   test('selects the run its cell belongs to and drills into the variable', () => {
     const state = reducer(
@@ -78,7 +67,31 @@ describe('cellActivated', () => {
       cellActivated({ proposal: '900485', run: 5, variable: 'motor' })
     )
     expect(state.rowSelection).toEqual({ '900485:5': true })
-    expect(state.view.activeVariable).toBe('motor')
+    expect(state.view.openVariable).toBe('motor')
+  })
+})
+
+describe('variableOpened', () => {
+  test('replaces the open run and the cell drilled into', () => {
+    let state = reducer(
+      undefined,
+      cellActivated({ proposal: '900485', run: 5, variable: 'motor' })
+    )
+    state = reducer(state, variableOpened('xgm_intensity'))
+    expect(state.view.openVariable).toBe('xgm_intensity')
+    expect(state.rowSelection).toEqual({})
+  })
+})
+
+describe('selectionCleared', () => {
+  test('closes the cell the aside shows', () => {
+    let state = reducer(
+      undefined,
+      cellActivated({ proposal: '900485', run: 5, variable: 'motor' })
+    )
+    state = reducer(state, selectionCleared())
+    expect(state.rowSelection).toEqual({})
+    expect(state.view.openVariable).toBeNull()
   })
 })
 

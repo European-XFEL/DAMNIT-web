@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react'
 import { Box } from '@mantine/core'
 
+import { useDetailsVariable } from '#src/features/table/hooks/use-details-variable'
 import { useSelectedRun } from '#src/features/table/hooks/use-selected-run'
 import { useAppSelector } from '#src/app/store/hooks'
 import { selectMobileNavOpened } from '#src/features/dashboard/stores/dashboard.selectors'
@@ -23,6 +24,7 @@ function DashboardBody({ main, pending }: DashboardBodyProps) {
   const onTable = useOpenView()?.kind === 'table'
   const proposal = useAppSelector((state) => state.metadata.proposal.value)
   const selectedRun = useSelectedRun()
+  const detailsVariable = useDetailsVariable()
   useReloadSelectedRun({ proposal, run: selectedRun })
   const viewRef = useRef<HTMLDivElement>(null)
 
@@ -31,7 +33,9 @@ function DashboardBody({ main, pending }: DashboardBodyProps) {
       <Box
         ref={viewRef}
         className={classes.view}
-        mod={{ covered: onTable && selectedRun != null }}
+        mod={{
+          covered: onTable && (selectedRun != null || detailsVariable != null),
+        }}
       >
         {pending && <PendingBar />}
         {main}
