@@ -38,7 +38,7 @@ class Query(auth.Query, gql_main.queries.Query, metadata.Query, views.Query):
 
 
 @strawberry.type
-class Mutation(views.Mutation):
+class Mutation(gql_main.mutations.Mutation, views.Mutation):
     pass
 
 

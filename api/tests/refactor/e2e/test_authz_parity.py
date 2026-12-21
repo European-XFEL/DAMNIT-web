@@ -13,6 +13,8 @@ pytestmark = [pytest.mark.vcr, pytest.mark.asyncio]
 # (tests/mock/data/gpfs/, wired in by the conftest)
 ACCESSIBLE_PROPOSAL = 6996
 INACCESSIBLE_PROPOSAL = 700000
+# Released and public, and e2etester opens it without being on its team
+RELEASED_PROPOSAL = 900000
 
 FORBIDDEN_MESSAGE = "Access to this proposal is forbidden."
 
@@ -80,6 +82,47 @@ async def test_accessible_proposal_passes_authorization_unchanged(logged_in_clie
     payload = response.json()
     assert payload.get("errors") is None
     assert payload["data"]["runs"]
+
+
+def save_comment_mutation(proposal: int) -> dict:
+    return {
+        "query": f"""
+            mutation {{
+              save_comment(
+                database: {{proposal: "{proposal}"}},
+                run: {{proposal: "{proposal}", run: 1}},
+                text: "Beam back",
+                previous: null
+              ) {{ saved }}
+            }}
+        """
+    }
+
+
+async def test_save_forbidden_for_non_member(logged_in_client):
+    response = await logged_in_client.post(
+        "/graphql", json=save_comment_mutation(INACCESSIBLE_PROPOSAL)
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["data"] is None
+    assert [e["message"] for e in payload["errors"]] == [
+        "Writing to this proposal is forbidden."
+    ]
+
+
+async def test_save_forbidden_for_outsider_on_released_proposal(logged_in_client):
+    response = await logged_in_client.post(
+        "/graphql", json=save_comment_mutation(RELEASED_PROPOSAL)
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["data"] is None
+    assert [(e["message"], e["extensions"]) for e in payload["errors"]] == [
+        ("Writing to this proposal is forbidden.", {"code": 403})
+    ]
 
 
 async def test_graphql_query_without_session_answers_401(e2e_client):

@@ -8,7 +8,6 @@ from damnit_web.core.types import proposal_number
 from graphql import GraphQLError
 from pydantic import ValidationError
 from pydantic_core import ErrorDetails
-from starlette.websockets import WebSocket
 from strawberry.permission import BasePermission
 from strawberry.scalars import JSON
 from strawberry.types import Info
@@ -17,6 +16,7 @@ from ..auth.permissions import (
     PROPOSAL_VIEW_PERMISSIONS,
     PROPOSAL_WRITE_PERMISSIONS,
     IsAuthenticated,
+    SentOverHTTP,
 )
 from ..graphql.inputs import DatabaseInput
 from ..shared.errors import ForbiddenError, InvalidInputError
@@ -32,16 +32,6 @@ class ViewKind(Enum):
 _LAYOUT_PATCHES = {ViewKind.TABLE: LayoutPatch}
 # Each change stores both ids, and every subscriber gets the tab id.
 _MAX_ID_LENGTH = 64
-
-
-class _SentOverHTTP(BasePermission):
-    message = "Send a change to a saved view over HTTP, not over live updates."
-    error_extensions = {"code": ForbiddenError.code}  # ruff: ignore[mutable-class-default]  # Strawberry reads it per class
-
-    async def has_permission(self, source, info: Info, **kwargs) -> bool:
-        # The live updates socket checks no Origin, so a page on a sibling host
-        # could send a change with a writer's session cookie.
-        return not isinstance(info.context.request, WebSocket)
 
 
 class _ViewsWritable(BasePermission):
@@ -123,7 +113,7 @@ class Query:
 class Mutation:
     # Ahead of the write check, so a refusal here never reads MyMdC.
     @strawberry.mutation(
-        permission_classes=[_SentOverHTTP, _ViewsWritable, *PROPOSAL_WRITE_PERMISSIONS]
+        permission_classes=[SentOverHTTP, _ViewsWritable, *PROPOSAL_WRITE_PERMISSIONS]
     )
     async def change_default_view(
         self,
