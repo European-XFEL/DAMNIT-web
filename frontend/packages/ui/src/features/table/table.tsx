@@ -1,15 +1,19 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Stack, rem } from '@mantine/core'
 import { IconInfoCircle } from '@tabler/icons-react'
 
 import { VARIABLES } from '#src/constants'
 import PlotKindIcon from '#src/components/icons/plot-kind-icon'
+import { FONT_FAMILY_SANS, FONT_SIZE_DATA } from '#src/styles/fonts'
 import { ViewStatus } from '#src/components/statuses/view-status'
 import { useAppDispatch, useAppSelector } from '#src/app/store/hooks'
 import { hasValue, runKey } from '#src/data/table/table-data.transforms'
 import { useTableMeta } from '#src/data/table/use-table-meta'
 import type { PlotSpec } from '#src/types'
-import { cellTooltip } from '#src/features/table/utils/cell-tooltip'
+import {
+  cellTooltip,
+  textMeasurer,
+} from '#src/features/table/utils/cell-tooltip'
 import { summaryAxes } from '#src/features/table/utils/summary-axes'
 import { TableToolbar } from '#src/features/table/components/table-toolbar'
 import { RunCountItem } from '#src/features/table/components/run-count-item'
@@ -67,6 +71,9 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
     gridRef.current?.resetColumnWidths()
   }, [])
 
+  const [measureText] = useState(() =>
+    textMeasurer(`${FONT_SIZE_DATA}px ${FONT_FAMILY_SANS}`)
+  )
   const resolveTooltip: ResolveTooltip = ({
     run,
     variable,
@@ -78,7 +85,7 @@ function Table({ onPlot, plotWindowLink }: TableProps) {
       return undefined
     }
 
-    return cellTooltip(cell, { normalizedX, contentWidth })
+    return cellTooltip(cell, { normalizedX, contentWidth, measureText })
   }
   const {
     onCellHovered,

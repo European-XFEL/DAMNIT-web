@@ -7,6 +7,10 @@ import type {
 // double-clicking it writes the user's own width to the store instead.
 export const DEFAULT_COLUMN_WIDTH = 100
 
+// A fit stops here, so one long comment or name cannot take the screen; a drag
+// still reaches Glide's 500.
+export const MAX_FIT_WIDTH = 240
+
 type ChangedWidthsOptions = {
   // The columns on screen, so a hidden one is never named.
   columns: TableColumn[]

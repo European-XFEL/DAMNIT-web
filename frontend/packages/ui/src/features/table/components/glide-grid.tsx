@@ -41,11 +41,15 @@ import {
   makeCellRenderers,
   numberCell,
   textCell,
+  textWidth,
 } from '#src/features/table/utils/cells'
 import { pointerInContent } from '#src/utils/sparkline'
 import { getColumnTitle, getGroupTitle } from '#src/data/table/column-title'
 import { leftBorder } from '#src/features/table/utils/column-lines'
-import { DEFAULT_COLUMN_WIDTH } from '#src/features/table/utils/column-widths'
+import {
+  DEFAULT_COLUMN_WIDTH,
+  MAX_FIT_WIDTH,
+} from '#src/features/table/utils/column-widths'
 import { useRehoverAtCursor } from '#src/features/table/hooks/use-rehover-at-cursor'
 import { useScrollToView } from '#src/features/table/hooks/use-scroll-to-view'
 import { useColumnResize } from '#src/features/table/hooks/use-column-resize'
@@ -306,6 +310,7 @@ function GlideGrid(
         left: padding,
         width: width - 2 * padding,
       }),
+      contentWidth: textWidth(width, { padding }),
     }
   }
 
@@ -691,6 +696,7 @@ function GlideGrid(
       // Copy rides along with the line above, and a column copy asks for
       // every run, which pagination has not fetched, so a paste is short.
       keybindings={{ copy: false }}
+      maxColumnAutoWidth={MAX_FIT_WIDTH}
       // No cell here sets a span, so Glide's scan for one would read
       // cells on every selection change and throw the answer away.
       spanRangeBehavior="allowPartial"
