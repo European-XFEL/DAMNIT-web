@@ -175,6 +175,9 @@ const Plot = ({ traces, meta }: PlotProps) => {
   const defaultLayout = {
     template: PLOT_TEMPLATE,
     autosize: true,
+    // Each render is a new figure to Plotly, which would show a trace hidden
+    // from the legend again. A new plot remounts this, so a fixed value holds.
+    legend: { uirevision: true },
     xaxis: { title: { text: meta.x?.name } },
     yaxis: { title: { text: meta.y?.name } },
   } satisfies Layout
