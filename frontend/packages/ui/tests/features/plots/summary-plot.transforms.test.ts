@@ -2,7 +2,10 @@ import { expect, test } from 'vitest'
 
 import { indexRunCells } from '#src/data/table/table-data.transforms'
 import type { CellValue, Run } from '#src/data/table/table-data.types'
-import { newestComputedTime } from '#src/features/plots/summary-plot.transforms'
+import {
+  newestComputedTime,
+  runsByProposal,
+} from '#src/features/plots/summary-plot.transforms'
 
 const PROPOSAL = '6996'
 
@@ -110,4 +113,32 @@ test('a summary plot whose drawn values carry no time has no data age', () => {
   ]
 
   expect(newestDrawnTime(runs, ['run', 'energy'])).toBeNull()
+})
+
+test('a summary plot groups guest runs by proposal, lowest number first, after the open proposal', () => {
+  const groups = runsByProposal(
+    [
+      { proposal: '900485', run: 1 },
+      { proposal: '5397', run: 40 },
+      { proposal: PROPOSAL, run: 40 },
+      { proposal: '5397', run: 41 },
+    ],
+    PROPOSAL
+  )
+
+  expect(groups).toEqual([
+    ['6996', [{ proposal: '6996', run: 40 }]],
+    [
+      '5397',
+      [
+        { proposal: '5397', run: 40 },
+        { proposal: '5397', run: 41 },
+      ],
+    ],
+    ['900485', [{ proposal: '900485', run: 1 }]],
+  ])
+})
+
+test('a summary plot of no runs keeps an empty group for the open proposal', () => {
+  expect(runsByProposal([], PROPOSAL)).toEqual([['6996', []]])
 })
