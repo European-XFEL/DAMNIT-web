@@ -77,18 +77,14 @@ def configure(add_call_site_parameters: bool = True) -> None:
 
     from .shared.settings import settings
 
-    debug = settings.debug
-    level = settings.log_level
-
-    if isinstance(level, str):
-        level = logging.getLevelNamesMapping()[level.upper()]
+    level = logging.getLevelNamesMapping()[settings.log_level.upper()]
 
     level_styles = structlog.dev.ConsoleRenderer.get_default_level_styles()
 
-    if debug:
+    if settings.debug:
         level_styles["debug"] = colorama.Fore.MAGENTA
 
-    if debug:
+    if settings.debug:
         try:
             import rich as _  # ruff: ignore[unused-import]
 
