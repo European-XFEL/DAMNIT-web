@@ -43,16 +43,23 @@ const PLOTTED = ['energy', 'intensity']
 const runIdsFor = (runs: number[]): RunId[] =>
   runs.map((run) => ({ proposal: PROPOSAL, run }))
 
-// One run as the server sends it, with a value per plotted variable.
-const runFor = (run: number, values: Record<string, unknown>) => ({
+type RunForOptions = { proposal?: string }
+
+// One run as the server sends it, with a value per plotted variable. A guest
+// proposal's run names its own proposal, under the open proposal's database.
+const runFor = (
+  run: number,
+  values: Record<string, unknown>,
+  { proposal = PROPOSAL }: RunForOptions = {}
+) => ({
   __typename: 'DamnitRun',
   database: PROPOSAL,
-  proposal: PROPOSAL,
+  proposal,
   run,
   cells: Object.entries(values).map(([name, value]) =>
     serverCell({
       database: PROPOSAL,
-      proposal: PROPOSAL,
+      proposal,
       run,
       name,
       value,
@@ -134,12 +141,36 @@ test('charts a point per run from the values in the cache', async () => {
 
   const { result } = await renderSummary(runIdsFor([1, 2, 3]), wrapper)
 
-  const [trace] = result.current.data!.traces
+  const { traces } = result.current.data!
+  expect(traces).toHaveLength(1)
+  const [trace] = traces
   expect(trace.x?.value).toEqual([1, 2, 3])
   expect(trace.y?.value).toEqual([10, 20, 30])
+  expect(trace.text).toEqual(['Run 1', 'Run 2', 'Run 3'])
   expect(trace.x?.name).toBe('Photon energy')
   expect(trace.y?.name).toBe('Beam intensity')
   expect(result.current.data!.meta.type).toBe('scatter')
+})
+
+test("charts a guest proposal's runs as their own trace, named on hover", async () => {
+  const GUEST = '5397'
+  const { wrapper } = setup(
+    [
+      runFor(40, numbersFor(40)),
+      runFor(40, { energy: 40, intensity: 1744 }, { proposal: GUEST }),
+    ],
+    titled
+  )
+
+  const { result } = await renderSummary(
+    [...runIdsFor([40]), { proposal: GUEST, run: 40 }],
+    wrapper
+  )
+
+  expect(result.current.data!.traces).toMatchObject([
+    { name: 'p6996', text: ['Run 40'], y: { value: [400] } },
+    { name: 'p5397', text: ['p5397 · run 40'], y: { value: [1744] } },
+  ])
 })
 
 test('charts only the runs whose plotted variables are all numbers', async () => {
