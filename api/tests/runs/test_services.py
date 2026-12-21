@@ -8,14 +8,10 @@ from contextlib import closing
 import pytest
 from damnit.backend.db import DamnitDB
 from damnit.backend.user_variables import UserEditableVariable
+from damnit_web.damnit.writer import Saved
 from structlog.testing import capture_logs
 
-from damnit_api.runs.services import (
-    Saved,
-    is_editable,
-    save_comment,
-    save_variable,
-)
+from damnit_api.runs.services import is_editable, save_comment, save_variable
 from damnit_api.runs.session import get_lock
 from damnit_api.shared.errors import (
     DataUnavailableError,
@@ -49,7 +45,7 @@ def read_row(damnit_dir, run_id, name):
 async def test_a_save_writes_the_value_as_manual_input(damnit_dir):
     result = await save_comment(str(PROPOSAL), RUN_1, "Beam back", previous="Beam lost")
 
-    assert result is None
+    assert result == Saved(1, "comment", "Beam back")
     assert read_row(damnit_dir, RUN_1, "comment") == ("Beam back", "manual-input")
 
 
@@ -58,7 +54,7 @@ async def test_a_first_comment_saves_when_the_editor_started_from_empty_text(
 ):
     result = await save_comment(str(PROPOSAL), (PROPOSAL, 2), "Dark run", previous="")
 
-    assert result is None
+    assert result == Saved(2, "comment", "Dark run")
     assert read_row(damnit_dir, (PROPOSAL, 2), "comment") == (
         "Dark run",
         "manual-input",
@@ -87,7 +83,7 @@ async def test_a_save_that_finds_the_database_locked_lands_on_a_retry(
         await asyncio.wait_for(locked_out_once(logs), timeout=10)
         writer.rollback()
 
-    assert await save is None
+    assert await save == Saved(1, "comment", "Beam back")
     assert read_row(damnit_dir, RUN_1, "comment") == ("Beam back", "manual-input")
 
 
@@ -153,7 +149,7 @@ async def test_a_read_goes_on_while_a_save_waits_on_a_busy_file(damnit_dir):
         assert await asyncio.wait_for(is_editable(str(PROPOSAL)), timeout=5) is True
         writer.rollback()
 
-    assert await save is None
+    assert await save == Saved(1, "comment", "Beam back")
 
 
 async def test_a_user_variable_saves_its_text_as_its_type(damnit_dir):
@@ -161,7 +157,7 @@ async def test_a_user_variable_saves_its_text_as_its_type(damnit_dir):
         str(PROPOSAL), RUN_1, "sample_temp", "21.5", previous=None
     )
 
-    assert result == Saved(21.5)
+    assert result == Saved(1, "sample_temp", 21.5)
     assert read_row(damnit_dir, RUN_1, "sample_temp") == (21.5, "manual-input")
 
 
@@ -172,7 +168,7 @@ async def test_an_infinite_value_saves_over_from_the_text_the_api_sent(damnit_di
         str(PROPOSAL), RUN_1, "sample_temp", "21.5", previous="Infinity"
     )
 
-    assert result == Saved(21.5)
+    assert result == Saved(1, "sample_temp", 21.5)
     assert read_row(damnit_dir, RUN_1, "sample_temp") == (21.5, "manual-input")
 
 
@@ -184,7 +180,8 @@ async def test_a_retry_of_a_nan_save_that_already_landed_reads_as_saved(damnit_d
         str(PROPOSAL), RUN_1, "sample_temp", "nan", previous=21.5
     )
 
-    assert result == Saved(None)
+    assert result == Saved(1, "sample_temp", None)
+    assert read_row(damnit_dir, RUN_1, "sample_temp") == (None, "manual-input")
 
 
 async def test_an_integer_past_64_bits_is_refused(damnit_dir):
@@ -209,17 +206,6 @@ async def test_a_boolean_saves_and_answers_as_the_number_a_read_sends(damnit_dir
 
     assert json.dumps(result.stored) == "1"
     assert read_row(damnit_dir, RUN_1, "sample_aligned") == (1, "manual-input")
-
-
-async def test_nan_saves_and_answers_as_no_value(damnit_dir):
-    await save_variable(str(PROPOSAL), RUN_1, "sample_temp", "21.5", previous=None)
-
-    result = await save_variable(
-        str(PROPOSAL), RUN_1, "sample_temp", "nan", previous=21.5
-    )
-
-    assert result == Saved(None)
-    assert read_row(damnit_dir, RUN_1, "sample_temp") == (None, "manual-input")
 
 
 async def test_a_computed_variable_is_refused(damnit_dir):

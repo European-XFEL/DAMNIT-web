@@ -2,7 +2,6 @@
 
 import asyncio
 import sqlite3
-from dataclasses import dataclass
 
 import numpy as np
 from damnit_web.damnit import writer
@@ -32,7 +31,9 @@ async def is_editable(proposal) -> bool:
     return await asyncio.to_thread(writer.is_editable, path)
 
 
-async def save_comment(proposal, run_id, text, *, previous) -> writer.Conflict | None:
+async def save_comment(
+    proposal, run_id, text, *, previous
+) -> writer.Conflict | writer.Saved:
     """Write the run's comment unless it is no longer `previous`.
 
     `run_id` is the run's (proposal, run) pair. Raises `DataUnavailableError` when
@@ -41,16 +42,9 @@ async def save_comment(proposal, run_id, text, *, previous) -> writer.Conflict |
     return await _save(proposal, run_id, "comment", text, previous, None)
 
 
-@dataclass(frozen=True)
-class Saved:
-    """A save that landed, with the value stored as the API sends it."""
-
-    stored: object
-
-
 async def save_variable(
     proposal, run_id, name, text, *, previous
-) -> writer.Conflict | Saved:
+) -> writer.Conflict | writer.Saved:
     """Write a user variable from its typed text unless it is no longer `previous`.
 
     Raises InvalidInputError for a name that is not a user variable, or for
@@ -62,19 +56,8 @@ async def save_variable(
         msg = f"{name!r} is not a user variable"
         raise InvalidInputError(msg)
 
-    parsed = []
-
     # The response carries DAMNIT's parse, so the client keeps no parse of its own.
-    def convert(db, name, text):
-        value = _as_user_variable(db, name, text)
-        parsed.append(value)
-        return value
-
-    conflict = await _save(proposal, run_id, name, text, previous, convert)
-    if conflict is not None:
-        return conflict
-
-    return Saved(_as_sent(name, _as_stored(parsed[-1])))
+    return await _save(proposal, run_id, name, text, previous, _as_user_variable)
 
 
 async def _save(proposal, run_id, name, text, previous, convert):
@@ -139,7 +122,7 @@ def _write(path, run_id, name, text, previous, convert):
     proposal, run = run_id
     # The library's messages name the file's path, which a client never sees.
     try:
-        conflicts = writer.write_values(
+        [result] = writer.write_values(
             path,
             proposal,
             [writer.Change(run, name, text, previous)],
@@ -158,7 +141,7 @@ def _write(path, run_id, name, text, previous, convert):
         msg = "This proposal cannot be edited here."
         raise ForbiddenError(msg) from err
 
-    return conflicts[0] if conflicts else None
+    return result
 
 
 def _as_user_variable(db, name, text):
@@ -181,14 +164,6 @@ def _as_user_variable(db, name, text):
     if isinstance(value, int) and not -(2**63) <= value < 2**63:
         msg = f"{text!r} is too large for an integer"
         raise InvalidInputError(msg)
-
-    return value
-
-
-def _as_stored(value):
-    # SQLite stores a bool as 0 or 1, which a read then sends.
-    if isinstance(value, bool):
-        return int(value)
 
     return value
 

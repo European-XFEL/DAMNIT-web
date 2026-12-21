@@ -1,9 +1,10 @@
 import strawberry
+from damnit_web.damnit.writer import Saved
 from strawberry.types import Info
 
 from .. import get_logger
 from ..auth.permissions import PROPOSAL_WRITE_PERMISSIONS, SentOverHTTP
-from ..runs.services import Saved, is_editable, save_comment, save_variable
+from ..runs.services import is_editable, save_comment, save_variable
 from ..runs.types import Any
 from ..shared.errors import ForbiddenError
 from .inputs import DatabaseInput, RunIdInput
@@ -15,9 +16,9 @@ logger = get_logger()
 @strawberry.type
 class SaveResult:
     saved: bool
-    # When not saved, the newer value that changed since the edit began. A saved
-    # user variable carries the value its text was stored as.
-    current: Any | None = None
+    # The value stored now, as a read sends it: the one saved, or else the newer
+    # value that changed since the edit began.
+    current: Any | None
 
 
 @strawberry.type
@@ -34,13 +35,9 @@ class Mutation:
         """Save a run's comment, unless it changed from `previous` meanwhile."""
         await _check_editable(info, database.proposal)
         run_id = run.key()
-        conflict = await save_comment(
-            database.proposal, run_id, text, previous=previous
-        )
-        if conflict is None:
-            await _log_saved(info, run_id, "comment")
+        result = await save_comment(database.proposal, run_id, text, previous=previous)
 
-        return _result(conflict)
+        return await _respond(info, run_id, "comment", result)
 
     @strawberry.mutation(permission_classes=[SentOverHTTP, *PROPOSAL_WRITE_PERMISSIONS])
     async def save_variable(
@@ -61,12 +58,8 @@ class Mutation:
         result = await save_variable(
             database.proposal, run_id, name, text, previous=previous
         )
-        if not isinstance(result, Saved):
-            return _result(result)
 
-        await _log_saved(info, run_id, name)
-
-        return SaveResult(saved=True, current=Any(result.stored))
+        return await _respond(info, run_id, name, result)
 
 
 async def _check_editable(info, proposal):
@@ -88,8 +81,9 @@ async def _log_saved(info, run_id, name):
     )
 
 
-def _result(conflict):
-    if conflict is None:
-        return SaveResult(saved=True)
+async def _respond(info, run_id, name, result):
+    saved = isinstance(result, Saved)
+    if saved:
+        await _log_saved(info, run_id, name)
 
-    return SaveResult(saved=False, current=Any(conflict.stored))
+    return SaveResult(saved=saved, current=Any(result.stored))

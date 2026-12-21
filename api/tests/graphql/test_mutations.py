@@ -49,7 +49,7 @@ async def test_a_saved_comment_reads_back_in_the_runs_query(local_client):
             }}""",
         )
 
-    assert payload["data"]["save_comment"] == {"saved": True, "current": None}
+    assert payload["data"]["save_comment"] == {"saved": True, "current": "Beam back"}
     assert await read_cell(local_client, "comment") == "Beam back"
     assert saved_logs(logs) == [
         {
