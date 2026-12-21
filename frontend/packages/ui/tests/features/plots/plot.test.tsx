@@ -1,9 +1,10 @@
 import { times } from 'lodash-es'
 import { render } from 'vitest-browser-react'
+import { userEvent } from 'vitest/browser'
 import { expect, test, vi } from 'vitest'
 
 import Plot from '#src/features/plots/plot'
-import type { PlotMeta } from '#src/features/plots/plots.types'
+import type { PlotMeta, PlotTrace } from '#src/features/plots/plots.types'
 
 const pulses = times(200, (index) => index)
 
@@ -57,4 +58,51 @@ test('a line of 20 or more points draws a marker at each lone value', async () =
   )
 
   expect(container.querySelectorAll('.scatterlayer .point')).toHaveLength(3)
+})
+
+test('a proposal hidden from the legend stays hidden when a new run arrives', async () => {
+  const meta: PlotMeta = { type: 'scatter' }
+  const guest: PlotTrace = {
+    name: 'p5397',
+    x: { name: 'run', value: [40] },
+    y: { name: 'energy', value: [1409] },
+  }
+  const { container, rerender } = await render(
+    <Plot
+      traces={[
+        {
+          name: 'p6996',
+          x: { name: 'run', value: [39, 40] },
+          y: { name: 'energy', value: [880, 883] },
+        },
+        guest,
+      ]}
+      meta={meta}
+    />
+  )
+  const drawnTraces = () => container.querySelectorAll('.scatterlayer .trace')
+  await vi.waitFor(() => expect(drawnTraces()).toHaveLength(2))
+
+  // Hide p5397 from the legend
+  await userEvent.click(container.querySelectorAll('.legend .legendtoggle')[1])
+  await vi.waitFor(() => expect(drawnTraces()).toHaveLength(1))
+
+  // p6996's run 41 arrives
+  await rerender(
+    <Plot
+      traces={[
+        {
+          name: 'p6996',
+          x: { name: 'run', value: [39, 40, 41] },
+          y: { name: 'energy', value: [880, 883, 881] },
+        },
+        guest,
+      ]}
+      meta={meta}
+    />
+  )
+  await vi.waitFor(() =>
+    expect(container.querySelectorAll('.scatterlayer .point')).toHaveLength(3)
+  )
+  expect(drawnTraces()).toHaveLength(1)
 })
