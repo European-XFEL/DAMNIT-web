@@ -358,9 +358,13 @@ export function usePreviewPlotData({
 
   const plotData = plotMeta
     ? {
-        traces: displayed.map(({ run, preview }) =>
-          toPlotTrace(preview, { name: formatRun(parseRunKey(run), proposal) })
-        ),
+        traces: displayed.map(({ run, preview }) => {
+          const id = parseRunKey(run)
+          return {
+            ...toPlotTrace(preview, { name: formatRun(id, proposal) }),
+            id: `${id.proposal}-${id.run}`,
+          }
+        }),
         meta: plotMeta,
       }
     : NO_DATA

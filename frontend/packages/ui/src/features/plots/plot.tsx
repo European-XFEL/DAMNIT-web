@@ -53,11 +53,12 @@ type Plot = {
  */
 
 const xyTraces = (traces: PlotTrace[]) =>
-  traces.flatMap(({ x, y, name, text }) =>
+  traces.flatMap(({ id, x, y, name, text }) =>
     x?.value == null || y?.value == null
       ? []
       : [
           {
+            uid: id,
             x: x.value,
             y: y.value,
             name: name ?? y.name,

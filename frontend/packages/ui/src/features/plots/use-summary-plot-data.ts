@@ -130,6 +130,7 @@ export function useSummaryPlotData({
           drawn.map(({ points }) => points[variable].summary.value as number)
 
         return {
+          id: runProposal,
           name: `p${runProposal}`,
           text: drawn.map(({ id }) => formatRun(id, proposal)),
           x: { value: valuesOf(0), name: xName },
