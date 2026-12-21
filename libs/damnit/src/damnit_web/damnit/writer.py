@@ -34,6 +34,15 @@ class Conflict:
     stored: object
 
 
+@dataclass(frozen=True)
+class Saved:
+    """The value stored now, which the change wrote or found already there."""
+
+    run: int
+    name: str
+    stored: object
+
+
 class UnknownRunError(LookupError):
     """A change names a run the database does not hold."""
 
@@ -55,7 +64,7 @@ def write_values(
     busy_timeout: float = 30,
     convert: Callable[[DamnitDB, str, Any], object] | None = None,
     stored_as: Callable[[str, Any], object] | None = None,
-) -> list[Conflict]:
+) -> list[Conflict | Saved]:
     """Write each change whose stored value is still its `previous`.
 
     The batch opens the file once and writes in one transaction. A conflict
@@ -70,11 +79,12 @@ def write_values(
         convert: Turns a change's value into the value to store, from the
             database, the variable's name and the value.
         stored_as: Shapes a stored value, from the variable's name and the
-            value, before it is compared with `previous`.
+            value, before it is compared with `previous` or returned.
 
     Returns:
-        A conflict for each change left unwritten. A stored value equal to the
-        new one counts as written.
+        One result per change, in the order of `changes`: the value read back
+        after the write, or the conflict that left it unwritten. A stored value
+        equal to the new one counts as saved.
 
     Raises:
         UnsupportedFormatError: The file is in an older or a newer format, which
@@ -134,13 +144,10 @@ def _write(db, path, proposal, changes, provenance, convert, stored_as):
         ]
         new_names = _read_names_once(db, changes)
 
-        conflicts = []
-        for change, value in zip(changes, values, strict=True):
-            conflict = _compare_and_set(
-                db, proposal, change, value, provenance, stored_as
-            )
-            if conflict is not None:
-                conflicts.append(conflict)
+        results = [
+            _compare_and_set(db, proposal, change, value, provenance, stored_as)
+            for change, value in zip(changes, values, strict=True)
+        ]
 
         # The read names hold the new ones whether or not a change wrote them.
         del db.variable_names
@@ -152,7 +159,7 @@ def _write(db, path, proposal, changes, provenance, convert, stored_as):
 
     db.conn.execute("COMMIT")
 
-    return conflicts
+    return results
 
 
 def _read_names_once(db, changes):
@@ -167,11 +174,11 @@ def _read_names_once(db, changes):
 
 def _compare_and_set(db, proposal, change, value, provenance, stored_as):
     stored = _read_stored(db.conn, proposal, change.run, change.name)
+    shown = _shown(stored_as, change.name, stored)
     # Such as a retry whose first write landed, but whose response was lost.
     if same_value(stored, value):
-        return None
+        return Saved(change.run, change.name, shown)
 
-    shown = stored if stored_as is None else stored_as(change.name, stored)
     if not same_value(shown, change.previous):
         return Conflict(change.run, change.name, shown)
 
@@ -179,7 +186,14 @@ def _compare_and_set(db, proposal, change, value, provenance, stored_as):
         proposal, change.run, change.name, ReducedData(value), provenance=provenance
     )
 
-    return None
+    # SQLite stores some values in another form, such as a NaN as NULL.
+    stored = _read_stored(db.conn, proposal, change.run, change.name)
+
+    return Saved(change.run, change.name, _shown(stored_as, change.name, stored))
+
+
+def _shown(stored_as, name, stored):
+    return stored if stored_as is None else stored_as(name, stored)
 
 
 def _read_stored(conn, proposal, run, name):
