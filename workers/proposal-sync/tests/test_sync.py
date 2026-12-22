@@ -38,14 +38,14 @@ def _epoch(*day_and_hour):
 MIDNIGHT = _epoch(2026, 12, 2)
 
 
-def _damnit_folder(root, instrument, cycle, number):
+def _make_damnit_folder(root, instrument, cycle, number):
     folder = root / instrument / cycle / f"p{number:06d}" / DAMNIT_PATH
     folder.mkdir(parents=True)
     return folder
 
 
 def _execute(path, sql):
-    with closing(sqlite3.connect(path)) as connection:
+    with closing(sqlite3.connect(path, autocommit=True)) as connection:
         return connection.execute(sql).fetchall()
 
 
@@ -97,7 +97,7 @@ def _store_row(db_path, number, damnit_path, details_read_at):
 
 @pytest.mark.asyncio
 async def test_only_an_amore_folder_counts_as_a_proposals_damnit_folder(root):
-    amore = _damnit_folder(root, "MID", "202401", 6996)
+    amore = _make_damnit_folder(root, "MID", "202401", 6996)
     (root / "SPB/202401/p001234/usr/Shared/amore-online").mkdir(parents=True)
     (root / "FXE/202401/p005678/usr/Shared").mkdir(parents=True)
     (root / "FXE/202401/p005678/usr/Shared/amore").touch()
@@ -162,8 +162,8 @@ def test_a_failed_read_waits_a_minute_doubled_per_failure_in_a_row_up_to_a_day()
 async def test_a_pass_stores_new_folders_with_their_details_and_drops_gone_ones(
     root, recorded_mymdc, sessions, db_path
 ):
-    amore_6996 = _damnit_folder(root, "MID", "202401", 6996)
-    amore_900001 = _damnit_folder(root, "FXE", "201730", 900001)
+    amore_6996 = _make_damnit_folder(root, "MID", "202401", 6996)
+    amore_900001 = _make_damnit_folder(root, "FXE", "201730", 900001)
     _store_row(
         db_path, 900000, root / "HSLAB/201730/p900000/usr/Shared/amore", "2026-11-01"
     )
@@ -185,7 +185,7 @@ async def test_a_pass_stores_new_folders_with_their_details_and_drops_gone_ones(
 async def test_a_read_after_the_folder_search_checks_only_the_proposal_folders_mode(
     root, recorded_mymdc, sessions, monkeypatch
 ):
-    _damnit_folder(root, "MID", "202401", 6996)
+    _make_damnit_folder(root, "MID", "202401", 6996)
     # The recording's path for p6996, which MyMdC gives the read
     mymdc_folder = Path("tests/mock/data/gpfs/exfel/exp/MID/202401/p006996")
     checks = []
@@ -224,7 +224,7 @@ async def test_a_read_after_the_folder_search_checks_only_the_proposal_folders_m
 @pytest.fixture
 def unreadable_amore(root, sessions, db_path):  # sessions migrates
     """A stored DAMNIT folder whose cycle folder the search cannot read."""
-    amore = _damnit_folder(root, "MID", "202401", 6996)
+    amore = _make_damnit_folder(root, "MID", "202401", 6996)
     _store_row(db_path, 6996, amore, "2026-11-01")
     cycle = root / "MID/202401"
     cycle.chmod(0)
@@ -286,7 +286,7 @@ async def _user_deleted(_client, id):  # ruff: ignore[unused-async]  # stands in
 async def test_a_proposal_whose_pi_mymdc_deleted_is_stored_with_no_pi_name(
     root, recorded_mymdc, sessions, db_path, monkeypatch
 ):
-    amore = _damnit_folder(root, "MID", "202401", 6996)
+    amore = _make_damnit_folder(root, "MID", "202401", 6996)
     monkeypatch.setattr(MyMdCClientMock, "_get_user_by_id", _user_deleted)
 
     await run_pass(root, recorded_mymdc, sessions, now=time.time())
@@ -300,8 +300,8 @@ async def test_a_proposal_whose_pi_mymdc_deleted_is_stored_with_no_pi_name(
 async def test_a_proposal_mymdc_cannot_read_is_logged_and_the_pass_goes_on(
     root, recorded_mymdc, sessions, db_path, monkeypatch, logs
 ):
-    _damnit_folder(root, "SPB", "202401", 1234)
-    amore_6996 = _damnit_folder(root, "MID", "202401", 6996)
+    _make_damnit_folder(root, "SPB", "202401", 1234)
+    amore_6996 = _make_damnit_folder(root, "MID", "202401", 6996)
     replay = MyMdCClientMock._get_proposal_by_number
 
     async def unreachable_for_1234(client, number):
@@ -330,8 +330,8 @@ async def test_a_proposal_mymdc_cannot_read_is_logged_and_the_pass_goes_on(
 async def test_an_unexpected_error_in_one_read_is_logged_and_the_pass_goes_on(
     root, recorded_mymdc, sessions, db_path, monkeypatch, logs
 ):
-    _damnit_folder(root, "SPB", "202401", 6996)
-    amore_900001 = _damnit_folder(root, "FXE", "201730", 900001)
+    _make_damnit_folder(root, "SPB", "202401", 6996)
+    amore_900001 = _make_damnit_folder(root, "FXE", "201730", 900001)
     fetch = sync.fetch_proposal_meta
 
     async def fetch_with_a_bug(client, number, data_root):
@@ -359,8 +359,8 @@ async def test_an_unexpected_error_in_one_read_is_logged_and_the_pass_goes_on(
 async def test_details_that_cannot_be_stored_are_logged_and_the_pass_goes_on(
     root, recorded_mymdc, sessions, db_path, monkeypatch, logs
 ):
-    _damnit_folder(root, "SPB", "202401", 6996)
-    amore_900001 = _damnit_folder(root, "FXE", "201730", 900001)
+    _make_damnit_folder(root, "SPB", "202401", 6996)
+    amore_900001 = _make_damnit_folder(root, "FXE", "201730", 900001)
     fetch = sync.fetch_proposal_meta
 
     async def fetch_with_no_time_zone(client, number, data_root):
@@ -389,13 +389,13 @@ async def test_details_that_cannot_be_stored_are_logged_and_the_pass_goes_on(
 async def test_a_pass_counts_failed_reads_in_a_row_and_clears_them_on_a_read(
     root, recorded_mymdc, sessions, db_path
 ):
-    _damnit_folder(root, "SPB", "202401", 1234)
-    _damnit_folder(root, "MID", "202401", 6996)
-    with closing(sqlite3.connect(db_path)) as connection, connection:
-        connection.execute(
-            "INSERT INTO proposal_read_failure (number, tried_at, failures)"
-            " VALUES (1234, '2026-11-01', 2), (6996, '2026-11-01', 2)"
-        )
+    _make_damnit_folder(root, "SPB", "202401", 1234)
+    _make_damnit_folder(root, "MID", "202401", 6996)
+    _execute(
+        db_path,
+        "INSERT INTO proposal_read_failure (number, tried_at, failures)"
+        " VALUES (1234, '2026-11-01', 2), (6996, '2026-11-01', 2)",
+    )
 
     await run_pass(root, recorded_mymdc, sessions, now=time.time())
 
@@ -408,7 +408,7 @@ async def test_a_pass_counts_failed_reads_in_a_row_and_clears_them_on_a_read(
 async def test_a_pass_past_its_read_budget_leaves_the_reads_to_the_next_pass(
     root, recorded_mymdc, sessions, db_path, monkeypatch
 ):
-    _damnit_folder(root, "MID", "202401", 6996)
+    _make_damnit_folder(root, "MID", "202401", 6996)
     _store_row(
         db_path, 900000, root / "HSLAB/201730/p900000/usr/Shared/amore", "2026-11-01"
     )
@@ -425,7 +425,7 @@ async def test_a_pass_past_its_read_budget_leaves_the_reads_to_the_next_pass(
 async def test_a_pass_after_a_slow_folder_search_still_reads(
     root, recorded_mymdc, sessions, db_path, monkeypatch
 ):
-    amore = _damnit_folder(root, "MID", "202401", 6996)
+    amore = _make_damnit_folder(root, "MID", "202401", 6996)
     seconds = 0.0
     search = sync.find_damnit_folders
 
@@ -445,25 +445,31 @@ async def test_a_pass_after_a_slow_folder_search_still_reads(
     ]
 
 
-@pytest.mark.asyncio
-async def test_a_locked_database_stops_the_pass_and_not_the_sync(
-    root, recorded_mymdc, db_path, logs
-):
-    _damnit_folder(root, "MID", "202401", 6996)
+@pytest_asyncio.fixture
+async def locked_sessions(db_path):
+    """Sessions on a file that another connection holds a write lock on."""
     await proposals.migrate(db_path)
     engine = create_async_engine(
         f"sqlite+aiosqlite:///{db_path}", connect_args={"timeout": 0.05}
     )
     try:
-        sessions = await proposals.create_sessionmaker(engine)
         with closing(sqlite3.connect(db_path)) as lock:
             lock.execute("BEGIN IMMEDIATE")
-            # The timeout ends the loop only if the database error did not.
-            with suppress(TimeoutError):
-                async with asyncio.timeout(1) as deadline:
-                    await run_passes(root, recorded_mymdc, sessions)
+            yield await proposals.create_sessionmaker(engine)
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_a_locked_database_stops_the_pass_and_not_the_sync(
+    root, recorded_mymdc, locked_sessions, logs
+):
+    _make_damnit_folder(root, "MID", "202401", 6996)
+
+    # The timeout ends the loop only if the database error did not.
+    with suppress(TimeoutError):
+        async with asyncio.timeout(1) as deadline:
+            await run_passes(root, recorded_mymdc, locked_sessions)
 
     assert deadline.expired()
     errors = [log for log in logs if log["log_level"] == "error"]
