@@ -7,14 +7,12 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    PrivateAttr,
     RootModel,
     ValidationError,
     computed_field,
 )
 
 from .. import get_logger
-from .._db.dependencies import DBSession
 from .._mymdc.dependencies import MyMdCClient
 from ..shared.errors import UnauthenticatedError
 
@@ -80,10 +78,9 @@ class ProposalsBySemester(RootModel):
     root: dict[int, list[int]]
 
 
-class User(BaseUserInfo):
-    """Full user information including list of proposals."""
+class UserInfo(BaseUserInfo):
+    """The user, with their proposals that have a DAMNIT folder, by semester."""
 
-    _accessible_proposals: list[int] = PrivateAttr(default_factory=list)
     proposals_by_semester: ProposalsBySemester
 
     # Kept one release for browsers still running a frontend that reads it.
@@ -92,17 +89,17 @@ class User(BaseUserInfo):
     def proposals_by_year_half(self) -> ProposalsBySemester:
         return self.proposals_by_semester
 
-    @property
-    def proposals(self) -> list[int]:
-        """Proposals accessible to the user, as MyMdC lists them."""
-        return self._accessible_proposals
+
+class User(BaseUserInfo):
+    """User information with the proposals accessible to them, as MyMdC lists them."""
+
+    proposals: list[int] = Field(default_factory=list)
 
     @classmethod
     async def from_connection(
         cls,
         connection: HTTPConnection,
         mymdc: MyMdCClient,
-        session: DBSession,
     ) -> Self:
         """Create a `User` from the request session, which contains the list of
         proposals accessible to the user.
@@ -114,49 +111,22 @@ class User(BaseUserInfo):
 
         oauth = OAuthUserInfo.from_connection(connection)
 
-        return await cls.from_oauth_user(mymdc, session, oauth)
+        return await cls.from_oauth_user(mymdc, oauth)
 
     @classmethod
-    async def from_oauth_user(
-        cls, mymdc: MyMdCClient, session: DBSession, oauth: OAuthUserInfo
-    ) -> Self:
+    async def from_oauth_user(cls, mymdc: MyMdCClient, oauth: OAuthUserInfo) -> Self:
         from ..shared.settings import settings
 
         if settings.is_local:  # TODO: decouple local from auth
-            return cls.model_validate({
-                **oauth.model_dump(),
-                "proposals_by_semester": {},
-            })
-
-        from ..metadata.services import _get_proposal_meta_many
+            return cls.model_validate(oauth.model_dump())
 
         proposals = await mymdc.get_user_proposals(oauth.preferred_username)
-        accessible_proposals = [
-            p.proposal_number for p in proposals.root if p.proposal_number is not None
-        ]
 
-        proposals_meta = await _get_proposal_meta_many(
-            mymdc,
-            accessible_proposals,
-            session,
-            only_with_damnit=True,  # filters metadata to proposals with a DAMNIT path
-        )
-
-        proposals_by_semester = {}
-        for meta in proposals_meta:
-            if meta.start_date is None:
-                continue
-
-            if meta.semester not in proposals_by_semester:
-                proposals_by_semester[meta.semester] = []
-
-            proposals_by_semester[meta.semester].append(meta.number)
-
-        res = cls.model_validate({
+        return cls.model_validate({
             **oauth.model_dump(),
-            "proposals_by_semester": proposals_by_semester,
+            "proposals": [
+                p.proposal_number
+                for p in proposals.root
+                if p.proposal_number is not None
+            ],
         })
-
-        res._accessible_proposals = accessible_proposals
-
-        return res

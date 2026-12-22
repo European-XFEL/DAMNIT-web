@@ -104,9 +104,7 @@ class Context(BaseContext):
         """Resolve and memoize the full `User` for this request."""
         async with self.session_lock:
             if self._user is None:
-                self._user = await User.from_oauth_user(
-                    self.mymdc, self.session, self.oauth_user
-                )
+                self._user = await User.from_oauth_user(self.mymdc, self.oauth_user)
             return self._user
 
 
