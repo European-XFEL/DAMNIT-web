@@ -1,13 +1,7 @@
 """Save run values through the app in local mode, into a copy of a mock proposal."""
 
-import shutil
-
 import pytest
-from damnit.backend.db import DamnitDB, ReducedData
-from damnit.backend.user_variables import UserEditableVariable
 from structlog.testing import capture_logs
-
-from ..conftest import ALL_VALUE_TYPES_DIR
 
 pytestmark = pytest.mark.asyncio
 
@@ -17,19 +11,8 @@ RUN_1 = f'run: {{proposal: "{PROPOSAL}", run: 1}}'
 
 
 @pytest.fixture
-def damnit_dir(tmp_path):
-    """A copy of the mock proposal, with a comment and one user variable."""
-    damnit_dir = tmp_path / "damnit"
-    shutil.copytree(ALL_VALUE_TYPES_DIR, damnit_dir)
-    with DamnitDB.from_dir(damnit_dir) as db:
-        db.set_variable(
-            PROPOSAL, 1, "comment", ReducedData("Beam lost"), provenance="manual-input"
-        )
-        db.add_user_variable(
-            UserEditableVariable("sample_temp", "Sample temperature", "number")
-        )
-
-    return damnit_dir
+def damnit_dir(edited_damnit_dir):
+    return edited_damnit_dir
 
 
 async def post_query(client, query):
@@ -66,7 +49,7 @@ async def test_a_saved_comment_reads_back_in_the_runs_query(local_client):
             }}""",
         )
 
-    assert payload["data"]["save_comment"] == {"saved": True, "current": None}
+    assert payload["data"]["save_comment"] == {"saved": True, "current": "Beam back"}
     assert await read_cell(local_client, "comment") == "Beam back"
     assert saved_logs(logs) == [
         {
@@ -109,6 +92,21 @@ async def test_a_saved_user_variable_reads_back_as_its_type(local_client):
 
     assert payload["data"]["save_variable"] == {"saved": True}
     assert await read_cell(local_client, "sample_temp") == pytest.approx(21.5)
+
+
+async def test_a_saved_user_variable_answers_with_the_value_damnit_parsed(
+    local_client,
+):
+    payload = await post_query(
+        local_client,
+        f"""mutation {{
+          save_variable(
+            {DATABASE}, {RUN_1}, name: "sample_temp", text: "inf", previous: null
+          ) {{ saved current }}
+        }}""",
+    )
+
+    assert payload["data"]["save_variable"] == {"saved": True, "current": "Infinity"}
 
 
 async def test_a_save_on_a_proposal_that_is_not_editable_is_refused(

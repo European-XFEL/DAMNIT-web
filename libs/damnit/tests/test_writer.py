@@ -14,6 +14,7 @@ from damnit.backend.user_variables import UserEditableVariable
 from damnit_web.damnit.writer import (
     Change,
     Conflict,
+    Saved,
     UnknownRunError,
     UnknownVariableError,
     UnsupportedFormatError,
@@ -76,14 +77,26 @@ def set_format_version(path, version):
 def test_a_write_stores_the_value_with_its_provenance(database):
     changes = [Change(1, "comment", "Beam back", previous="Beam lost")]
 
-    assert write_values(database, PROPOSAL, changes, provenance=MYMDC) == []
+    assert write_values(database, PROPOSAL, changes, provenance=MYMDC) == [
+        Saved(1, "comment", "Beam back")
+    ]
     assert read_row(database, 1, "comment") == ("Beam back", MYMDC)
 
 
-def test_a_stored_value_equal_to_the_new_one_counts_as_written(database):
+def test_a_write_returns_the_value_as_sqlite_stored_it(database):
+    changes = [Change(2, "sample_temp", math.nan, previous=None)]
+
+    assert write_values(database, PROPOSAL, changes, provenance="manual-input") == [
+        Saved(2, "sample_temp", None)
+    ]
+
+
+def test_a_stored_value_equal_to_the_new_one_counts_as_saved(database):
     changes = [Change(1, "comment", "Beam lost", previous="Beam on")]
 
-    assert write_values(database, PROPOSAL, changes, provenance=MYMDC) == []
+    assert write_values(database, PROPOSAL, changes, provenance=MYMDC) == [
+        Saved(1, "comment", "Beam lost")
+    ]
 
 
 def test_a_batch_with_an_unknown_run_raises_and_writes_nothing(database):
@@ -119,9 +132,12 @@ def test_a_value_changed_since_previous_is_a_conflict_and_the_other_runs_are_wri
         Change(2, "comment", "Dark run", previous=""),
     ]
 
-    conflicts = write_values(database, PROPOSAL, changes, provenance=MYMDC)
+    results = write_values(database, PROPOSAL, changes, provenance=MYMDC)
 
-    assert conflicts == [Conflict(1, "comment", stored="Beam lost")]
+    assert results == [
+        Conflict(1, "comment", stored="Beam lost"),
+        Saved(2, "comment", stored="Dark run"),
+    ]
     assert read_row(database, 1, "comment") == ("Beam lost", "manual-input")
     assert read_row(database, 2, "comment") == ("Dark run", MYMDC)
 
@@ -134,7 +150,9 @@ def test_a_proposal_s_first_comment_adds_the_comment_column_to_damnit_s_runs_vie
         db.ensure_run(PROPOSAL, 1)
     changes = [Change(1, "comment", "Beam back", previous=None)]
 
-    assert write_values(path, PROPOSAL, changes, provenance=MYMDC) == []
+    assert write_values(path, PROPOSAL, changes, provenance=MYMDC) == [
+        Saved(1, "comment", "Beam back")
+    ]
     with closing(sqlite3.connect(path)) as conn:
         row = conn.execute("SELECT comment FROM runs WHERE run=1").fetchone()
     assert row == ("Beam back",)
@@ -152,7 +170,7 @@ def test_typed_text_converts_and_compares_with_the_stored_value_as_the_api_sent_
         # The API sends an infinite number as its JavaScript text.
         return "Infinity" if stored == math.inf else stored
 
-    conflicts = write_values(
+    results = write_values(
         database,
         PROPOSAL,
         [Change(1, "sample_temp", "21.5", previous="Infinity")],
@@ -161,7 +179,7 @@ def test_typed_text_converts_and_compares_with_the_stored_value_as_the_api_sent_
         stored_as=as_api_text,
     )
 
-    assert conflicts == []
+    assert results == [Saved(1, "sample_temp", 21.5)]
     assert read_row(database, 1, "sample_temp") == (21.5, "manual-input")
 
 
@@ -178,7 +196,7 @@ def test_a_database_an_older_damnit_wrote_raises_and_is_neither_written_nor_migr
     assert read_format_version(database) == latest_version() - 1
 
 
-def test_a_retry_of_typed_text_whose_first_write_landed_counts_as_written(database):
+def test_a_retry_of_typed_text_whose_first_write_landed_counts_as_saved(database):
     change = Change(1, "sample_temp", "inf", previous=None)
 
     def as_api_text(name, stored):
@@ -195,10 +213,10 @@ def test_a_retry_of_typed_text_whose_first_write_landed_counts_as_written(databa
         )
 
     # The first write lands, but its response is lost
-    assert save() == []
+    assert save() == [Saved(1, "sample_temp", "Infinity")]
 
     # The client sends it again
-    assert save() == []
+    assert save() == [Saved(1, "sample_temp", "Infinity")]
 
 
 def test_text_that_convert_refuses_writes_nothing_in_the_batch(database):
@@ -258,7 +276,9 @@ def test_another_writer_waits_from_the_checks_until_the_write_commits(
     )
     changes = [Change(1, "comment", "Beam back", previous="Beam lost")]
 
-    assert write_values(database, PROPOSAL, changes, provenance=MYMDC) == []
+    assert write_values(database, PROPOSAL, changes, provenance=MYMDC) == [
+        Saved(1, "comment", "Beam back")
+    ]
     assert other_writes == ["database is locked"]
     assert read_row(database, 1, "comment") == ("Beam back", MYMDC)
 
