@@ -10,6 +10,12 @@ import type {
   Scroll,
 } from '#src/features/table/types/table.types'
 import type { SelectedCells } from '#src/features/table/utils/grid-selection'
+import {
+  BUILT_IN_LAYOUT,
+  patchLayout,
+  type LayoutPatch,
+  type TableLayout,
+} from '#src/features/table/utils/table-layout'
 
 // Shaped by @tanstack/table-core v9: column ids and primitives, nothing derived.
 // These key names are the contract, so don't rename them to fit local taste.
@@ -22,6 +28,20 @@ type TanstackState = {
 }
 
 type ColumnFlash = ChangedColumns & { at: number }
+
+// What the table needs of this tab's own changes to show them on top.
+type PendingChange = { change: LayoutPatch; savedAs?: number }
+
+// The shared All runs view this table opens on.
+type Sync = {
+  loaded: boolean
+  // The newest change this tab holds, or null when the view could not be read
+  // and the tab follows no changes.
+  lastChangeId: number | null
+  // The layout the server held at that change, without this tab's own
+  // changes on top.
+  confirmed: TableLayout
+}
 
 // What only means anything mid-session, which TanStack's state slices
 // deliberately exclude.
@@ -37,6 +57,7 @@ type ViewState = {
 type TableState = TanstackState & {
   checkedTags: string[]
   view: ViewState
+  sync: Sync
 }
 
 const initialView: ViewState = {
@@ -73,6 +94,35 @@ const initialState: TableState = {
   // cannot express.
   checkedTags: [],
   view: initialView,
+  sync: { loaded: false, lastChangeId: null, confirmed: BUILT_IN_LAYOUT },
+}
+
+// This tab's own changes stay on top of what the view holds, until the view
+// has passed the id each was saved as.
+function showLayout(state: TableState, pending: PendingChange[]) {
+  const { confirmed, lastChangeId } = state.sync
+  const shown = pending
+    .filter(
+      ({ savedAs }) =>
+        savedAs == null || lastChangeId == null || savedAs > lastChangeId
+    )
+    .reduce((layout, { change }) => patchLayout(layout, change), confirmed)
+
+  // A part left as it was keeps its reference, so this tab's own change coming
+  // back redraws nothing.
+  if (!isEqual(state.columnVisibility, shown.columnVisibility)) {
+    state.columnVisibility = shown.columnVisibility
+  }
+  if (!isEqual(state.columnOrder, shown.columnOrder)) {
+    state.columnOrder = shown.columnOrder
+  }
+  if (!isEqual(state.columnSizing, shown.columnSizing)) {
+    state.columnSizing = shown.columnSizing
+  }
+  const checkedTags = Object.keys(shown.checkedTags)
+  if (!isEqual(state.checkedTags, checkedTags)) {
+    state.checkedTags = checkedTags
+  }
 }
 
 // A click that changed nothing leaves the slot alone, so it cannot cut a flash
@@ -232,6 +282,67 @@ const slice = createSlice({
     setViewScroll: (state, action: PayloadAction<Scroll>) => {
       state.view.scroll = action.payload
     },
+    // A missing name stays in the layout, skipped by the table: a pruned one
+    // would wipe another tab's setting for a variable this tab has not loaded.
+    viewLoaded: (
+      state,
+      action: PayloadAction<{
+        proposal: string
+        layout: LayoutPatch
+        lastChangeId: number | null
+        pending: PendingChange[]
+      }>
+    ) => {
+      const { layout, lastChangeId, pending } = action.payload
+      state.sync = {
+        loaded: true,
+        lastChangeId,
+        confirmed: patchLayout(BUILT_IN_LAYOUT, layout),
+      }
+      showLayout(state, pending)
+    },
+    // Every change in the server's order, this tab's own too: another tab's
+    // older change may land between this tab's save and its own change here.
+    viewChanged: {
+      reducer: (
+        state,
+        action: PayloadAction<{
+          proposal: string
+          id: number
+          change: LayoutPatch
+          flash: ColumnFlash
+          pending: PendingChange[]
+        }>
+      ) => {
+        const { id, change, flash, pending } = action.payload
+        const { lastChangeId, confirmed } = state.sync
+        // A reconnect replays what the subscription started from.
+        if (lastChangeId == null || id <= lastChangeId) {
+          return
+        }
+
+        state.sync.lastChangeId = id
+        state.sync.confirmed = patchLayout(confirmed, change)
+        showLayout(state, pending)
+        stampFlash(state, flash)
+      },
+      prepare: (payload: {
+        proposal: string
+        id: number
+        change: LayoutPatch
+        flash: ChangedColumns
+        pending: PendingChange[]
+      }) => ({
+        payload: {
+          ...payload,
+          flash: { ...payload.flash, at: performance.now() },
+        },
+      }),
+    },
+    // After a refusal, the view as the server holds it with what is left.
+    viewRestored: (state, action: PayloadAction<PendingChange[]>) => {
+      showLayout(state, action.payload)
+    },
   },
   extraReducers: (builder) => {
     builder.addCase(resetProposal, () => initialState)
@@ -254,4 +365,7 @@ export const {
   setTagChecked,
   setViewScroll,
   variableOpened,
+  viewChanged,
+  viewLoaded,
+  viewRestored,
 } = slice.actions
