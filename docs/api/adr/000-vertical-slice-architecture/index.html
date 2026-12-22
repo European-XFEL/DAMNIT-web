@@ -1247,7 +1247,7 @@
 <li><code>auth → proposals</code>: the access policy needs proposal metadata.</li>
 <li><code>views → users</code>: a change records the person who made it.</li>
 <li><code>views → auth</code>: its fields' permission classes.</li>
-<li>A slice may import the GraphQL input types that several slices take, in <code>graphql/inputs.py</code>, which imports nothing from a slice. Importing it still runs <code>graphql/__init__.py</code>, which loads <code>queries</code> and <code>subscriptions</code>.</li>
+<li>A slice may import the GraphQL input types that several slices take, in <code>graphql/inputs.py</code>, which imports nothing from a slice.</li>
 <li>Infrastructure (<code>mymdc</code>, <code>databases</code>) imports only <code>core</code> and <code>settings</code>.</li>
 <li><code>graphql/schema.py</code> and <code>app.py</code> may import everything (composition).</li>
 <li>Domain and service modules never import Litestar or Strawberry; framework types appear only in <code>routers.py</code>, <code>gql.py</code>, <code>dependencies.py</code>, and permission classes.</li>
