@@ -63,29 +63,28 @@ def request_id_at_front(logger, method_name, event_dict):
     return event_dict
 
 
-def configure(
-    level: str | int | None = None,
-    debug: bool | None = None,
-    add_call_site_parameters: bool = True,
-) -> None:
+def configure() -> None:
     """
     Configures logging and sets up Uvicorn to use Structlog.
+
+    Only the first call in a process configures.
     """
+
+    # A cached logger keeps the processors of its first use, and a new configure
+    # would swap them out under it, out of reach of `capture_logs`.
+    if structlog.is_configured():
+        return
 
     from .shared.settings import settings
 
-    debug = settings.debug if debug is None else debug
-    level = settings.log_level if level is None else level
-
-    if isinstance(level, str):
-        level = logging.getLevelNamesMapping()[level.upper()]
+    level = logging.getLevelNamesMapping()[settings.log_level.upper()]
 
     level_styles = structlog.dev.ConsoleRenderer.get_default_level_styles()
 
-    if debug:
+    if settings.debug:
         level_styles["debug"] = colorama.Fore.MAGENTA
 
-    if debug:
+    if settings.debug:
         try:
             import rich as _  # ruff: ignore[unused-import]
 
@@ -112,16 +111,12 @@ def configure(
         structlog.dev.set_exc_info,
         structlog.processors.TimeStamper(fmt="%Y-%m-%dT%H:%M:%SZ", utc=True),
         request_id_at_front,
+        structlog.processors.CallsiteParameterAdder({
+            structlog.processors.CallsiteParameter.FUNC_NAME,
+            structlog.processors.CallsiteParameter.LINENO,
+        }),  # type: ignore[arg-type]
+        pretty_format_name_callsite,
     ]
-
-    if add_call_site_parameters:
-        shared_processors.extend([
-            structlog.processors.CallsiteParameterAdder({
-                structlog.processors.CallsiteParameter.FUNC_NAME,
-                structlog.processors.CallsiteParameter.LINENO,
-            }),  # type: ignore[arg-type]
-            pretty_format_name_callsite,
-        ])
 
     structlog_processors = [*shared_processors, renderer]
     logging_processors = [ProcessorFormatter.remove_processors_meta, renderer]
@@ -152,7 +147,6 @@ def configure(
     log = structlog.get_logger()
     log.info(
         "Configured Logging",
-        call_site_parameters=add_call_site_parameters,
         log_level=logging.getLevelName(level),
     )
 
