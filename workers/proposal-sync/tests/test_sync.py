@@ -119,30 +119,42 @@ def test_a_read_is_due_once_the_proposals_daily_minute_has_come_since_its_last_r
         1501: noon_yesterday,  # its minute, 01:01, last came before the read
     }
 
-    due = pick_reads(read_at.keys(), read_at, {}, now=one_am)
+    due = pick_reads(
+        read_at.keys(), written_at={}, read_at=read_at, failed={}, now=one_am
+    )
 
     assert due == [1440, 1500]
 
 
-def test_reads_go_new_then_unread_then_oldest_read_then_failed_by_oldest_try():
+def test_reads_go_new_by_newest_write_then_unread_then_oldest_read_then_failed_reread():
     one_am = MIDNIGHT + 60 * 60
-    found = [1440, 1500, 2000, 3000, 4000, 4001, 5000]
+    found = [1440, 1500, 2000, 2001, 2002, 2003, 3000, 4000, 4001, 5000]
+    written_at = {
+        # 2000 has no runs.sqlite
+        2001: one_am - 60 * 60,
+        2002: one_am - 60,
+        2003: one_am - 30 * 60,
+    }
     read_at = {
         1440: _epoch(2026, 11, 15),
         1500: _epoch(2026, 11, 1),
         3000: None,
+        4000: _epoch(2026, 11, 1),
         4001: _epoch(2026, 11, 1),
         5000: _epoch(2026, 11, 2),
         6000: None,  # no folder
     }
     failed = {
+        2003: FailedRead(tried_at=one_am - 60, failures=1),  # no stored row
         4000: FailedRead(tried_at=one_am - 60, failures=1),
         4001: FailedRead(tried_at=one_am - 120, failures=1),
     }
 
-    due = pick_reads(found, read_at, failed, now=one_am)
+    due = pick_reads(
+        found, written_at=written_at, read_at=read_at, failed=failed, now=one_am
+    )
 
-    assert due == [2000, 3000, 1500, 5000, 1440, 4001, 4000]
+    assert due == [2002, 2003, 2001, 2000, 3000, 1500, 5000, 1440, 4001, 4000]
 
 
 def test_a_failed_read_waits_a_minute_doubled_per_failure_in_a_row_up_to_a_day():
@@ -155,9 +167,9 @@ def test_a_failed_read_waits_a_minute_doubled_per_failure_in_a_row_up_to_a_day()
         5: FailedRead(tried_at=now - 24 * 60 * 60, failures=20),
     }
 
-    due = pick_reads(failed.keys(), {}, failed, now)
+    due = pick_reads(failed.keys(), written_at={}, read_at={}, failed=failed, now=now)
 
-    assert due == [5, 4, 2]
+    assert due == [2, 4, 5]
 
 
 @pytest.mark.asyncio
