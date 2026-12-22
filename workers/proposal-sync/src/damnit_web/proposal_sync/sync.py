@@ -176,24 +176,36 @@ async def run_pass(
         for row in rows
     }
     due = pick_reads(search.folders.keys(), read_at, failed, now)
-    read_count = 0
-
-    # Timed from here, so a slow folder search delays the reads and never skips them.
-    reads_started = time.monotonic()
-    for number in due:
-        if time.monotonic() - reads_started >= READ_BUDGET:
-            break
-
-        async with sessions() as session:
-            await _read_details(session, mymdc, root, number, search.folders[number])
-        read_count += 1
-
+    read_count = await _read_within_budget(root, mymdc, sessions, due, search.folders)
     await logger.ainfo(
         "Read proposal details from MyMdC",
         read_count=read_count,
         left_count=len(due) - read_count,
         pass_duration_ms=round((time.monotonic() - started) * 1000),
     )
+
+
+async def _read_within_budget(
+    root: Path,
+    mymdc: MyMdCClient,
+    sessions: async_sessionmaker[AsyncSession],
+    due: Sequence[ProposalNumber],
+    folders: Mapping[ProposalNumber, Path],
+) -> int:
+    """Read the `due` proposals in order until `READ_BUDGET` runs out, and return how
+    many were read."""
+    # Timed from here, so a slow folder search delays the reads and never skips them.
+    started = time.monotonic()
+    read_count = 0
+    for number in due:
+        if time.monotonic() - started >= READ_BUDGET:
+            break
+
+        async with sessions() as session:
+            await _read_details(session, mymdc, root, number, folders[number])
+        read_count += 1
+
+    return read_count
 
 
 async def _store_folders(
