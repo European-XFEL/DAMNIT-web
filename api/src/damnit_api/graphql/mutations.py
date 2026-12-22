@@ -1,4 +1,5 @@
 import strawberry
+from damnit_web.damnit.writer import Saved
 from strawberry.types import Info
 
 from .. import get_logger
@@ -15,8 +16,9 @@ logger = get_logger()
 @strawberry.type
 class SaveResult:
     saved: bool
-    # When not saved, the newer value that changed since the edit began.
-    current: Any | None = None
+    # The value stored now, as a read sends it: the one saved, or else the newer
+    # value that changed since the edit began.
+    current: Any | None
 
 
 @strawberry.type
@@ -32,13 +34,10 @@ class Mutation:
     ) -> SaveResult:
         """Save a run's comment, unless it changed from `previous` meanwhile."""
         await _check_editable(info, database.proposal)
-        conflict = await save_comment(
-            database.proposal, _run_id(run), text, previous=previous
-        )
-        if conflict is None:
-            await _log_saved(info, run, "comment")
+        run_id = run.key()
+        result = await save_comment(database.proposal, run_id, text, previous=previous)
 
-        return _result(conflict)
+        return await _respond(info, run_id, "comment", result)
 
     @strawberry.mutation(permission_classes=[SentOverHTTP, *PROPOSAL_WRITE_PERMISSIONS])
     async def save_variable(
@@ -55,13 +54,12 @@ class Mutation:
         An empty or null `text` clears the value.
         """
         await _check_editable(info, database.proposal)
-        conflict = await save_variable(
-            database.proposal, _run_id(run), name, text, previous=previous
+        run_id = run.key()
+        result = await save_variable(
+            database.proposal, run_id, name, text, previous=previous
         )
-        if conflict is None:
-            await _log_saved(info, run, name)
 
-        return _result(conflict)
+        return await _respond(info, run_id, name, result)
 
 
 async def _check_editable(info, proposal):
@@ -71,25 +69,21 @@ async def _check_editable(info, proposal):
         raise ForbiddenError(msg)
 
 
-def _run_id(run):
-    # DAMNIT's tables declare no column types, so a proposal sent as text would
-    # match none of the integers stored in them.
-    return (int(run.proposal), run.run)
-
-
-async def _log_saved(info, run, name):
+async def _log_saved(info, run_id, name):
     # DAMNIT stores no author, and the web saves every value as one account.
+    proposal, run = run_id
     await logger.ainfo(
         "Saved run value",
-        proposal=int(run.proposal),
-        run=run.run,
+        proposal=proposal,
+        run=run,
         name=name,
         user=info.context.oauth_user.preferred_username,
     )
 
 
-def _result(conflict):
-    if conflict is None:
-        return SaveResult(saved=True)
+async def _respond(info, run_id, name, result):
+    saved = isinstance(result, Saved)
+    if saved:
+        await _log_saved(info, run_id, name)
 
-    return SaveResult(saved=False, current=Any(conflict.stored))
+    return SaveResult(saved=saved, current=Any(result.stored))

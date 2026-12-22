@@ -31,7 +31,9 @@ async def is_editable(proposal) -> bool:
     return await asyncio.to_thread(writer.is_editable, path)
 
 
-async def save_comment(proposal, run_id, text, *, previous) -> writer.Conflict | None:
+async def save_comment(
+    proposal, run_id, text, *, previous
+) -> writer.Conflict | writer.Saved:
     """Write the run's comment unless it is no longer `previous`.
 
     `run_id` is the run's (proposal, run) pair. Raises `DataUnavailableError` when
@@ -42,13 +44,19 @@ async def save_comment(proposal, run_id, text, *, previous) -> writer.Conflict |
 
 async def save_variable(
     proposal, run_id, name, text, *, previous
-) -> writer.Conflict | None:
+) -> writer.Conflict | writer.Saved:
     """Write a user variable from its typed text unless it is no longer `previous`.
 
     Raises InvalidInputError for a name that is not a user variable, or for
     text that its type does not parse, and `DataUnavailableError` when the
     database is still locked after LOCKED_ATTEMPTS tries.
     """
+    # The comment saves through `save_comment`, even where a user variable has its name.
+    if name == "comment":
+        msg = f"{name!r} is not a user variable"
+        raise InvalidInputError(msg)
+
+    # The response carries DAMNIT's parse, so the client keeps no parse of its own.
     return await _save(proposal, run_id, name, text, previous, _as_user_variable)
 
 
@@ -114,7 +122,7 @@ def _write(path, run_id, name, text, previous, convert):
     proposal, run = run_id
     # The library's messages name the file's path, which a client never sees.
     try:
-        conflicts = writer.write_values(
+        [result] = writer.write_values(
             path,
             proposal,
             [writer.Change(run, name, text, previous)],
@@ -133,15 +141,10 @@ def _write(path, run_id, name, text, previous, convert):
         msg = "This proposal cannot be edited here."
         raise ForbiddenError(msg) from err
 
-    return conflicts[0] if conflicts else None
+    return result
 
 
 def _as_user_variable(db, name, text):
-    # The comment saves through `save_comment`, even where a user variable has its name.
-    if name == "comment":
-        msg = f"{name!r} is not a user variable"
-        raise InvalidInputError(msg)
-
     if text is None or text == "":
         return None
 
