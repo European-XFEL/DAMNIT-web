@@ -101,6 +101,8 @@ async def test_only_an_amore_folder_counts_as_a_proposals_damnit_folder(root):
     (root / "SPB/202401/p001234/usr/Shared/amore-online").mkdir(parents=True)
     (root / "FXE/202401/p005678/usr/Shared").mkdir(parents=True)
     (root / "FXE/202401/p005678/usr/Shared/amore").touch()
+    (root / "SCS/202401/p004321/usr/Shared").mkdir(parents=True)
+    (root / "SCS/202401/p004321/usr/Shared/amore").symlink_to(root / "deleted")
 
     search = await find_damnit_folders(root)
 
@@ -236,10 +238,15 @@ def unreadable_amore(root, sessions, db_path):  # sessions migrates
 async def test_a_folder_the_search_cannot_read_keeps_its_stored_folder(
     root, recorded_mymdc, sessions, db_path, unreadable_amore
 ):
+    # A readable folder in the same pass shows that the pass ran
+    amore_900001 = _make_damnit_folder(root, "FXE", "201730", 900001)
+
     await run_pass(root, recorded_mymdc, sessions, now=time.time())
 
-    assert _execute(db_path, "SELECT number, damnit_path FROM proposal_meta") == [
-        (6996, str(unreadable_amore))
+    rows = _execute(db_path, "SELECT number, damnit_path FROM proposal_meta ORDER BY 1")
+    assert rows == [
+        (6996, str(unreadable_amore)),
+        (900001, str(amore_900001)),
     ]
 
 
