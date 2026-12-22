@@ -14,12 +14,12 @@ from strawberry.schema.config import StrawberryConfig
 from strawberry.subscriptions import GRAPHQL_TRANSPORT_WS_PROTOCOL
 
 from .. import get_logger
-from .. import graphql as gql_main
 from .._db.dependencies import DBSession
 from .._mymdc.dependencies import MyMdCClient
 from ..auth import gql as auth
 from ..auth.dependencies import OAuthUserInfo
 from ..auth.models import User
+from ..graphql import directives, mutations, queries, subscriptions
 from ..metadata import gql as metadata
 from ..runs import types as run_types
 from ..runs.preview_pool import PreviewPool, new_preview_loader
@@ -33,12 +33,12 @@ SUBSCRIPTION_PROTOCOLS = [
 
 
 @strawberry.type
-class Query(auth.Query, gql_main.queries.Query, metadata.Query, views.Query):
+class Query(auth.Query, queries.Query, metadata.Query, views.Query):
     pass
 
 
 @strawberry.type
-class Mutation(gql_main.mutations.Mutation, views.Mutation):
+class Mutation(mutations.Mutation, views.Mutation):
     pass
 
 
@@ -77,7 +77,7 @@ class Schema(strawberry.Schema):
 
 
 @strawberry.type
-class Subscription(gql_main.subscriptions.Subscription, views.Subscription):
+class Subscription(subscriptions.Subscription, views.Subscription):
     pass
 
 
@@ -132,7 +132,7 @@ def get_gql_app():
         mutation=Mutation,
         subscription=Subscription,
         types=[run_types.Cell],
-        directives=[gql_main.directives.lightweight],
+        directives=[directives.lightweight],
         config=StrawberryConfig(
             auto_camel_case=False,
             scalar_map=run_types.SCALAR_MAP,

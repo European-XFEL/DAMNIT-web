@@ -212,9 +212,7 @@ class Query:
 
         run_ids = None
         if ids is not None:
-            # DAMNIT's tables declare no column types, so a proposal sent as
-            # text would match none of the integers stored in them.
-            run_ids = [(int(run_id.proposal), run_id.run) for run_id in ids]
+            run_ids = [run_id.key() for run_id in ids]
 
         cells = await fetch_cells(
             proposal,
@@ -290,9 +288,9 @@ class Query:
 
         run_id = (None, run)
         if id is not None:
-            # A guest run's file is named for its own proposal. `int` keeps a
-            # string such as "../.." out of that file name.
-            run_id = (int(id.proposal), id.run)
+            # A guest run's file is named for its own proposal. `key()` keeps
+            # a string such as "../.." out of that file name.
+            run_id = id.key()
             # DAMNIT reads a proposal of 0 as the active one.
             if run_id[0] <= 0:
                 msg = "`id.proposal` must be a positive number."

@@ -1,9 +1,12 @@
+import shutil
 from pathlib import Path
 
 import httpx
 import pytest
 import pytest_asyncio
 from asgi_lifespan import LifespanManager
+from damnit.backend.db import DamnitDB, ReducedData
+from damnit.backend.user_variables import UserEditableVariable
 from damnit_web.databases import views
 
 from damnit_api.graphql import subscriptions
@@ -142,6 +145,22 @@ def bypass_proposal_permission(mocker):
 def damnit_dir():
     """The DAMNIT folder `local_client` serves; parametrize it to serve another."""
     return ALL_VALUE_TYPES_DIR
+
+
+@pytest.fixture
+def edited_damnit_dir(tmp_path):
+    """A copy of the mock proposal, with a comment on run 1 and a user variable."""
+    damnit_dir = tmp_path / "damnit"
+    shutil.copytree(ALL_VALUE_TYPES_DIR, damnit_dir)
+    with DamnitDB.from_dir(damnit_dir) as db:
+        db.set_variable(
+            999001, 1, "comment", ReducedData("Beam lost"), provenance="manual-input"
+        )
+        db.add_user_variable(
+            UserEditableVariable("sample_temp", "Sample temperature", "number")
+        )
+
+    return damnit_dir
 
 
 @pytest_asyncio.fixture

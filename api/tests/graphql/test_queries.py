@@ -911,6 +911,22 @@ async def test_extracted_data_refuses_an_id_with_proposal_0(
     assert result.errors[0].message == "`id.proposal` must be a positive number."
 
 
+@pytest.mark.asyncio
+async def test_extracted_data_refuses_an_id_with_a_path_for_proposal(
+    graphql_schema, two_proposal_files
+):
+    result = await graphql_schema.execute(
+        EXTRACTED_DATA_QUERY,
+        variable_values={
+            "proposal": two_proposal_files,
+            "id": {"proposal": "../..", "run": 1},
+        },
+    )
+
+    assert result.errors is not None
+    assert "invalid literal for int()" in result.errors[0].message
+
+
 # -----------------------------------------------------------------------------
 # Asking without access
 
