@@ -12,10 +12,10 @@ if TYPE_CHECKING:
 logger = get_logger()
 
 
-async def bootstrap(settings: "Settings", request_gap: float = 0):
+async def bootstrap(settings: "Settings", request_interval: float = 0):
     """Bootstrap MyMdC client based on the current settings, saving the instance to the
-    global [`damnit_api._mymdc.CLIENT`] variable. `request_gap`, in seconds, goes to
-    `create_client`.
+    global [`damnit_api._mymdc.CLIENT`] variable. `request_interval`, in seconds, goes
+    to `create_client`.
 
     Calling this multiple times will have no effect after the first call, but will log a
     warning."""
@@ -23,6 +23,6 @@ async def bootstrap(settings: "Settings", request_gap: float = 0):
 
     if damnit_api._mymdc.CLIENT is None:
         await logger.ainfo("Initialising MyMdC client")
-        damnit_api._mymdc.CLIENT = await create_client(settings.mymdc, request_gap)
+        damnit_api._mymdc.CLIENT = await create_client(settings.mymdc, request_interval)
     else:
         await logger.awarning("MyMdC client already initialised")

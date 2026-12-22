@@ -10,7 +10,7 @@ from damnit_web.mymdc.clients import MyMdCAuth, MyMdCClientAsync
 from structlog import get_logger
 
 from .settings import Settings
-from .sync import MYMDC_REQUEST_GAP, run_passes
+from .sync import MYMDC_REQUEST_INTERVAL, run_passes
 
 logger = get_logger()
 
@@ -49,7 +49,7 @@ async def _sync(settings: Settings) -> None:
     engine = await proposals.create_engine(settings.proposals_db_path)
     try:
         sessions = await proposals.create_sessionmaker(engine)
-        async with MyMdCClientAsync(auth, MYMDC_REQUEST_GAP) as mymdc:
+        async with MyMdCClientAsync(auth, MYMDC_REQUEST_INTERVAL) as mymdc:
             await run_passes(settings.data_root, mymdc, sessions)
     finally:
         await engine.dispose()

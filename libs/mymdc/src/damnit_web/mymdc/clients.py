@@ -128,18 +128,18 @@ class MyMdCAuth(httpx.Auth, MyMdCHTTPSettings):
 
 
 class MyMdCClientAsync(httpx.AsyncClient, ports.MyMdCPort):
-    """Client for the MyMdC API, its API requests at least `request_gap` s apart.
+    """Client for the MyMdC API, its API requests at least `request_interval` s apart.
     A token request takes the slot of the request that asked for it. A request waits
     for its slot outside httpx's timeout, so the last of n queued requests starts
-    about n gaps after the first."""
+    about n intervals after the first."""
 
-    def __init__(self, auth: MyMdCAuth, request_gap: float = 0) -> None:
+    def __init__(self, auth: MyMdCAuth, request_interval: float = 0) -> None:
         logger.debug("Creating MyMdC client", auth=auth)
 
         api_url = str(auth.base_url).rstrip("/") + "/api/"
         self._mymdc_auth = auth
-        self._request_gap = request_gap
-        self._last_start = -request_gap
+        self._request_interval = request_interval
+        self._last_start = -request_interval
         self._lock = anyio.Lock()
 
         super().__init__(auth=auth, base_url=api_url)
@@ -148,9 +148,9 @@ class MyMdCClientAsync(httpx.AsyncClient, ports.MyMdCPort):
     async def send(self, request: httpx.Request, **kwargs) -> httpx.Response:
         # httpx runs auth before its request hooks, so wait here and check the token
         # after the wait: it cannot expire while the request waits
-        if self._request_gap > 0:
+        if self._request_interval > 0:
             async with self._lock:
-                delay = self._last_start + self._request_gap - time.monotonic()
+                delay = self._last_start + self._request_interval - time.monotonic()
                 if delay > 0:
                     await anyio.sleep(delay)
 
@@ -317,10 +317,10 @@ type MyMdCClient = MyMdCClientAsync | MyMdCClientMock
 
 
 async def create_client(
-    settings: MyMdCClientSettings, request_gap: float = 0
+    settings: MyMdCClientSettings, request_interval: float = 0
 ) -> MyMdCClient:
-    """The HTTP client for credentials, or the mock for a cassette. `request_gap`, in
-    seconds, goes to [`MyMdCClientAsync`], and the mock ignores it."""
+    """The HTTP client for credentials, or the mock for a cassette. `request_interval`,
+    in seconds, goes to [`MyMdCClientAsync`], and the mock ignores it."""
     if isinstance(settings, MyMdCMockSettings):
         await logger.ainfo("Creating Mock MyMdC client")
         return MyMdCClientMock.model_validate(settings.model_dump())
@@ -328,4 +328,4 @@ async def create_client(
     await logger.ainfo("Creating MyMdC client from credentials")
     auth = MyMdCAuth.model_validate(settings.model_dump())
 
-    return MyMdCClientAsync(auth, request_gap)
+    return MyMdCClientAsync(auth, request_interval)

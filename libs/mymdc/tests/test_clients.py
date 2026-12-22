@@ -74,8 +74,8 @@ def run(number):
 
 
 @pytest.mark.asyncio
-async def test_requests_start_at_least_the_gap_apart(auth, request_starts):
-    async with MyMdCClientAsync(auth, request_gap=0.2) as client:
+async def test_requests_start_at_least_the_interval_apart(auth, request_starts):
+    async with MyMdCClientAsync(auth, request_interval=0.2) as client:
         await asyncio.gather(*(client.get(f"users/{user}") for user in (1, 2, 3)))
 
     assert len(request_starts) == 3
@@ -84,7 +84,7 @@ async def test_requests_start_at_least_the_gap_apart(auth, request_starts):
 
 @pytest.mark.asyncio
 async def test_cancelled_requests_do_not_delay_the_next_one(auth, request_starts):
-    async with MyMdCClientAsync(auth, request_gap=0.2) as client:
+    async with MyMdCClientAsync(auth, request_interval=0.2) as client:
         await client.get("users/1")
         waiting = [
             asyncio.create_task(client.get(f"users/{user}")) for user in range(2, 12)
@@ -116,7 +116,7 @@ async def test_a_token_that_expires_during_the_wait_is_renewed(auth, monkeypatch
 
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", respond)
 
-    async with MyMdCClientAsync(auth, request_gap=0.2) as client:
+    async with MyMdCClientAsync(auth, request_interval=0.2) as client:
         await client.get("users/1")
         await client.get("users/2")
 
@@ -200,7 +200,7 @@ async def test_a_failed_token_request_takes_its_request_slot(auth, monkeypatch):
 
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", respond)
 
-    async with MyMdCClientAsync(auth, request_gap=0.2) as client:
+    async with MyMdCClientAsync(auth, request_interval=0.2) as client:
         with pytest.raises(ValueError, match="Invalid response from MyMdC"):
             await client.get("users/1")
         with pytest.raises(ValueError, match="Invalid response from MyMdC"):
