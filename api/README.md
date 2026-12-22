@@ -24,6 +24,15 @@ uv run -m damnit_api.main
 
 If port `8000` is not free you can change the port number, by using the `--port NNNN` flag on the `uvicorn` command, or by setting the `DW_API_UVICORN__PORT` env var if running `damnit_api.main`.
 
+With login, the home page lists only the proposals the proposal sync has stored in `proposals.sqlite`. The API starts no sync, so with a new database file the list is empty. Run the sync beside the API, from this directory too:
+
+```sh
+DW_API_PROPOSALS_DB_PATH=databases/proposals.sqlite \
+  uv run --package damnit-web-proposal-sync -m damnit_web.proposal_sync
+```
+
+The sync reads the same `.env` and needs its `DW_API_MYMDC__*` variables. The path above is the API's default database file. Run only one sync on a host, since MyMdC limits the requests of each host.
+
 An interactive GraphQL interface can be accessed at `localhost:8000/graphql`. More information can be found [on the GraphiQL readme](https://github.com/graphql/graphiql/tree/main/packages/graphiql).
 
 Running the server in a container can be done by:
