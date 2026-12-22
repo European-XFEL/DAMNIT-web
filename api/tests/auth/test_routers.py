@@ -1,7 +1,10 @@
 import base64
 import json
+import sqlite3
+from contextlib import closing
 
 import pytest
+from damnit_web.mymdc.clients import MyMdCClientMock
 from fastapi.responses import RedirectResponse
 from fastapi.testclient import TestClient
 from itsdangerous import TimestampSigner
@@ -12,6 +15,14 @@ from damnit_api.main import create_app
 from damnit_api.shared.settings import settings
 
 USER = {"sub": "tester", "email": "tester@example.org", "name": "Tester"}
+# A member of 6996, 900000, 900001 and 900549 in the MyMdC mock.
+MEMBER = {
+    "email": "e2etester@example.org",
+    "family_name": "Tester",
+    "given_name": "E2E",
+    "name": "E2E Tester",
+    "preferred_username": "e2etester",
+}
 PROPOSAL_PAGE = "/app/proposal/6996?x=run&y=pulses"
 
 
@@ -41,9 +52,9 @@ def client(monkeypatch):
         yield client
 
 
-def signed_in(client):
+def signed_in(client, user=USER):
     secret = settings.session_secret.get_secret_value()  # pyright: ignore[reportOptionalMemberAccess]
-    payload = base64.b64encode(json.dumps({"user": USER}).encode())
+    payload = base64.b64encode(json.dumps({"user": user}).encode())
     client.cookies.set("session", TimestampSigner(secret).sign(payload).decode())
     return client
 
@@ -97,3 +108,29 @@ async def test_userinfo_sends_the_semesters_under_the_old_key_too(local_client):
 
     assert user["proposals_by_semester"] == {"197001": [999001]}
     assert user["proposals_by_year_half"] == {"197001": [999001]}
+
+
+def test_userinfo_lists_the_stored_proposals_with_a_folder_by_semester(client, mocker):
+    read_proposal = mocker.spy(MyMdCClientMock, "_get_proposal_by_number")
+    with closing(sqlite3.connect(settings.proposals_db_path)) as connection, connection:
+        connection.executemany(
+            "INSERT INTO proposal_meta (id, number, cycle, instrument, path, title,"
+            " principal_investigator, start_date, damnit_path, damnit_paths_searched,"
+            " proposal_read_only, created_at, updated_at)"
+            " VALUES (?, ?, '', '', '', '', '', ?, ?, '[]', 0,"
+            " '2000-01-01 00:00:00', '2000-01-01 00:00:00')",
+            [
+                (1101, 6996, "2024-02-01 15:19:00", "/p006996/usr/Shared/amore"),
+                (4, 900000, "2017-06-29 18:13:51", "/p900000/usr/Shared/amore"),
+                (5, 900001, "2017-07-04 14:23:52", None),
+                # Not accessible to MEMBER
+                (6, 900002, "2017-07-05 09:00:00", "/p900002/usr/Shared/amore"),
+            ],
+        )
+
+    user = signed_in(client, MEMBER).get("/oauth/userinfo").json()
+
+    assert user["proposals_by_semester"] == {"202401": [6996], "201701": [900000]}
+    assert user["proposals_by_year_half"] == {"202401": [6996], "201701": [900000]}
+    # 900549 has no stored row, which the old route read from MyMdC.
+    assert read_proposal.call_count == 0
