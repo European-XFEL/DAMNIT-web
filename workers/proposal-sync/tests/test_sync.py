@@ -110,6 +110,39 @@ async def test_only_an_amore_folder_counts_as_a_proposals_damnit_folder(root):
     assert search.errors == {}
 
 
+@pytest.mark.asyncio
+async def test_the_folder_search_gives_when_each_runs_sqlite_was_last_written(root):
+    written = _make_damnit_folder(root, "MID", "202401", 6996)
+    (written / "runs.sqlite").touch()
+    os.utime(written / "runs.sqlite", (MIDNIGHT, MIDNIGHT))
+    _make_damnit_folder(root, "SPB", "202401", 1234)  # DAMNIT has written no run yet
+
+    search = await find_damnit_folders(root)
+
+    assert search.written_at == {6996: MIDNIGHT}
+
+
+@pytest.fixture
+def closed_amore(root):
+    """A DAMNIT folder that nobody may look into."""
+    amore = _make_damnit_folder(root, "MID", "202401", 6996)
+    amore.chmod(0)
+    yield amore
+    amore.chmod(0o755)
+
+
+@pytest.mark.asyncio
+async def test_a_folder_whose_runs_sqlite_cannot_be_checked_is_found_with_a_warning(
+    root, closed_amore, logs
+):
+    search = await find_damnit_folders(root)
+
+    assert search.folders == {6996: closed_amore}
+    assert search.written_at == {}
+    warnings = [log for log in logs if log["log_level"] == "warning"]
+    assert [log["proposal"] for log in warnings] == [6996]
+
+
 def test_a_read_is_due_once_the_proposals_daily_minute_has_come_since_its_last_read():
     one_am = MIDNIGHT + 60 * 60
     noon_yesterday = _epoch(2026, 12, 1, 12)
