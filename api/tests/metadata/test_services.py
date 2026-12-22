@@ -19,6 +19,7 @@ from damnit_api.metadata.services import (
     _proposal_folder,
     _search_damnit_dir,
     check_user_may_write,
+    get_proposals_by_semester,
     is_proposal_writer,
     upsert_proposal_meta,
 )
@@ -208,6 +209,26 @@ async def test_start_after_with_a_zone_keeps_the_proposals_that_start_later(
 
     # Second read, from the stored row
     assert await numbers_after(datetime(2017, 7, 4, 12, 30, tzinfo=UTC)) == []
+
+
+@pytest.mark.asyncio
+async def test_a_stored_proposal_with_no_start_date_is_left_off_the_semester_list(
+    recorded_mymdc, engine
+):
+    details = await _fetch_proposal_meta(recorded_mymdc, 900001)
+    dated = details.model_copy(update={"damnit_path": "/p900001/usr/Shared/amore"})
+    undated = dated.model_copy(update={"start_date": None})
+
+    async with AsyncSession(engine) as session:
+        # Stored with its start date
+        await upsert_proposal_meta(session, dated)
+        assert await get_proposals_by_semester(session, [900001]) == {
+            "201702": [900001]
+        }
+
+        # Stored again with none
+        await upsert_proposal_meta(session, undated)
+        assert await get_proposals_by_semester(session, [900001]) == {}
 
 
 @pytest.mark.asyncio
