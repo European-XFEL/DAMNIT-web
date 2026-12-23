@@ -68,7 +68,7 @@ test('an image preview keeps the shape the picture is drawn at', () => {
 })
 
 test('a 2-D preview reads its rows from the shape and maps the first dim to y', () => {
-  const trace = toPlotTrace(twoDimensional, { run: '7' })
+  const trace = toPlotTrace(twoDimensional, { name: 'Run 7' })
 
   expect(trace.x).toEqual({ name: 'x', value: [20, 21, 22] })
   expect(trace.y).toEqual({ name: 'y', value: [10, 11] })
@@ -82,7 +82,7 @@ test('a 1-D preview plots its own dim against the run values, a gap as NaN', () 
   // A Unix time, which float32 would round to a multiple of 128
   const trace = toPlotTrace(
     { ...oneDimensional, data: encodeFloat64([1_700_000_001, null, 3]) },
-    { run: '7' }
+    { name: 'Run 7' }
   )
 
   expect(trace.x).toEqual({ name: 'pulseIndex', value: [0, 1, 2] })
@@ -92,7 +92,7 @@ test('a 1-D preview plots its own dim against the run values, a gap as NaN', () 
 test('a coord of labels comes through as the list it arrived as', () => {
   const trace = toPlotTrace(
     { ...oneDimensional, coords: { pulseIndex: ['a', 'b', 'c'] } },
-    { run: '7' }
+    { name: 'Run 7' }
   )
 
   expect(trace.x?.value).toEqual(['a', 'b', 'c'])

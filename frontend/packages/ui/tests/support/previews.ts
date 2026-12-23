@@ -6,6 +6,8 @@ import {
   shapeRun,
   type ExamplePreview,
 } from '@damnit-frontend/shared/mocks'
+import { runKey } from '#src/data/table/table-data.transforms'
+import type { RunId } from '#src/data/table/table-data.types'
 import type { PreviewUnavailable } from '#src/features/plots/preview-plot.types'
 import type { PreviewFields } from '#src/features/plots/utils/preview-runs'
 import {
@@ -33,7 +35,7 @@ export type CreatePreviewServerOptions = {
   proposal: string
   variable: string
   // Undefined for a run with no cell for the variable.
-  previewFor: (run: number) => SavedPreview | undefined
+  previewFor: (run: number, proposal: string) => SavedPreview | undefined
   computedAtFor?: (run: number) => number | null
   // Whether this read of the run fails, given how many times it was asked.
   fails?: (read: {
@@ -64,7 +66,7 @@ export function createPreviewServer({
       return Observable.of()
     }
 
-    const ids = operation.variables.ids as { proposal: string; run: number }[]
+    const ids = operation.variables.ids as RunId[]
     const runs = ids.map(({ run }) => run)
     requests.push({ fields, runs })
 
@@ -76,14 +78,19 @@ export function createPreviewServer({
         }
 
         const errors: { message: string; path: (string | number)[] }[] = []
-        const answered = runs.map((run, index) => {
-          const saved = previewFor(run)
+        // Each run comes from the database of the open proposal, and is of its
+        // own proposal
+        const answered = ids.map(({ proposal: runProposal, run }, index) => {
+          const saved = previewFor(run, runProposal)
           // The API keeps a run with no cell for the variable, with no cells
           if (saved === undefined) {
-            return shapeRun({}, { database: proposal, proposal, run })
+            return shapeRun(
+              {},
+              { database: proposal, proposal: runProposal, run }
+            )
           }
 
-          const key = `${fields}:${run}`
+          const key = `${fields}:${runKey({ proposal: runProposal, run })}`
           const count = (asked.get(key) ?? 0) + 1
           asked.set(key, count)
           const failed = fails({ run, fields, asked: count })
@@ -96,7 +103,7 @@ export function createPreviewServer({
 
           return shapePreviewRun({
             database: proposal,
-            proposal,
+            proposal: runProposal,
             run,
             variable,
             cell: {

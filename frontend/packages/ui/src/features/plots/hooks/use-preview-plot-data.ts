@@ -11,7 +11,10 @@ import { max, min, partition } from 'lodash-es'
 
 import { cellId } from '@damnit-frontend/shared/constants'
 import { useAppSelector } from '#src/app/store/hooks'
+import { parseRunKey, runKey } from '#src/data/table/table-data.transforms'
+import type { RunId } from '#src/data/table/table-data.types'
 import { reconnectCount, retryDelay } from '#src/graphql/live-updates'
+import { formatRun } from '#src/utils/format'
 import type { PlotData, SingleRunKind } from '#src/features/plots/plots.types'
 import {
   CACHED_PREVIEWS_QUERY,
@@ -43,7 +46,7 @@ import {
 } from '#src/features/plots/utils/preview-traces'
 
 type UsePreviewPlotDataOptions = {
-  runs: number[]
+  runs: RunId[]
   variable: string
   enabled: boolean
 }
@@ -112,11 +115,11 @@ export function usePreviewPlotData({
 
   const skip = !enabled || !proposal || !plotRuns.length
   // A summary plot passes every run of the proposal and needs none of this
-  const runs = skip ? [] : plotRuns
+  const runs = skip ? [] : plotRuns.map(runKey)
 
-  // A plot draws only the open proposal's runs, whose database is that proposal
-  const idOf = (run: number) =>
-    cellId({ database: proposal, proposal, run, name: variable })
+  // A guest proposal's run sits in the open proposal's database
+  const idOf = (run: string) =>
+    cellId({ database: proposal, ...parseRunKey(run), name: variable })
   const runOf = new Map(runs.map((run) => [idOf(run), run]))
   const cached = useCachedCells([...runOf.keys()])
 
@@ -125,11 +128,11 @@ export function usePreviewPlotData({
 
   // The run's preview as the cache holds it, missing while a request found no
   // cell and none has come since, and left out while unknown.
-  const previewOf = new Map<number, CellPreview>()
-  const seen = new Map<number, number | null>()
+  const previewOf = new Map<string, CellPreview>()
+  const seen = new Map<string, number | null>()
   // A table page read before a push can land after it and roll the cell's time
   // back. So the cell also keeps the newest time seen, for the next plot too.
-  const newest = new Map<number, number>()
+  const newest = new Map<string, number>()
   const unkept = new Map<string, number>()
   for (const cell of cached?.cachedCells ?? []) {
     const run = runOf.get(cell.id)
@@ -174,7 +177,7 @@ export function usePreviewPlotData({
   )
 
   const requested = new Set(requests.flatMap((request) => request.runs))
-  const canAsk = (run: number) =>
+  const canAsk = (run: string) =>
     !requested.has(run) && !waiting.has(run) && canTry(attempts, run)
   const withoutMeta = runs.filter((run) => !previewOf.has(run))
 
@@ -212,7 +215,7 @@ export function usePreviewPlotData({
     // A run answered with no cell has none on the server, so the cell the cache
     // held when asked is stale. A cell pushed since is newer, and is asked again,
     // even once a late table page rolls its time back.
-    const pushed = new Set<number>()
+    const pushed = new Set<string>()
     client.cache.batch({
       update: (cache) => {
         for (const run of settled.missing) {
@@ -350,13 +353,13 @@ export function usePreviewPlotData({
       : null
   const singleRun =
     kind && hiddenCount > 0
-      ? { kind, run: displayed[0].run, hiddenCount }
+      ? { kind, run: parseRunKey(displayed[0].run), hiddenCount }
       : null
 
   const plotData = plotMeta
     ? {
         traces: displayed.map(({ run, preview }) =>
-          toPlotTrace(preview, { run: String(run) })
+          toPlotTrace(preview, { name: formatRun(parseRunKey(run), proposal) })
         ),
         meta: plotMeta,
       }
@@ -366,11 +369,11 @@ export function usePreviewPlotData({
     data: plotData,
     status,
     unavailable,
-    failedRuns,
+    failedRuns: failedRuns.map(parseRunKey),
     retryFailed,
     singleRun,
     computedAt,
-    outdated,
+    outdated: outdated.map(parseRunKey),
     reload,
     reloading,
   }

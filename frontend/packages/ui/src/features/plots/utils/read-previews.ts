@@ -1,5 +1,6 @@
 import type { ApolloClient } from '@apollo/client'
 
+import { parseRunKey } from '#src/data/table/table-data.transforms'
 import {
   PREVIEW_DATA,
   PREVIEW_META,
@@ -18,7 +19,8 @@ const DOCUMENTS = { meta: PREVIEW_META, data: PREVIEW_DATA }
 type ReadPreviewsOptions = {
   proposal: string
   fields: PreviewFields
-  runs: number[]
+  // Run keys, each of its own proposal
+  runs: string[]
   variable: string
   // Aborting it drops the request from the priority link's queue, so a closed
   // plot stops holding up the table.
@@ -37,7 +39,7 @@ export async function readPreviews(
       query,
       variables: {
         proposal,
-        ids: runs.map((run) => ({ proposal, run })),
+        ids: runs.map(parseRunKey),
         per_page: runs.length,
         variable,
       },
