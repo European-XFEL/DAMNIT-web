@@ -4,6 +4,7 @@ import { mapValues } from 'lodash-es'
 import {
   MockDataNotFound,
   REST_API_PREFIXES,
+  createTableViews,
   resolveOperation,
   runNumber,
   unmockedOperationError,
@@ -121,6 +122,7 @@ export async function mockApi(
       example.proposalMetadata.filter((proposal) =>
         (proposalNumbers ?? []).includes(proposal.number)
       ),
+    tableViews: createTableViews(),
   }
 
   // Playwright tries the last-registered route first, so the routes below win.

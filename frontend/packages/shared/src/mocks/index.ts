@@ -18,4 +18,5 @@ export {
   resolveOperation,
   type MockDataSource,
 } from './resolve'
+export { createTableViews, type TableViews } from './table-views'
 export type { Meta, RunData, Runs, VariableError } from './types'
