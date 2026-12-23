@@ -17,7 +17,7 @@ import {
   indexRunCells,
 } from '#src/data/table/table-data.transforms'
 import type { RunCells } from '#src/data/table/table-data.types'
-import { reconnectCount, retryDelay } from '#src/graphql/live-updates'
+import { reconnectCount, spreadRetryDelay } from '#src/graphql/live-updates'
 import { pageRangeForRegion } from '#src/features/table/utils/pagination'
 import type {
   LoadErrors,
@@ -100,7 +100,7 @@ function wantsDeferred(state: PageState): boolean {
 }
 
 // The visible page to load heavy values for next: a first turn before a retry,
-// so a failing page lets its neighbours go first, then nearest the top.
+// so a failing page lets its neighbors go first, then nearest the top.
 function nextDeferredPage(
   pages: Map<number, PageState>,
   visible: ReadonlySet<number>
@@ -225,10 +225,9 @@ export function useTableRuns(proposal: string): UseTableRuns {
       return
     }
     if (retryTimer.current === undefined) {
-      // Up to 1 s of spread, so the open tabs do not all retry at once.
       retryTimer.current = setTimeout(
         () => retryFailedRef.current(),
-        retryDelay(retries.current) + Math.random() * 1000
+        spreadRetryDelay(retries.current)
       )
     }
   }, [stopRetryClock])
