@@ -19,6 +19,8 @@ export const selectViewScroll = (state: RootState) => state.table.view.scroll
 
 export const selectLastFlash = (state: RootState) => state.table.view.lastFlash
 
+export const selectSync = (state: RootState) => state.table.sync
+
 // ----------------------------------------------------------------------------
 // Selection
 

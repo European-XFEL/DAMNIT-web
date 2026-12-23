@@ -13,6 +13,9 @@ import reducer, {
   setColumnVisibility,
   setTagChecked,
   variableOpened,
+  viewChanged,
+  viewLoaded,
+  viewRestored,
 } from '#src/features/table/stores/table.slice'
 
 describe('runSelected', () => {
@@ -301,5 +304,153 @@ describe('clearCheckedTags', () => {
     expect(reducer(state, clearCheckedTags()).checkedTags).toBe(
       state.checkedTags
     )
+  })
+})
+
+describe('viewLoaded', () => {
+  test('fills the layout from the saved view, with unsaved changes on top', () => {
+    const state = reducer(
+      undefined,
+      viewLoaded({
+        proposal: '6996',
+        layout: {
+          columnOrder: ['energy', 'run'],
+          columnSizing: { run: 80, energy: 120 },
+        },
+        lastChangeId: 7,
+        pending: [{ change: { columnSizing: { energy: 200 } } }],
+      })
+    )
+
+    expect(state.columnOrder).toEqual(['energy', 'run'])
+    expect(state.columnSizing).toEqual({ run: 80, energy: 200 })
+    expect(state.sync.lastChangeId).toBe(7)
+    expect(state.sync.confirmed.columnSizing).toEqual({
+      run: 80,
+      energy: 120,
+    })
+  })
+
+  // The table skips a name the proposal lacks; dropping it here would drop
+  // another tab's setting at the next save.
+  test('keeps a name the proposal has no variable for', () => {
+    const state = reducer(
+      undefined,
+      viewLoaded({
+        proposal: '6996',
+        layout: { columnVisibility: { removed_variable: false } },
+        lastChangeId: 1,
+        pending: [],
+      })
+    )
+
+    expect(state.columnVisibility).toEqual({ removed_variable: false })
+  })
+})
+
+describe('viewChanged', () => {
+  const loaded = reducer(
+    undefined,
+    viewLoaded({
+      proposal: '6996',
+      layout: { columnSizing: { run: 80 } },
+      lastChangeId: 7,
+      pending: [],
+    })
+  )
+
+  test('applies the change and flashes what it showed', () => {
+    const state = reducer(
+      loaded,
+      viewChanged({
+        proposal: '6996',
+        id: 8,
+        change: { columnSizing: { energy: 140 } },
+        flash: { columns: ['energy'], groups: [] },
+        pending: [],
+      })
+    )
+
+    expect(state.columnSizing).toEqual({ run: 80, energy: 140 })
+    expect(state.view.lastFlash?.columns).toEqual(['energy'])
+    expect(state.sync.lastChangeId).toBe(8)
+  })
+
+  test("keeps this tab's unsaved changes on top of another tab's", () => {
+    const state = reducer(
+      loaded,
+      viewChanged({
+        proposal: '6996',
+        id: 8,
+        change: { columnSizing: { run: 140 } },
+        flash: { columns: ['run'], groups: [] },
+        pending: [{ change: { columnSizing: { run: 60 } } }],
+      })
+    )
+
+    expect(state.columnSizing).toEqual({ run: 60 })
+  })
+
+  // The server saved this tab's change after the other tab's, so it wins
+  // although its response came back before the other tab's change did.
+  test("keeps a saved change on top of another tab's older change", () => {
+    const state = reducer(
+      loaded,
+      viewChanged({
+        proposal: '6996',
+        id: 8,
+        change: { columnSizing: { run: 300 } },
+        flash: { columns: ['run'], groups: [] },
+        pending: [{ change: { columnSizing: { run: 200 } }, savedAs: 9 }],
+      })
+    )
+
+    expect(state.columnSizing).toEqual({ run: 200 })
+  })
+
+  test('skips a change the tab already holds, as a reconnect replays it', () => {
+    const state = reducer(
+      loaded,
+      viewChanged({
+        proposal: '6996',
+        id: 7,
+        change: { columnSizing: { run: 140 } },
+        flash: { columns: ['run'], groups: [] },
+        pending: [],
+      })
+    )
+
+    expect(state).toEqual(loaded)
+  })
+})
+
+describe('viewRestored', () => {
+  // Another tab's change that arrived after the load stays: the refusal
+  // drops only this tab's change.
+  test('goes back to the view as the server holds it now', () => {
+    let state = reducer(
+      undefined,
+      viewLoaded({
+        proposal: '6996',
+        layout: { columnSizing: { run: 80 } },
+        lastChangeId: 7,
+        pending: [{ change: { columnVisibility: { energy: false } } }],
+      })
+    )
+    state = reducer(
+      state,
+      viewChanged({
+        proposal: '6996',
+        id: 8,
+        change: { columnSizing: { run: 140 } },
+        flash: { columns: ['run'], groups: [] },
+        pending: [{ change: { columnVisibility: { energy: false } } }],
+      })
+    )
+
+    state = reducer(state, viewRestored([]))
+
+    expect(state.columnVisibility).toEqual({})
+    expect(state.columnSizing).toEqual({ run: 140 })
   })
 })
