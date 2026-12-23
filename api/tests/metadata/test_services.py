@@ -6,6 +6,8 @@ import httpx
 import pytest
 import pytest_asyncio
 from damnit_web.databases import proposals
+from damnit_web.databases.proposals.models import ProposalMetaBase
+from damnit_web.databases.proposals.upsert import upsert_proposal_meta
 from damnit_web.mymdc.clients import MyMdCClientMock
 from damnit_web.mymdc.models import Proposal, User, UserProposals
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,7 +23,6 @@ from damnit_api.metadata.services import (
     check_user_may_write,
     get_proposals_by_semester,
     is_proposal_writer,
-    upsert_proposal_meta,
 )
 from damnit_api.shared.errors import ForbiddenError
 from damnit_api.shared.settings import settings
@@ -57,6 +58,21 @@ def _proposal(*, release_at: str | None = PAST, flg_public=False, users_ids=()):
         release_at=release_at,
         flg_public=flg_public,
         users_ids=list(users_ids),
+    )
+
+
+def _details_900001():
+    return ProposalMetaBase(
+        id=5,
+        number=900001,
+        cycle="201730",
+        instrument="FXE",
+        path="/gpfs/exfel/exp/FXE/201730/p900001",
+        title="test proposal",
+        principal_investigator="Test PI",
+        start_date=datetime.fromisoformat("2017-07-04T14:23:52+02:00"),
+        end_date=None,
+        damnit_path="/gpfs/exfel/exp/FXE/201730/p900001/usr/Shared/amore",
     )
 
 
@@ -189,8 +205,12 @@ async def test_a_row_another_process_stored_first_is_updated_not_inserted_twice(
 async def test_start_after_with_a_zone_keeps_the_proposals_that_start_later(
     recorded_mymdc, engine
 ):
+    async with AsyncSession(engine) as session:
+        await upsert_proposal_meta(session, _details_900001())
+        await session.commit()
+
     async def numbers_after(start_after):
-        async with AsyncSession(engine, expire_on_commit=False) as session:
+        async with AsyncSession(engine) as session:
             rows = await _get_proposal_meta_many(
                 recorded_mymdc,
                 [900001],
@@ -201,24 +221,19 @@ async def test_start_after_with_a_zone_keeps_the_proposals_that_start_later(
         return [row.number for row in rows]
 
     # 900001 starts on 2017-07-04 at 14:23:52 in Hamburg, 12:23:52 UTC
-    # First read, from MyMdC
     assert await numbers_after(datetime(2017, 7, 4, 12, tzinfo=UTC)) == [900001]
-
-    # Second read, from the stored row
     assert await numbers_after(datetime(2017, 7, 4, 12, 30, tzinfo=UTC)) == []
 
 
 @pytest.mark.asyncio
 async def test_a_stored_proposal_with_no_start_date_is_left_off_the_semester_list(
-    recorded_mymdc, engine
+    engine,
 ):
-    details = await _fetch_proposal_meta(recorded_mymdc, 900001)
-    dated = details.model_copy(update={"damnit_path": "/p900001/usr/Shared/amore"})
-    undated = dated.model_copy(update={"start_date": None})
+    undated = _details_900001().model_copy(update={"start_date": None})
 
     async with AsyncSession(engine) as session:
         # Stored with its start date
-        await upsert_proposal_meta(session, dated)
+        await upsert_proposal_meta(session, _details_900001())
         assert await get_proposals_by_semester(session, [900001]) == {
             "201702": [900001]
         }
