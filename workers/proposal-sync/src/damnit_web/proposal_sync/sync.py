@@ -50,10 +50,13 @@ _READ_ERRORS = (OSError, httpx.HTTPError, ValueError)
 class FolderSearch:
     folders: dict[ProposalNumber, Path] = field(default_factory=dict)
     errors: dict[ProposalNumber, OSError] = field(default_factory=dict)
+    written_at: dict[ProposalNumber, float] = field(default_factory=dict)
+    """When each folder's `runs.sqlite` was last written, in s since the epoch."""
 
 
 async def find_damnit_folders(root: Path) -> FolderSearch:
-    """Find the DAMNIT folder of every proposal under the data root.
+    """Find the DAMNIT folder of every proposal under the data root, with the last write
+    time of its `runs.sqlite`.
 
     A proposal whose folder cannot be checked goes in `errors`, so its stored folder
     stays as it was.
@@ -71,15 +74,39 @@ def _search_folders(root: Path) -> FolderSearch:
 
         try:
             folder = match.resolve(strict=True)
-            if folder.is_dir():
-                search.folders[number] = folder
+            if not folder.is_dir():
+                continue
         except (FileNotFoundError, NotADirectoryError):
             # The glob also yields a link to a folder that is gone
             continue
         except OSError as error:
             search.errors[number] = error
+            continue
+
+        search.folders[number] = folder
+        written_at = _read_write_time(number, folder)
+        if written_at is not None:
+            search.written_at[number] = written_at
 
     return search
+
+
+def _read_write_time(number: ProposalNumber, folder: Path) -> float | None:
+    """When the folder's `runs.sqlite` was last written, in s since the epoch. None
+    when it cannot be checked, or when DAMNIT has written no runs yet."""
+    try:
+        return (folder / "runs.sqlite").stat().st_mtime
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        # In the search's thread, which has no event loop
+        logger.warning(
+            "Could not read when runs.sqlite was last written, so the proposal's"
+            " read waits behind the others with no stored row",
+            proposal=number,
+            error=repr(error),
+        )
+        return None
 
 
 @dataclass(frozen=True)
@@ -90,26 +117,36 @@ class FailedRead:
 
 def pick_reads(
     found: Collection[ProposalNumber],
+    *,
+    written_at: Mapping[ProposalNumber, float],
     read_at: Mapping[ProposalNumber, float | None],
     failed: Mapping[ProposalNumber, FailedRead],
     now: float,
 ) -> list[ProposalNumber]:
     """The proposals to read from MyMdC, most urgent first.
 
-    `found` holds the proposals with a folder. `read_at` gives when each stored
-    proposal was last read, in s since the epoch. `failed` holds the proposals whose
-    last read failed. A proposal is due when never read, or read before its latest
-    daily minute `number % 1440` (UTC). A failed one is due 1 min after its last try,
-    a wait that doubles with each failure in a row, up to a day. The due ones go: no
-    stored row, then never read, then the oldest read, then the failed ones, oldest
-    try first.
+    `found` holds the proposals with a folder. `written_at` gives when each one's
+    `runs.sqlite` was last written, in s since the epoch. `read_at` gives when each
+    stored proposal was last read, in the same unit. `failed` holds the proposals
+    whose last read failed. A proposal is due when never read, or read before its
+    latest daily minute `number % 1440` (UTC). A failed one is due 1 min after its
+    last try, a wait that doubles with each failure in a row, up to a day.
+
+    The due ones go in this order:
+    1. No stored row, newest `runs.sqlite` write first, then those with none. A
+       failed read keeps its place here, so a MyMdC outage does not send the
+       proposals in use to the back.
+    2. Never read.
+    3. The oldest read first.
+    4. Stored, but the last read failed, the oldest try first.
     """
 
     def urgency(number):
+        if number not in read_at:
+            # Every write time is above 0, so 0 sorts last
+            return (0, -written_at.get(number, 0))
         if number in failed:
             return (3, failed[number].tried_at)
-        if number not in read_at:
-            return (0, 0)
         if read_at[number] is None:
             return (1, 0)
 
@@ -175,25 +212,43 @@ async def run_pass(
         row.number: row.details_read_at.timestamp() if row.details_read_at else None
         for row in rows
     }
-    due = pick_reads(search.folders.keys(), read_at, failed, now)
-    read_count = 0
-
-    # Timed from here, so a slow folder search delays the reads and never skips them.
-    reads_started = time.monotonic()
-    for number in due:
-        if time.monotonic() - reads_started >= READ_BUDGET:
-            break
-
-        async with sessions() as session:
-            await _read_details(session, mymdc, root, number, search.folders[number])
-        read_count += 1
-
+    due = pick_reads(
+        search.folders.keys(),
+        written_at=search.written_at,
+        read_at=read_at,
+        failed=failed,
+        now=now,
+    )
+    read_count = await _read_within_budget(root, mymdc, sessions, due, search.folders)
     await logger.ainfo(
         "Read proposal details from MyMdC",
         read_count=read_count,
         left_count=len(due) - read_count,
         pass_duration_ms=round((time.monotonic() - started) * 1000),
     )
+
+
+async def _read_within_budget(
+    root: Path,
+    mymdc: MyMdCClient,
+    sessions: async_sessionmaker[AsyncSession],
+    due: Sequence[ProposalNumber],
+    folders: Mapping[ProposalNumber, Path],
+) -> int:
+    """Read the `due` proposals in order until `READ_BUDGET` runs out, and return how
+    many were read."""
+    # Timed from here, so a slow folder search delays the reads and never skips them.
+    started = time.monotonic()
+    read_count = 0
+    for number in due:
+        if time.monotonic() - started >= READ_BUDGET:
+            break
+
+        async with sessions() as session:
+            await _read_details(session, mymdc, root, number, folders[number])
+        read_count += 1
+
+    return read_count
 
 
 async def _store_folders(
