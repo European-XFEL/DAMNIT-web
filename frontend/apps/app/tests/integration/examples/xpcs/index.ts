@@ -500,3 +500,32 @@ export const xpcsWithProposals: Example = {
   },
   proposalMetadata: homeProposals,
 }
+
+// Run 1, as the open proposal has too, so code that drops the proposal picks
+// the wrong run.
+const GUEST_RUN = { proposal: '900485', run: 1 }
+
+// XPCS whose last run is guest proposal 900485's run 1. The source ignores the
+// proposal, so the guest's run reads run 1's preview files.
+const GUEST_SOURCE_RUN = XPCS.meta.runs[XPCS.meta.runs.length - 1]
+
+export const xpcsWithGuest: Example = {
+  ...XPCS,
+  meta: {
+    ...XPCS.meta,
+    runs: XPCS.meta.runs.filter((run) => run !== GUEST_SOURCE_RUN),
+    guestRuns: [GUEST_RUN],
+  },
+  data: XPCS.data.map((run) =>
+    run.variables.run.value === GUEST_SOURCE_RUN
+      ? {
+          ...run,
+          proposal: GUEST_RUN.proposal,
+          variables: {
+            ...run.variables,
+            run: { dtype: 'number', value: GUEST_RUN.run },
+          },
+        }
+      : run
+  ),
+}

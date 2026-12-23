@@ -16,6 +16,8 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Proposal column for databases with guest runs.
 - Screen reader labels on the toolbar popovers.
 - Plots in their own browser window.
+- Guest proposals' runs in plots, as `900485:1` in the New plot dialog and in links.
+- A summary plot draws each guest proposal's runs in their own color, and hovering a point names its run, such as p5397 · run 40.
 - Time a summary plot's data was computed, in the status bar.
 - Status bar along the bottom of the dashboard.
 - Try now and Reload for lost live updates.
@@ -54,6 +56,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Values of variables named like JavaScript built-ins.
 - Plots of a cell's preview data.
 - Preview plots of guest runs.
+- Plot: preview on a guest proposal's run plots that run, not the open proposal's run of the same number.
 - Plot frame not shrinking back to 16:9.
 - Live updates stopping after a long outage, and values missed meanwhile.
 - Live updates left open after logout.

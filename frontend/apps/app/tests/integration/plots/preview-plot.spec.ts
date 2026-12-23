@@ -1,10 +1,18 @@
 import type { Page, Request } from '@playwright/test'
 
 import { test, expect } from '#tests/integration/fixtures'
-import { XPCS, type Example } from '#tests/integration/examples/xpcs'
+import {
+  IMAGE_CELL,
+  XPCS,
+  xpcsWithGuest,
+  type Example,
+} from '#tests/integration/examples/xpcs'
 import { fullMetadata, type MockApi } from '#tests/integration/mocks'
 import { WIDE_VIEWPORT } from '@damnit-frontend/testing/playwright/grid'
-import { operationNameOf } from '@damnit-frontend/testing/playwright/table'
+import {
+  operationNameOf,
+  waitForCellLoaded,
+} from '@damnit-frontend/testing/playwright/table'
 import {
   columnOf,
   openProposal,
@@ -133,6 +141,38 @@ test('selecting cells from two runs plots both in one figure', async ({
   await expect(entry).toContainText('Runs 1-2')
   await expect(plotFigure(page)).toHaveCount(1)
   await expect(plotFigure(page).locator('.scatterlayer .trace')).toHaveCount(2)
+})
+
+type PreviewRequestBody = { variables: { ids: unknown } }
+
+test.describe("a guest proposal's run", () => {
+  test.use({ example: xpcsWithGuest })
+
+  test("Plot: preview on a guest proposal's row plots that run, not the open proposal's run of the same number", async ({
+    page,
+    example,
+  }) => {
+    await openProposal(page, example)
+    // The guest's row comes after the open proposal's own runs, and has no menu
+    // until its page lands
+    const row = example.meta.runs.length
+    await waitForCellLoaded(page, { col: IMAGE_CELL.col, row })
+    const metaRequest = page.waitForRequest(
+      (request) => operationNameOf(request) === 'PreviewMetaQuery'
+    )
+
+    await openPreviewPlot(page, { col: columnOf(example, LINE_VAR), row })
+
+    await expect(page).toHaveURL(
+      /\/plots\/preview\?variable=xgm_intensity&runs=900485:1$/
+    )
+    // The guest's run shows run 1's preview files, so only the request tells
+    // which run the plot asked for
+    const { variables } = (
+      await metaRequest
+    ).postDataJSON() as PreviewRequestBody
+    expect(variables.ids).toEqual([{ proposal: '900485', run: 1 }])
+  })
 })
 
 test('right-clicking a scalar cell shows the unable-to-display notice', async ({

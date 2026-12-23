@@ -53,10 +53,23 @@ type Plot = {
  */
 
 const xyTraces = (traces: PlotTrace[]) =>
-  traces.flatMap(({ x, y }) =>
+  traces.flatMap(({ id, x, y, name, text }) =>
     x?.value == null || y?.value == null
       ? []
-      : [{ x: x.value, y: y.value, name: y.name, type: 'scatter' as const }]
+      : [
+          {
+            uid: id,
+            x: x.value,
+            y: y.value,
+            name: name ?? y.name,
+            type: 'scatter' as const,
+            ...(text && {
+              text,
+              // The empty <extra> drops the trace's name from beside the point's
+              hovertemplate: '%{text}<br>(%{x}, %{y})<extra></extra>',
+            }),
+          },
+        ]
   )
 
 const scatterPlot = ({ traces }: PlotData): Plot => ({
@@ -130,9 +143,11 @@ function isAllowedPlotType(type: unknown): type is AllowedPlotTypes {
   return typeof type === 'string' && Object.keys(PLOTS).includes(type)
 }
 
-function getPlot<T extends AllowedPlotTypes>(
-  plot: PlotData & { meta: { type: T } }
-) {
+type PlotDataOf<T extends AllowedPlotTypes> = PlotData & {
+  meta: { type: T }
+}
+
+function getPlot<T extends AllowedPlotTypes>(plot: PlotDataOf<T>) {
   return PLOTS[plot.meta.type](plot) as ReturnType<(typeof PLOTS)[T]>
 }
 
@@ -163,6 +178,9 @@ const Plot = ({ traces, meta }: PlotProps) => {
   const defaultLayout = {
     template: PLOT_TEMPLATE,
     autosize: true,
+    // Each render is a new figure to Plotly, which would show a trace hidden
+    // from the legend again. A new plot remounts this, so a fixed value holds.
+    legend: { uirevision: true },
     xaxis: { title: { text: meta.x?.name } },
     yaxis: { title: { text: meta.y?.name } },
   } satisfies Layout

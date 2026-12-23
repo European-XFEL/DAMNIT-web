@@ -21,9 +21,14 @@ import {
 import type { RunId } from '#src/data/table/table-data.types'
 import { useTableMeta } from '#src/data/table/use-table-meta'
 import { reconnectCount } from '#src/graphql/live-updates'
+import { formatRun } from '#src/utils/format'
 
 import type { PlotData, PlotMeta, PlotTrace } from './plots.types'
-import { drawnCells, newestComputedTime } from './summary-plot.transforms'
+import {
+  drawnCells,
+  newestComputedTime,
+  runsByProposal,
+} from './summary-plot.transforms'
 
 type UseSummaryPlotDataOptions = {
   runIds: RunId[]
@@ -109,31 +114,38 @@ export function useSummaryPlotData({
       return null
     }
 
-    const series = variables.map(() => [] as number[])
-
-    for (const id of runIds) {
-      const points = drawnCells(cells.get(runKey(id)), variables)
-      points?.forEach((point, index) => {
-        series[index].push(point.summary.value as number)
-      })
-    }
-
     const [xVar, yVar] = variables
     const xName = getTitleByName(variableMeta, xVar)
     const yName = getTitleByName(variableMeta, yVar)
 
-    const trace: PlotTrace = {
-      x: { value: series[0], name: xName },
-      y: { value: series[1], name: yName },
-    }
+    // Each proposal's runs are a trace of their own, so a guest's run 40 is
+    // not drawn as the open proposal's run 40.
+    const traces = runsByProposal(runIds, proposal).map(
+      ([runProposal, ids]): PlotTrace => {
+        const drawn = ids.flatMap((id) => {
+          const points = drawnCells(cells.get(runKey(id)), variables)
+          return points ? [{ id, points }] : []
+        })
+        const valuesOf = (variable: number) =>
+          drawn.map(({ points }) => points[variable].summary.value as number)
+
+        return {
+          id: runProposal,
+          name: `p${runProposal}`,
+          text: drawn.map(({ id }) => formatRun(id, proposal)),
+          x: { value: valuesOf(0), name: xName },
+          y: { value: valuesOf(1), name: yName },
+        }
+      }
+    )
     const meta: PlotMeta = {
       type: 'scatter',
       x: { name: xName },
       y: { name: yName },
     }
 
-    return { traces: [trace], meta }
-  }, [enabled, cells, runIds, variables, variableMeta])
+    return { traces, meta }
+  }, [enabled, cells, runIds, variables, variableMeta, proposal])
 
   return { data: plotData, computedAt }
 }

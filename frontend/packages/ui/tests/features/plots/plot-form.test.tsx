@@ -98,18 +98,18 @@ test('a summary plots Y against X over all runs', async () => {
   })
 })
 
-test('a preview plots the variable over the runs typed', async () => {
+test("a preview plots the variable over the runs typed, a guest proposal's included", async () => {
   const { form, onSubmit } = await renderForm()
 
   await form.getByText('Preview').click()
   await choose(form, { label: 'Variable', option: 'XGM/Pulses' })
-  await form.getByRole('textbox', { name: 'Runs' }).fill('7,9')
+  await form.getByRole('textbox', { name: 'Runs' }).fill('7, 900485:5')
   await form.getByRole('button', { name: 'Plot' }).click()
 
   expect(onSubmit).toHaveBeenCalledWith({
     variables: ['xgm_pulses'],
     source: 'preview',
-    runs: ['7', '9'],
+    runs: ['7', '900485:5'],
   })
 })
 

@@ -24,7 +24,8 @@ type PlotFormValues = {
   runs: string
 }
 
-const RUNS_HINT = 'Runs and ranges, like 3, 7, 10-20'
+const RUNS_HINT =
+  "Runs and ranges, like 3, 7, 10-20, and a guest proposal's as 900485:5"
 const PREVIEW_RUNS_HINT = `${RUNS_HINT}. A preview shows the first ${PREVIEW_RUN_LIMIT}.`
 
 const KIND_OPTIONS = [

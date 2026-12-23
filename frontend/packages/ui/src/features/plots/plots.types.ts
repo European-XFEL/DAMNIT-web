@@ -7,6 +7,13 @@ type TraceChannel<T> = {
 type AxisValues = (number | string)[]
 
 export type PlotTrace = {
+  // Plotly keeps a trace's legend state by this id, else by the trace's place
+  // in the list. It ends up in a CSS selector, so it holds no colon or space.
+  id?: string
+  // The legend's name, in place of the y channel's
+  name?: string
+  // Each point's name on hover
+  text?: string[]
   x?: TraceChannel<AxisValues>
   y?: TraceChannel<AxisValues>
   z?: TraceChannel<ArrayLike<number>[]>

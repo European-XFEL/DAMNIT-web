@@ -1,6 +1,6 @@
 import { HEAVY_DTYPES, cellId } from '../constants'
 
-import type { Meta, RunData } from './types'
+import type { Meta, RunData, RunId } from './types'
 
 // The app's REST surfaces (auth and context file), as BASE_URL-relative path
 // prefixes. Both mock guards fail loudly on any of these they don't cover, so
@@ -12,21 +12,20 @@ export const REST_API_PREFIXES = ['oauth/', 'contextfile/']
 export const SEED_TIMESTAMP_MS = 1_700_000_000_000
 
 // The metadata snapshot for one proposal. `runs` is a list of (proposal, run)
-// pairs, server-ordered; the examples are single-proposal, so every pair takes
-// the queried proposal. `__typename` rides on every object so Apollo can
-// normalize the runs the same way the real server lets it.
+// pairs, server-ordered: the queried proposal's own runs, then any guest's.
+// `__typename` rides on every object so Apollo can normalize the runs the same
+// way the real server lets it.
 export function shapeMetadata(
-  meta: Pick<Meta, 'variables' | 'runs' | 'tags' | 'groups'>,
+  meta: Pick<Meta, 'variables' | 'runs' | 'guestRuns' | 'tags' | 'groups'>,
   proposal: string
 ) {
   return {
     __typename: 'TableMeta',
     variables: meta.variables,
-    runs: meta.runs.map((run) => ({
-      __typename: 'RunId',
-      proposal,
-      run,
-    })),
+    runs: [
+      ...meta.runs.map((run) => ({ proposal, run })),
+      ...(meta.guestRuns ?? []),
+    ].map((run) => ({ __typename: 'RunId', ...run })),
     tags: meta.tags,
     groups: meta.groups ?? {},
   }
@@ -82,6 +81,11 @@ export function runNumber(run: RunData) {
   return Number(run.variables.run?.value ?? run.source.run_number)
 }
 
+// The open proposal's runs name no proposal, so they take the database's
+export function runIdOf(run: RunData, database: string): RunId {
+  return { proposal: run.proposal ?? database, run: runNumber(run) }
+}
+
 export function shapeTableData(
   data: RunData[],
   { proposal, names, lightweight = false }: ShapeTableDataOptions
@@ -89,11 +93,10 @@ export function shapeTableData(
   return {
     runs: data.map((run) =>
       shapeRun(run.variables, {
-        // `database` is the addressing handle the client sent; the examples are
-        // single-proposal, so a run's own proposal is the queried one too.
+        // `database` is the addressing handle the client sent, and a guest
+        // proposal's run sits in that database too.
         database: proposal,
-        proposal,
-        run: runNumber(run),
+        ...runIdOf(run, proposal),
         names,
         lightweight,
       })
