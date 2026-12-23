@@ -28,9 +28,14 @@ from .details import fetch_proposal_meta
 
 logger = get_logger()
 
+# 10 requests a minute, 40 with the comment sync's 30: under MyMdC's limit of about
+# 49 a minute from one host.
+MYMDC_REQUEST_INTERVAL = 6  # s
 _PASS_INTERVAL = 60  # s
-# Leaves the rest of the minute to a usual folder search and the database writes.
-READ_BUDGET = 50  # s
+_SEARCH_TIME = 4  # s, usual for a folder search on a cold cache
+_SLACK = 2  # s, for the database writes and MyMdC's response times
+# A read sends up to 3 requests, so a usual pass ends inside its minute.
+READ_BUDGET = _PASS_INTERVAL - _SEARCH_TIME - 3 * MYMDC_REQUEST_INTERVAL - _SLACK  # s
 _DAY = 24 * 60 * 60  # s
 _FIRST_RETRY_WAIT = 60  # s
 
