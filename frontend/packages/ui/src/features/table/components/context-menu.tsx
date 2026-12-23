@@ -18,14 +18,14 @@ export type ContextMenuProps = {
   position: Point
   contents: ContextMenuEntry[]
   isOpen?: boolean
-  onOutsideClick?: () => void
+  onClose?: () => void
 }
 
 function ContextMenu({
   position,
   contents,
   isOpen = false,
-  onOutsideClick = () => {
+  onClose = () => {
     return
   },
 }: ContextMenuProps) {
@@ -42,9 +42,9 @@ function ContextMenu({
     }
   }, [isOpen])
 
-  // The parent passes a new onOutsideClick on every render, so the Escape
+  // The parent passes a new onClose on every render, so the Escape
   // listener reads it through a ref and subscribes only as the menu opens.
-  const close = useCallbackRef(onOutsideClick)
+  const close = useCallbackRef(onClose)
 
   // The grid binds Escape too, to clear the selection, and stops it there, so
   // the menu takes it first in the capture phase.
@@ -70,7 +70,7 @@ function ContextMenu({
       <MantineContextMenu
         x={position.x}
         y={position.y}
-        onHide={onOutsideClick}
+        onHide={onClose}
         content={() => (
           <Stack gap={0}>
             {contents.map(({ key, windowLink, ...props }) =>
@@ -88,13 +88,13 @@ function ContextMenu({
                     // cancels it, so the tab would never open.
                     onClick={(event) => {
                       event.stopPropagation()
-                      onOutsideClick()
+                      onClose()
                     }}
                     // A middle-click opens the tab too, but never reaches
                     // the overlay, which closes only on a click.
                     onAuxClick={(event) => {
                       if (event.button === 1) {
-                        onOutsideClick()
+                        onClose()
                       }
                     }}
                   />

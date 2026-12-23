@@ -11,7 +11,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function renderMenu(onOutsideClick: () => void) {
+function renderMenu(onClose: () => void) {
   return renderInDashboard(
     <ContextMenu
       isOpen
@@ -26,27 +26,27 @@ function renderMenu(onOutsideClick: () => void) {
           windowLink: WINDOW_LINK,
         },
       ]}
-      onOutsideClick={onOutsideClick}
+      onClose={onClose}
     />,
     { store: setupStore() }
   )
 }
 
 test('picking an entry closes the menu once', async () => {
-  const onOutsideClick = vi.fn()
-  const { screen } = await renderMenu(onOutsideClick)
+  const onClose = vi.fn()
+  const { screen } = await renderMenu(onClose)
 
   await screen.getByRole('button', { name: /Plot: summary/ }).click()
 
-  expect(onOutsideClick).toHaveBeenCalledOnce()
+  expect(onClose).toHaveBeenCalledOnce()
 })
 
 // Where the click goes is `openPopup`'s, tested in `tests/utils/popup.test.ts`.
 test('the new-window button opens its plot in a popup and closes the menu', async () => {
   const popup = { location: { href: PLOT_HREF } } as Window
   vi.spyOn(window, 'open').mockReturnValue(popup)
-  const onOutsideClick = vi.fn()
-  const { screen } = await renderMenu(onOutsideClick)
+  const onClose = vi.fn()
+  const { screen } = await renderMenu(onClose)
 
   // Caught on its way down, since the button stops it on its way back up.
   let click: Event | undefined
@@ -62,12 +62,12 @@ test('the new-window button opens its plot in a popup and closes the menu', asyn
   await button.click()
 
   expect(click?.defaultPrevented).toBe(true)
-  expect(onOutsideClick).toHaveBeenCalled()
+  expect(onClose).toHaveBeenCalled()
 })
 
 test('a middle-click on the new-window button closes the menu', async () => {
-  const onOutsideClick = vi.fn()
-  const { screen } = await renderMenu(onOutsideClick)
+  const onClose = vi.fn()
+  const { screen } = await renderMenu(onClose)
   const button = screen.getByRole('link', { name: 'Open in new window' })
 
   // Canceled on its way down, so the middle-click opens no tab.
@@ -79,5 +79,5 @@ test('a middle-click on the new-window button closes the menu', async () => {
 
   await button.click({ button: 'middle' })
 
-  expect(onOutsideClick).toHaveBeenCalledOnce()
+  expect(onClose).toHaveBeenCalledOnce()
 })

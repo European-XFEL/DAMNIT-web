@@ -32,8 +32,8 @@
       transition-property: transform;
     }
 
-    /* The run belongs to the table, so over any other view it steps out of the
-       way until the table is back. */
+    /* The run or variable belongs to the table, so over any other view it
+       steps out of the way until the table is back. */
     &[data-off-table] {
       display: none;
     }

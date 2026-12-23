@@ -28,7 +28,8 @@ export type Cell = {
 export type Variable = {
   name: string
   title?: string
-  // As its author wrote it, line breaks included; absent when blank.
+  // Its author's text with the outer whitespace cut, inner line breaks kept;
+  // absent when blank.
   description?: string
   tags: string[]
   group?: string

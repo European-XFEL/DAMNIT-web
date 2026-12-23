@@ -17,7 +17,7 @@ type DashboardBodyProps = {
   pending: boolean
 }
 
-// The view and the run beside it, apart from the shell so a run change
+// The view and the aside beside it, apart from the shell so a run change
 // re-renders them and not the header and nav.
 function DashboardBody({ main, pending }: DashboardBodyProps) {
   const mobileNavOpened = useAppSelector(selectMobileNavOpened)

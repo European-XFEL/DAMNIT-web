@@ -38,10 +38,9 @@ function getTab({ run, openVariable, detailsVariable }: GetTabOptions) {
   if (detailsVariable) {
     const title = getVariableTitle(detailsVariable)
     return {
-      name: 'Column',
-      value: 'column',
+      name: 'Variable',
       label: title,
-      closeLabel: `Close column ${title}`,
+      closeLabel: `Close variable ${title}`,
       body: <VariableDetails variable={detailsVariable} />,
     }
   }
@@ -49,7 +48,6 @@ function getTab({ run, openVariable, detailsVariable }: GetTabOptions) {
   if (run) {
     return {
       name: 'Run',
-      value: 'run',
       label: `Run ${run.run}`,
       closeLabel: `Close run ${run.run}`,
       body: <RunDetails run={run} variable={openVariable} />,
@@ -109,13 +107,13 @@ function DashboardAside({ viewRef, onTable }: DashboardAsideProps) {
     >
       {tab != null && (
         <Tabs
-          value={tab.value}
+          value={tab.name}
           radius="lg"
           color="indigo"
           classNames={TABS_CLASS_NAMES}
         >
           <Tabs.List>
-            <Tabs.Tab value={tab.value}>{tab.label}</Tabs.Tab>
+            <Tabs.Tab value={tab.name}>{tab.label}</Tabs.Tab>
             <CloseButton
               ref={closeRef}
               size="sm"
@@ -131,7 +129,7 @@ function DashboardAside({ viewRef, onTable }: DashboardAsideProps) {
               onClick={close}
             />
           </Tabs.List>
-          <Tabs.Panel value={tab.value} pt="xs">
+          <Tabs.Panel value={tab.name} pt="xs">
             {tab.body}
           </Tabs.Panel>
         </Tabs>
