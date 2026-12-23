@@ -7,6 +7,11 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from .. import get_logger
 from .._db.dependencies import DBSession
 from .._mymdc.dependencies import MyMdCClient
+from ..metadata.services import (
+    _local_proposal_meta,
+    _local_proposal_number,
+    get_proposals_by_semester,
+)
 from . import dependencies, models
 
 logger = get_logger()
@@ -142,14 +147,18 @@ async def userinfo(
     mymdc: MyMdCClient,
     session: DBSession,
     with_proposals: bool = True,
-) -> models.User | models.OAuthUserInfo:
-    """User information."""
-    if with_proposals:
-        user = await models.User.from_connection(request, mymdc, session)
-    else:
-        user = models.OAuthUserInfo.from_connection(request)
+) -> models.UserInfo | models.OAuthUserInfo:
+    """User information, with the proposals that have a DAMNIT folder."""
+    if not with_proposals:
+        return models.OAuthUserInfo.from_connection(request)
 
-    return user
+    user = await models.User.from_connection(request, mymdc)
+    proposals_by_semester = await get_proposals_by_semester(session, user.proposals)
+
+    return models.UserInfo.model_validate({
+        **user.model_dump(),
+        "proposals_by_semester": proposals_by_semester,
+    })
 
 
 # -----------------------------------------------------------------------------
@@ -160,14 +169,12 @@ noauth_router = APIRouter(prefix="/oauth", tags=["auth"])
 
 @noauth_router.get("/userinfo")
 async def noauth_userinfo():
-    from ..metadata.services import _local_proposal_meta, _local_proposal_number
-
     proposals = {}
     proposal_number = await _local_proposal_number()
     if proposal_number:
         proposals = {_local_proposal_meta(proposal_number).semester: [proposal_number]}
 
-    return models.User.model_validate({
+    return models.UserInfo.model_validate({
         **models.DEV_USER.model_dump(),
         "proposals_by_semester": proposals,
     })

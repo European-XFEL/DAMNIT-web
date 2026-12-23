@@ -90,9 +90,9 @@ class Context(BaseContext):
     views_db: AsyncEngine
     views_read_only: bool
     _user: User | None = None
-    # A query's root fields resolve side by side, and they all share the session
-    # above. SQLAlchemy forbids concurrent use of a single session, so the paths
-    # that memoize below take this lock before touching it.
+    # A query's root fields resolve side by side, so the paths that memoize below take
+    # this lock to do their work once. `_ensure_damnit_path` also uses the session
+    # above, and SQLAlchemy forbids concurrent use of a single session.
     session_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     checked_proposals: set[str] = field(default_factory=set)
     preview_loader: DataLoader = field(init=False)
@@ -104,9 +104,7 @@ class Context(BaseContext):
         """Resolve and memoize the full `User` for this request."""
         async with self.session_lock:
             if self._user is None:
-                self._user = await User.from_oauth_user(
-                    self.mymdc, self.session, self.oauth_user
-                )
+                self._user = await User.from_oauth_user(self.mymdc, self.oauth_user)
             return self._user
 
 

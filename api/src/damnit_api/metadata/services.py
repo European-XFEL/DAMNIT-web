@@ -1,6 +1,7 @@
 """Metadata services."""
 
 import asyncio
+from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -13,6 +14,7 @@ from damnit_web.core.types import ProposalNumber
 from damnit_web.databases.proposals.models import (
     ProposalMeta,
     ProposalMetaBase,
+    semester_of,
 )
 from damnit_web.databases.proposals.upsert import upsert_proposal_meta
 from sqlalchemy import select
@@ -332,6 +334,23 @@ async def _get_proposal_meta(
     result = await upsert_proposal_meta(session, fetched)
     await session.commit()
     return result
+
+
+async def get_proposals_by_semester(
+    session: "DBSession", proposal_numbers: list[ProposalNumber]
+) -> dict[str, list[ProposalNumber]]:
+    """The stored proposals among `proposal_numbers` that have a DAMNIT folder, by
+    semester. Sends no request to MyMdC: the proposal sync keeps the rows."""
+    statement = select(ProposalMeta.number, ProposalMeta.start_date).where(
+        ProposalMeta.number.in_(proposal_numbers),
+        ProposalMeta.damnit_path.is_not(None),
+        ProposalMeta.start_date.is_not(None),
+    )
+    proposals_by_semester = defaultdict(list)
+    for number, start_date in (await session.execute(statement)).all():
+        proposals_by_semester[semester_of(start_date)].append(number)
+
+    return dict(proposals_by_semester)
 
 
 def _chunks(list_, n=10):

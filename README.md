@@ -19,7 +19,9 @@ credentials, then start the server:
     cd api
     uv run -m damnit_api.main
 
-The API serves at http://localhost:8000.
+The API serves at http://localhost:8000. The home page's proposal list stays
+empty until the proposal sync fills it: [api/README.md](api/README.md#setup)
+says how to run the sync.
 
 Local mode needs no credentials. Point it at a local DAMNIT directory
 (one with runs.sqlite, context.py and extracted_data); auth is disabled:

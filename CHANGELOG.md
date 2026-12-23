@@ -65,6 +65,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Proposals behind a `usr/` symlink.
 - Opening a proposal by URL before its DAMNIT data was found.
 - Proposal details after a MyMdC change.
+- New proposals on the proposal list within a minute of DAMNIT being set up.
 - Proposals starting July to September under the wrong semester in the proposal list.
 - State left over from the previous proposal.
 - Fewer "database is locked" errors in DAMNIT while DAMNIT-web reads.
@@ -83,6 +84,7 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Proposal details in `proposals.sqlite`, set by `DW_API_PROPOSALS_DB_PATH`, in place of `dw_api.sqlite` and `DW_API_DB_PATH`.
 - `DAMNIT_WEB_VERSION` for every frontend build, set from `scripts/version.sh` as `frontend/README.md` shows. An image build stops without it.
 - A second container, `proposal-sync`, in the compose files, which mounts `./db` and `/gpfs`.
+- Start `proposal-sync` first, and deploy the API once its log shows `left_count=0`, after about 2 h 20 min.
 
 ## [0.2.0] - 2026-01-22
 

@@ -19,6 +19,7 @@ from damnit_api.metadata.services import (
     _proposal_folder,
     _search_damnit_dir,
     check_user_may_write,
+    get_proposals_by_semester,
     is_proposal_writer,
     upsert_proposal_meta,
 )
@@ -75,14 +76,11 @@ def _http_error(user_id, status):
 @pytest.fixture
 def user():
     """A web user the proposal is accessible to."""
-    user = WebUser.model_validate({
+    return WebUser.model_validate({
         **DEV_USER.model_dump(),
         "preferred_username": LOGIN,
-        "proposals_by_semester": {},
+        "proposals": [PROPOSAL],
     })
-    # Only `User.from_oauth_user` sets it, and that needs MyMdC and a DB session
-    user._accessible_proposals = [PROPOSAL]
-    return user
 
 
 @pytest.fixture
@@ -211,6 +209,26 @@ async def test_start_after_with_a_zone_keeps_the_proposals_that_start_later(
 
 
 @pytest.mark.asyncio
+async def test_a_stored_proposal_with_no_start_date_is_left_off_the_semester_list(
+    recorded_mymdc, engine
+):
+    details = await _fetch_proposal_meta(recorded_mymdc, 900001)
+    dated = details.model_copy(update={"damnit_path": "/p900001/usr/Shared/amore"})
+    undated = dated.model_copy(update={"start_date": None})
+
+    async with AsyncSession(engine) as session:
+        # Stored with its start date
+        await upsert_proposal_meta(session, dated)
+        assert await get_proposals_by_semester(session, [900001]) == {
+            "201702": [900001]
+        }
+
+        # Stored again with none
+        await upsert_proposal_meta(session, undated)
+        assert await get_proposals_by_semester(session, [900001]) == {}
+
+
+@pytest.mark.asyncio
 async def test_a_mymdc_folder_under_gpfs_exfel_exp_is_found_under_the_data_root(
     tmp_path, monkeypatch
 ):
@@ -310,7 +328,7 @@ async def test_outsider_check_requests_only_the_team_ids_without_login(mymdc):
 
 @pytest.mark.asyncio
 async def test_user_without_access_is_refused_before_any_mymdc_read(mymdc, user):
-    user._accessible_proposals = []
+    user.proposals = []
 
     with pytest.raises(ForbiddenError, match="not authorized for proposal 1234"):
         await check_user_may_write(mymdc, PROPOSAL, user)
@@ -435,7 +453,7 @@ async def test_failed_role_lookup_is_not_a_refusal_when_no_role_matches(mymdc, u
 @pytest.mark.asyncio
 async def test_local_mode_writes_without_mymdc(mymdc, monkeypatch, tmp_path, user):
     monkeypatch.setattr(settings, "damnit_path", tmp_path)
-    user._accessible_proposals = []
+    user.proposals = []
 
     await check_user_may_write(mymdc, PROPOSAL, user)
 
