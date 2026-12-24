@@ -11,6 +11,7 @@ via:
   - This helper is deliberately coupled to the session implementation
   (Starlette `SessionMiddleware` over `itsdangerous`)
   - The framework-swap branch must update this one helper and nothing else
+- `_store_proposal`, which writes the row the proposal sync would
 
 Outbound HTTP is recorded and replayed with pytest-recording. Cassettes stored in
 `cassettes/<module>/<test>.yaml` next to this package.
@@ -22,12 +23,17 @@ headers and OAuth client credentials at record time, but you should still check.
 
 import base64
 import json
+from datetime import datetime
 
 import httpx
 import pytest
 import pytest_asyncio
 from asgi_lifespan import LifespanManager
+from damnit_web.databases.proposals.models import ProposalMeta
 from itsdangerous import TimestampSigner
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import NullPool
 
 from ...conftest import MOCK_DIR
 
@@ -79,6 +85,35 @@ def _fixture_data_root(monkeypatch):
     monkeypatch.setattr(settings, "data_root", DATA_ROOT.resolve())
 
 
+def _store_proposal():
+    """Store proposal 6996, whose DAMNIT folder is in the fixture data tree."""
+    from damnit_api.shared.settings import settings
+
+    folder = DATA_ROOT.resolve() / "MID/202401/p006996"
+    damnit_path = str(folder / "usr/Shared/amore")
+    proposal = ProposalMeta(
+        id=1101,
+        number=6996,
+        cycle="202401",
+        instrument="MID",
+        path=str(folder),
+        title=(
+            "LTP - MHz XPCS enabled studies of dynamics, interactions and aggregation"
+            " phenomena in protein solutions (derived from 3348)"
+        ),
+        principal_investigator="User 1271",
+        start_date=datetime.fromisoformat("2024-05-30T07:00:00+02:00"),
+        end_date=datetime.fromisoformat("2024-06-02T07:00:00+02:00"),
+        damnit_path=damnit_path,
+        damnit_paths_searched=[damnit_path],
+    )
+    url = f"sqlite:///{settings.proposals_db_path}"
+    # The default pool would keep the file open after the session
+    with Session(create_engine(url, poolclass=NullPool)) as session:
+        session.add(proposal)
+        session.commit()
+
+
 @pytest_asyncio.fixture
 async def e2e_client(vcr):
     """HTTPX client for the ASGI app.
@@ -90,6 +125,8 @@ async def e2e_client(vcr):
 
     app = create_app()
     async with LifespanManager(app) as manager:
+        # Startup migrates the database, so the table exists only from here on
+        _store_proposal()
         transport = httpx.ASGITransport(app=manager.app)
         async with httpx.AsyncClient(
             transport=transport, base_url="http://testserver"

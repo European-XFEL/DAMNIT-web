@@ -1,13 +1,16 @@
 import base64
 import json
-import sqlite3
-from contextlib import closing
+from datetime import datetime
 
 import pytest
+from damnit_web.databases.proposals.models import ProposalMeta
 from damnit_web.mymdc.clients import MyMdCClientMock
 from fastapi.responses import RedirectResponse
 from fastapi.testclient import TestClient
 from itsdangerous import TimestampSigner
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import NullPool
 
 from damnit_api.auth.bootstrap import get_oauth_client
 from damnit_api.auth.routers import _sanitize_redirect_target
@@ -110,23 +113,36 @@ async def test_userinfo_sends_the_semesters_under_the_old_key_too(local_client):
     assert user["proposals_by_year_half"] == {"197001": [999001]}
 
 
+def _proposal(id, number, start_date, damnit_path):
+    return ProposalMeta(
+        id=id,
+        number=number,
+        cycle="",
+        instrument="",
+        path="",
+        title="",
+        principal_investigator="",
+        start_date=start_date,
+        damnit_path=damnit_path,
+    )
+
+
 def test_userinfo_lists_the_stored_proposals_with_a_folder_by_semester(client, mocker):
     read_proposal = mocker.spy(MyMdCClientMock, "_get_proposal_by_number")
-    with closing(sqlite3.connect(settings.proposals_db_path)) as connection, connection:
-        connection.executemany(
-            "INSERT INTO proposal_meta (id, number, cycle, instrument, path, title,"
-            " principal_investigator, start_date, damnit_path, damnit_paths_searched,"
-            " proposal_read_only, created_at, updated_at)"
-            " VALUES (?, ?, '', '', '', '', '', ?, ?, '[]', 0,"
-            " '2000-01-01 00:00:00', '2000-01-01 00:00:00')",
-            [
-                (1101, 6996, "2024-02-01 15:19:00", "/p006996/usr/Shared/amore"),
-                (4, 900000, "2017-06-29 18:13:51", "/p900000/usr/Shared/amore"),
-                (5, 900001, "2017-07-04 14:23:52", None),
-                # Not accessible to MEMBER
-                (6, 900002, "2017-07-05 09:00:00", "/p900002/usr/Shared/amore"),
-            ],
-        )
+    february_2024 = datetime.fromisoformat("2024-02-01T15:19:00+01:00")
+    june_2017 = datetime.fromisoformat("2017-06-29T18:13:51+02:00")
+    july_2017 = datetime.fromisoformat("2017-07-04T14:23:52+02:00")
+    url = f"sqlite:///{settings.proposals_db_path}"
+    # The default pool would keep the file open after the session
+    with Session(create_engine(url, poolclass=NullPool)) as session:
+        session.add_all([
+            _proposal(1101, 6996, february_2024, "/p006996/usr/Shared/amore"),
+            _proposal(4, 900000, june_2017, "/p900000/usr/Shared/amore"),
+            _proposal(5, 900001, july_2017, None),
+            # Not accessible to MEMBER
+            _proposal(6, 900002, july_2017, "/p900002/usr/Shared/amore"),
+        ])
+        session.commit()
 
     user = signed_in(client, MEMBER).get("/oauth/userinfo").json()
 
